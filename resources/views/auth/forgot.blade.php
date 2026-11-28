@@ -1,0 +1,3 @@
+@extends('layouts.auth')
+@section('title', __('Reset your password'))
+@section('content')<span class="eyebrow">{{ __('LET’S GET YOU BACK IN') }}</span><h2>{{ __('Forgot your password?') }}</h2><p class="auth-subtitle">{{ __('Enter your email and we’ll send you a reset link.') }}</p><form method="POST" action="{{ route('password.email') }}" class="form-stack">@csrf<label>{{ __('Email address') }}<input dir="ltr" type="email" name="email" value="{{ old('email') }}" placeholder="you@company.com" required autofocus></label><button class="btn btn-primary btn-block">{{ __('Send reset link') }} <x-icon name="arrow" size="18"/></button></form><div class="auth-switch"><a href="{{ route('login') }}">{{ __('Back to sign in') }}</a></div>@endsection

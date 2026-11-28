@@ -1,0 +1,13 @@
+@extends('layouts.admin')
+@section('title', __('Subscriptions'))
+@section('content')
+<div class="page-heading"><div><span class="eyebrow">{{ __('COMPANIES, PLANS, AND WHAT’S NEXT') }}</span><h1>{{ __('Every subscription, in focus') }}<span class="green">.</span></h1><p>{{ __('Manage workspace trials, complimentary access, suspension, and billing.') }}</p></div></div>
+<form method="GET" class="market-filters"><div class="search-field"><x-icon name="search" size="18"/><input type="search" name="q" value="{{ request('q') }}" placeholder="{{ __('Search company name…') }}" aria-label="{{ __('Search subscriptions') }}"></div><select name="plan" aria-label="{{ __('Plan') }}"><option value="">{{ __('All plans') }}</option>@foreach($plans as $key=>$plan)<option value="{{ $key }}" @selected(request('plan')===$key)>{{ __($plan['name']) }}</option>@endforeach</select><select name="suspended" aria-label="{{ __('Suspension filter') }}"><option value="">{{ __('All access states') }}</option><option value="1" @selected(request('suspended')==='1')>{{ __('Suspended only') }}</option></select><button class="btn btn-primary">{{ __('Filter') }}</button></form>
+<section class="panel"><div class="panel-heading"><h3>{{ __('Company workspaces') }} <span class="count-label">{{ $companies->total() }}</span></h3><span class="muted">{{ __('One subscription per company') }}</span></div><div class="table-wrap"><table><thead><tr><th>{{ __('Company') }}</th><th>{{ __('Users') }}</th><th>{{ __('Plan') }}</th><th>{{ __('Access') }}</th><th>{{ __('Trial ends') }}</th><th>{{ __('Billing state') }}</th><th>{{ __('Actions') }}</th></tr></thead><tbody>
+@forelse($companies as $company)
+<tr><td><a href="{{ route('admin.subscriptions.edit',$company) }}" class="order-number">{{ $company->name }}</a></td><td>{{ $company->users_count }}</td><td>{{ __($plans[$company->plan]['name'] ?? ucfirst($company->plan)) }}</td><td><span class="pill {{ $company->hasAccess()?'approved':'rejected' }}">{{ __($company->statusLabel()) }}</span></td><td>{{ $company->trial_ends_at->translatedFormat('d M Y') }}</td><td>{{ __($company->stripe_subscription_id?\App\Support\UiText::status($company->subscription_status):'Not connected') }}</td><td><a href="{{ route('admin.subscriptions.edit',$company) }}" class="btn btn-light btn-small">{{ __('Manage') }}</a></td></tr>
+@empty
+<tr><td colspan="7"><div class="empty-state"><x-icon name="card" size="30"/><h3>{{ __('No matching companies.') }}</h3><p>{{ __('Try another search or add a user with a new company.') }}</p></div></td></tr>
+@endforelse
+</tbody></table></div></section>{{ $companies->links() }}
+@endsection

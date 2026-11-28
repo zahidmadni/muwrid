@@ -1,0 +1,87 @@
+<?php
+
+return [
+    'plans' => [
+        'essential' => ['Essential', 'الأساسية', 0, ['Individuals and small businesses', 'الأفراد والمنشآت الصغيرة'], ['Get Started Free', 'ابدأ مجانًا'], [
+            ['Basic purchasing dashboard and spending overview', 'لوحة مشتريات أساسية ونظرة عامة على الإنفاق'],
+            ['Standard product and supplier catalogues', 'كتالوجات المنتجات والموردين الأساسية'],
+            ['Basic purchase requests and order tracking', 'طلبات شراء أساسية وتتبع الطلبات'],
+            ['Manual quotation requests', 'طلبات عروض أسعار يدوية'],
+            ['Email support', 'دعم عبر البريد الإلكتروني'],
+        ]],
+        'launch' => ['Launch', 'الانطلاق', 999, ['Startups and small businesses', 'الشركات الناشئة والمنشآت الصغيرة'], ['Choose Launch', 'اختر الانطلاق'], [
+            ['Everything in Essential', 'جميع مزايا الباقة الأساسية'],
+            ['Digital purchase orders and supplier quote comparison', 'أوامر شراء رقمية ومقارنة عروض الموردين'],
+            ['Basic purchase approvals and budget management', 'اعتمادات شراء وإدارة ميزانية أساسية'],
+            ['Purchase history, reports and spending categories', 'سجل المشتريات والتقارير وتصنيفات الإنفاق'],
+            ['Supplier management and standard support', 'إدارة الموردين ودعم قياسي'],
+        ]],
+        'growth' => ['Growth', 'النمو', 2999, ['Established and growing companies', 'الشركات القائمة والمتوسعة'], ['Choose Growth', 'اختر النمو'], [
+            ['Everything in Launch', 'جميع مزايا باقة الانطلاق'],
+            ['Advanced approvals and custom roles and permissions', 'اعتمادات متقدمة وأدوار وصلاحيات مخصصة'],
+            ['Department management and budgets', 'إدارة الأقسام وميزانياتها'],
+            ['Advanced spend analytics and custom reporting', 'تحليلات إنفاق متقدمة وتقارير مخصصة'],
+            ['Supplier performance, contracts and custom catalogues', 'أداء الموردين والعقود والكتالوجات المخصصة'],
+            ['Priority support', 'دعم ذو أولوية'],
+        ]],
+        'enterprise' => ['Enterprise', 'المؤسسات', 5999, ['Large and multi-branch companies', 'الشركات الكبرى ومتعددة الفروع'], ['Contact Sales', 'تواصل مع المبيعات'], [
+            ['Everything in Growth', 'جميع مزايا باقة النمو'],
+            ['Multi-branch and centralized procurement', 'إدارة الفروع والمشتريات المركزية'],
+            ['Procurement automation and custom approvals', 'أتمتة المشتريات واعتمادات مخصصة'],
+            ['ERP, accounting and custom integrations with API access', 'تكاملات تخطيط الموارد والمحاسبة وتكاملات مخصصة وإتاحة واجهة برمجية'],
+            ['Business intelligence and advanced supplier management', 'ذكاء الأعمال وإدارة متقدمة للموردين'],
+            ['Dedicated account manager and technical support', 'مدير حساب ودعم فني مخصصان'],
+            ['Custom onboarding, training and service-level agreement', 'تهيئة وتدريب واتفاقية مستوى خدمة مخصصة'],
+        ]],
+    ],
+    'comparison_groups' => [
+        'capacity' => ['Capacity & catalogue', 'السعة والكتالوج'],
+        'purchasing' => ['Purchasing & approvals', 'المشتريات والاعتمادات'],
+        'management' => ['Reporting & administration', 'التقارير والإدارة'],
+        'services' => ['Integrations & support', 'التكاملات والدعم'],
+    ],
+    'comparison' => [
+        'users' => ['Users', 'المستخدمون', [1, 5, 15, 'Unlimited*'], 'capacity'],
+        'locations' => ['Inventory Locations', 'مواقع المخزون', [0, 2, 5, 10], 'capacity'],
+        ['Product Catalogue', 'كتالوج المنتجات', ['Basic', 'Standard', 'Custom', 'Advanced'], 'capacity'],
+        ['My Product List', 'قائمة منتجاتي', ['No', 'Yes', 'Yes', 'Yes'], 'capacity'],
+        ['Custom Catalogues', 'كتالوجات مخصصة', ['No', 'No', 'Yes', 'Yes'], 'capacity'],
+        ['Purchase Requests', 'طلبات الشراء', ['Basic', 'Full', 'Advanced', 'Advanced'], 'purchasing'],
+        ['Digital Purchase Orders', 'أوامر الشراء الرقمية', ['No', 'Yes', 'Yes', 'Yes'], 'purchasing'],
+        ['Approval Workflows', 'مسارات الاعتماد', ['No', 'Basic', 'Advanced', 'Custom'], 'purchasing'],
+        ['Budget Management', 'إدارة الميزانية', ['No', 'Basic', 'Advanced', 'Advanced'], 'purchasing'],
+        ['Supplier Management', 'إدارة الموردين', ['Basic', 'Yes', 'Advanced', 'Advanced'], 'purchasing'],
+        ['Contract Management', 'إدارة العقود', ['No', 'No', 'Yes', 'Yes'], 'purchasing'],
+        ['Spending Reports', 'تقارير الإنفاق', ['Basic', 'Standard', 'Advanced', 'BI Reports'], 'management'],
+        ['Custom Reports', 'تقارير مخصصة', ['No', 'No', 'Yes', 'Yes'], 'management'],
+        ['User Roles', 'أدوار المستخدمين', ['No', 'Basic', 'Custom', 'Custom'], 'management'],
+        ['Department Management', 'إدارة الأقسام', ['No', 'No', 'Yes', 'Yes'], 'management'],
+        ['Multi-Branch Control', 'إدارة الفروع', ['No', 'No', 'Limited', 'Yes'], 'management'],
+        ['ERP Integration', 'تكامل تخطيط الموارد', ['No', 'No', 'Add-on', 'Yes'], 'services'],
+        ['API Access', 'إتاحة الواجهة البرمجية', ['No', 'No', 'No', 'Yes'], 'services'],
+        ['Dedicated Manager', 'مدير حساب مخصص', ['No', 'No', 'No', 'Yes'], 'services'],
+        ['Customer Support', 'دعم العملاء', ['Email', 'Standard', 'Priority', 'Dedicated'], 'services'],
+    ],
+    'values_ar' => [
+        'Unlimited*' => 'غير محدود*', 'Basic' => 'أساسي', 'Standard' => 'قياسي',
+        'Custom' => 'مخصص', 'Advanced' => 'متقدم', 'Full' => 'كامل', 'No' => 'لا', 'Yes' => 'نعم',
+        'BI Reports' => 'تقارير ذكاء الأعمال', 'Limited' => 'محدود', 'Add-on' => 'إضافة',
+        'Email' => 'البريد الإلكتروني', 'Priority' => 'أولوية', 'Dedicated' => 'مخصص',
+    ],
+    'add_ons' => [
+        ['Capacity', 'السعة', 'users', [
+            ['Additional User', 'مستخدم إضافي', 120, 'annual'],
+            ['Additional Inventory Location', 'موقع مخزون إضافي', 180, 'annual'],
+        ]],
+        ['Analytics & integrations', 'التحليلات والتكاملات', 'chart', [
+            ['Advanced Analytics Module', 'وحدة التحليلات المتقدمة', 600, 'annual'],
+            ['ERP Integration Setup', 'إعداد تكامل تخطيط الموارد', 2500, 'from'],
+            ['Custom API Integration', 'تكامل واجهة برمجية مخصص', null, 'quote'],
+        ]],
+        ['Setup & support', 'التهيئة والدعم', 'settings', [
+            ['Additional Onboarding Session', 'جلسة تهيئة إضافية', 500, 'fixed'],
+            ['Premium Support Upgrade', 'ترقية الدعم المميز', 1200, 'annual'],
+            ['Custom Workflow Configuration', 'إعداد مسار عمل مخصص', 1000, 'from'],
+        ]],
+    ],
+];

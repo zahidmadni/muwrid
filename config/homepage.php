@@ -1,0 +1,82 @@
+<?php
+
+return [
+    'settings' => [
+        'customers' => '1,000+',
+        'products' => '25,000+',
+        'delivery' => '24',
+        'email' => null,
+        'phone' => null,
+        'whatsapp' => null,
+        'address_en' => null,
+        'address_ar' => null,
+        'map_url' => null,
+        'vat_number' => null,
+        'privacy_url' => null,
+        'returns_url' => null,
+        'linkedin_url' => null,
+        'instagram_url' => null,
+    ],
+    'sections' => [
+        'banners' => [
+            ['title_en' => 'Everything your business needs.', 'title_ar' => 'كل ما تحتاجه أعمالك.', 'text_en' => 'Buy Saudi-made products, packaging, and everyday supplies for your warehouse, office, or factory in one place.', 'text_ar' => 'اشترِ المنتجات المصنوعة في السعودية ومواد التغليف والمستلزمات اليومية لمستودعك أو مكتبك أو مصنعك من مكان واحد.', 'button_en' => 'Start Buying', 'button_ar' => 'ابدأ الشراء', 'link' => '/register', 'active' => true],
+            ['title_en' => 'Saudi Made with Pride', 'title_ar' => 'صنع سعودي بافتخار', 'text_en' => 'Discover locally made supplies and connect with suppliers across Saudi Arabia.', 'text_ar' => 'اكتشف المستلزمات المصنوعة محليًا وتواصل مع الموردين في المملكة العربية السعودية.', 'button_en' => 'Browse categories', 'button_ar' => 'تصفح الفئات', 'link' => '#categories', 'active' => true],
+            ['title_en' => 'Buy today. Receive when you need it.', 'title_ar' => 'اشترِ اليوم واستلم عند الحاجة.', 'text_en' => 'Plan purchases around your forecast, store supplies with Mawrid, and schedule deliveries around your operations.', 'text_ar' => 'خطط لمشترياتك حسب توقعات الطلب، وخزّن مستلزماتك لدى مورد، وجدول التسليم بما يناسب عملياتك.', 'button_en' => 'Request a Demo', 'button_ar' => 'اطلب عرضًا توضيحيًا', 'link' => '/request-demo', 'active' => true],
+        ],
+        'categories' => array_map(
+            fn ($row) => array_combine(['title_en', 'title_ar', 'art'], $row),
+            [
+                ['Plastic Products', 'المنتجات البلاستيكية', 'water'],
+                ['Paper & Tissue Products', 'منتجات الورق والمناديل', 'tissue'],
+                ['Packaging Materials', 'مواد التعبئة والتغليف', 'box'],
+                ['Stationery & Office Supplies', 'القرطاسية والمستلزمات المكتبية', 'pens'],
+                ['Cleaning Products', 'منتجات التنظيف', 'cleaner'],
+                ['Safety Products & Equipment', 'منتجات ومعدات السلامة', 'shield'],
+                ['Warehouse Racking & Shelving', 'أرفف وأنظمة تخزين المستودعات', 'grid'],
+                ['Office Furniture', 'الأثاث المكتبي', 'building'],
+                ['Kitchen, Coffee & Tea Supplies', 'مستلزمات المطبخ والقهوة والشاي', 'coffee'],
+                ['Customized Products', 'منتجات حسب الطلب', 'notebook'],
+            ],
+        ),
+        'features' => array_map(
+            fn ($row) => array_combine(['title_en', 'title_ar', 'text_en', 'text_ar'], $row),
+            [
+                ['One-stop procurement', 'مشتريات من مكان واحد', 'Source supplies for your warehouse, office, factory, and daily operations.', 'وفّر مستلزمات المستودع والمكتب والمصنع والعمليات اليومية.'],
+                ['Multiple product categories', 'فئات منتجات متعددة', 'Find packaging, cleaning, safety, office, and warehouse supplies in one catalogue.', 'تصفح مستلزمات التغليف والتنظيف والسلامة والمكاتب والمستودعات في دليل واحد.'],
+                ['Centralized purchasing', 'مشتريات مركزية', 'Bring purchases from multiple categories and suppliers into one workflow.', 'اجمع المشتريات من عدة فئات وموردين في مسار عمل واحد.'],
+                ['Management approvals', 'موافقات الإدارة', 'Route purchase requests through your company’s approval process.', 'مرّر طلبات الشراء عبر مسار الموافقات المعتمد في شركتك.'],
+                ['Quotation generation', 'إصدار عروض الأسعار', 'Request a quotation for your business or discuss custom and bulk requirements.', 'اطلب عرض سعر لشركتك أو ناقش احتياجات الطلبات المخصصة والكبيرة.'],
+                ['Advance purchasing & storage', 'الشراء المسبق والتخزين', 'Plan around your forecast and ask about storing purchased supplies at our warehouse.', 'خطط حسب توقعات الطلب واستفسر عن تخزين المنتجات المشتراة في مستودعاتنا.'],
+                ['Scheduled deliveries', 'تسليم مجدول', 'Coordinate delivery dates with your team and operations.', 'نسّق مواعيد التسليم بما يناسب فريقك وعملياتك.'],
+                ['Saudi-made products', 'منتجات مصنوعة في السعودية', 'Discover products manufactured in Saudi Arabia.', 'اكتشف المنتجات المصنّعة في المملكة العربية السعودية.'],
+                ['Supplier marketplace', 'سوق للموردين', 'Explore products from Mawrid and its supplier network.', 'استكشف منتجات مورد وشبكتها من الموردين.'],
+            ],
+        ),
+        'steps' => array_map(
+            fn ($row) => array_combine(['title_en', 'title_ar'], $row),
+            [
+                ['Register your company', 'سجّل شركتك'],
+                ['Browse product categories', 'تصفح فئات المنتجات'],
+                ['Add products to your cart', 'أضف المنتجات إلى السلة'],
+                ['Submit a purchase request', 'أرسل طلب شراء'],
+                ['Get management approval', 'احصل على موافقة الإدارة'],
+                ['Request a quotation or confirm your order', 'اطلب عرض سعر أو أكّد طلبك'],
+                ['Receive your products or arrange scheduled delivery', 'استلم منتجاتك أو نسّق موعد التسليم'],
+            ],
+        ),
+        'faqs' => array_map(
+            fn ($row) => array_combine(['title_en', 'title_ar', 'text_en', 'text_ar'], $row),
+            [
+                ['How can I register my company?', 'كيف أسجّل شركتي؟', 'Select Start Buying and complete the company registration form.', 'اختر «ابدأ الشراء» وأكمل نموذج تسجيل الشركة.'],
+                ['How can I purchase products?', 'كيف أشتري المنتجات؟', 'Sign in, browse the marketplace, add items to your cart, and submit a purchase request.', 'سجّل الدخول وتصفح السوق وأضف المنتجات إلى السلة ثم أرسل طلب الشراء.'],
+                ['Can I buy from multiple categories?', 'هل يمكنني الشراء من عدة فئات؟', 'Yes. You can add items from different categories to the same cart.', 'نعم. يمكنك إضافة منتجات من فئات مختلفة إلى السلة نفسها.'],
+                ['Can my team approve purchase requests?', 'هل يمكن لفريقي الموافقة على طلبات الشراء؟', 'Your workspace can assign purchasing and approval permissions to different team members.', 'يمكنك توزيع صلاحيات الشراء والموافقة على أعضاء فريقك من خلال مساحة العمل.'],
+                ['Can I store purchased products in your warehouse?', 'هل يمكنني تخزين المنتجات المشتراة في مستودعاتكم؟', 'Contact Mawrid to discuss advance purchasing, storage, and scheduled delivery.', 'تواصل مع مورد لمناقشة الشراء المسبق والتخزين والتسليم المجدول.'],
+                ['Can I request a quotation?', 'هل يمكنني طلب عرض سعر؟', 'Select your categories in the quote builder and tell us which products and quantities you need.', 'اختر الفئات في طلب عرض السعر وحدّد المنتجات والكميات التي تحتاجها.'],
+                ['Do you offer customized packaging?', 'هل توفرون تغليفًا مخصصًا؟', 'Contact us with your dimensions, materials, and quantities so we can discuss your needs.', 'أرسل لنا الأبعاد والمواد والكميات المطلوبة لمناقشة احتياجاتك.'],
+                ['How can I register as a supplier?', 'كيف أسجّل كمورد؟', 'Select Register as Supplier and submit your company details for the Mawrid team to follow up.', 'اختر «سجّل كمورد» وأرسل بيانات شركتك ليتابع معك فريق مورد.'],
+                ['What is the delivery time?', 'كم يستغرق التسليم؟', 'Mawrid offers 24-hour delivery. Contact us to confirm availability for your items and location.', 'توفر مورد خيار التسليم خلال 24 ساعة. تواصل معنا للتأكد من التوفر حسب المنتجات والموقع.'],
+            ],
+        ),
+    ],
+];
