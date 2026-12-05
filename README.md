@@ -39,7 +39,11 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-The interface uses local CSS, JavaScript, icons, and SVG product illustrations in `public/`; **Node, npm, and external CDNs are not required**. To enable homepage banner rotation and controls, install the locked frontend dependencies with `npm ci` and build with `npm run build`. The homepage renders its first banner without a frontend build.
+### Frontend assets for production
+
+Production uses the compiled Vite assets committed in `public/build/`. A production checkout includes the manifest and the assets it references, so the server does not need Node or npm.
+
+When frontend source files or dependencies change, run `npm ci` and `npm run build` on your development machine. Commit the updated `public/build/` directory with the source changes, including any generated files Vite removed.
 
 ## Included
 

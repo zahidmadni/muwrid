@@ -1,0 +1,31 @@
+import"./vue.esm-bundler-tQXDEWSY.js";import{a as o,d as q,o as z,b,n as m,c as G}from"./runtime-dom.esm-bundler-CR9juz1X.js";function M(r){return r.replace(/[٠-٩]/g,n=>String(n.charCodeAt(0)-1632)).replace(/[۰-۹]/g,n=>String(n.charCodeAt(0)-1776)).replace(/[^0-9]/g,"")}const K={props:{config:{type:Object,required:!0}},setup({config:r}){const{labels:n}=r,s=o(Array(6).fill("")),y=o([]),i=o(r.state),l=o(r.message??r.state.lockMessage??""),f=o(""),c=o(""),d=o(Date.now()),g=o(d.value+i.value.expiresIn*1e3),w=o(d.value+i.value.resendIn*1e3),k=new Intl.NumberFormat(r.locale,{minimumIntegerDigits:2,useGrouping:!1}),B=new Intl.NumberFormat(r.locale),x=e=>Math.max(0,Math.ceil((e-d.value)/1e3)),v=b(()=>x(g.value)),h=b(()=>x(w.value)),N=e=>k.format(Math.floor(e/60))+":"+k.format(e%60),O=b(()=>s.value.every(e=>e.length===1));let I;function p(e,t=!1){const a=y.value[e];a?.focus({preventScroll:t}),a?.select()}function A(e,t){const a=M(t);if(!a){s.value[e]="";return}const u=a.length>=6?0:e,E=a.slice(0,6-u);for(const[L,R]of[...E].entries())s.value[u+L]=R;l.value="",m(()=>p(Math.min(u+E.length,5)))}function C(e,t){const a=e.target.value;A(t,a),e.target.value=s.value[t]}function j(e,t){e.preventDefault();const a=e.clipboardData?.getData("text")??"";M(a)&&A(t,a)}function _(e,t){e.key==="Backspace"&&!s.value[t]&&t>0?(e.preventDefault(),s.value[t-1]="",m(()=>p(t-1))):(e.key==="ArrowLeft"||e.key==="ArrowRight")&&(e.preventDefault(),p(Math.max(0,Math.min(5,t+(e.key==="ArrowLeft"?-1:1)))))}function $(e){e&&(i.value=e,d.value=Date.now(),g.value=d.value+e.expiresIn*1e3,w.value=d.value+e.resendIn*1e3)}async function D(e,t){const a=await fetch(e,{method:"POST",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","X-CSRF-TOKEN":r.csrf},body:JSON.stringify(t)});if(a.status===401||a.status===419)throw new Error(n.session_expired);const u=await a.json();if($(u.state),!a.ok)throw new Error(Object.values(u.errors??{}).flat()[0]||u.message||n.network);return u}async function F(){if(c.value||i.value.locked||!v.value)return;if(!O.value){l.value=n.incomplete,p(s.value.indexOf(""));return}c.value="verify",l.value="",f.value="";let e=!1;try{const t=await D(r.verify,{otp:s.value.join("")});f.value=n.verified_ui,e=!0,window.location.assign(t.redirect)}catch(t){l.value=t instanceof SyntaxError||t instanceof TypeError?n.network:t.message,s.value=Array(6).fill("")}finally{e||(c.value="",!i.value.locked&&v.value&&m(()=>p(0)))}}async function J(){if(c.value||h.value)return;c.value="resend",l.value="",f.value="";let e=!1;try{const t=await D(r.resend,{});if(t.redirect){e=!0,window.location.assign(t.redirect);return}l.value=i.value.lockMessage??"",f.value=t.message,s.value=Array(6).fill("")}catch(t){l.value=t instanceof SyntaxError||t instanceof TypeError?n.network:t.message}finally{e||(c.value="",!l.value&&!i.value.locked&&m(()=>p(0)))}}return q(()=>{v.value&&!i.value.locked&&p(0,!0),I=window.setInterval(()=>{d.value=Date.now()},250)}),z(()=>window.clearInterval(I)),{labels:n,state:i,inputs:y,digits:s,error:l,feedback:f,busy:c,expiresIn:v,resendIn:h,digitNumber:B,formatTime:N,input:C,paste:j,keys:_,submit:F,resend:J}},template:`
+        <form class="mawrid-auth-form buyer-otp-form" @submit.prevent="submit">
+            <fieldset>
+                <legend>{{ labels.code }}</legend>
+                <div class="buyer-otp-digits" dir="ltr">
+                    <input v-for="(digit,index) in digits" :key="index" :ref="element => inputs[index] = element" :value="digit"
+                        type="text" inputmode="numeric" :autocomplete="index === 0 ? 'one-time-code' : 'off'" maxlength="6"
+                        :aria-label="labels.digit.replace(':number',digitNumber.format(index+1))" :aria-invalid="error ? 'true' : undefined"
+                        :aria-describedby="error ? 'buyer-otp-error' : 'buyer-otp-time'" :disabled="Boolean(busy) || state.locked || !expiresIn"
+                        @input="input($event,index)" @paste="paste($event,index)" @keydown="keys($event,index)" @focus="$event.target.select()">
+                </div>
+            </fieldset>
+            <p id="buyer-otp-time" class="buyer-otp-time">{{ expiresIn ? labels.expires_in.replace(':time',formatTime(expiresIn)) : labels.expired }}</p>
+            <p v-if="error" id="buyer-otp-error" class="buyer-otp-error" role="alert">{{ error }}</p>
+            <p v-if="feedback" class="buyer-otp-feedback" role="status">{{ feedback }}</p>
+            <button type="submit" class="mawrid-auth-submit" :disabled="Boolean(busy) || state.locked || !expiresIn">
+                {{ busy==='verify' ? labels.verifying : labels.continue }} <span aria-hidden="true" class="buyer-otp-arrow">→</span>
+            </button>
+        </form>
+
+        <div class="buyer-otp-resend">
+            <span>{{ labels.no_code }}</span>
+            <button type="button" :disabled="Boolean(busy) || resendIn>0" @click="resend">
+                {{ busy==='resend' ? labels.sending : resendIn ? labels.resend_in.replace(':time',formatTime(resendIn)) : labels.resend }}
+            </button>
+        </div>
+
+        <aside v-if="state.localCode && expiresIn" class="buyer-otp-local">
+            <span>{{ labels.local }}</span><bdi>{{ state.localCode }}</bdi>
+        </aside>
+    `},S=document.getElementById("buyer-verification"),T=document.getElementById("buyer-verification-config");S&&T&&G(K,{config:JSON.parse(T.textContent)}).mount(S);
