@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', (isset($guides) ? reset($guides)[app()->getLocale()]['label'] : __('Industries')).' '.__('· Mawrid'))
+@section('title', (isset($guides) ? reset($guides)[app()->getLocale()]['label'] : __('site.industries')).' '.__('site.mawrid'))
 
 @section('content')
 <main id="main">

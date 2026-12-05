@@ -1,6 +1,6 @@
 <span class="mawrid-category-image">
     @if(!empty($category['image']))
-        <img src="{{ asset('storage/'.$category['image']) }}" alt="" width="240" height="180" loading="lazy">
+        <img src="{{ \App\Services\UploadStorage::url($category['image']) }}" alt="" width="240" height="180" loading="lazy">
     @elseif(!empty($categoryPhoto))
         <img src="{{ asset($categoryPhoto) }}" alt="" width="508" height="336" loading="lazy" decoding="async">
     @elseif(in_array($category['art'] ?? '', ['box', 'shield', 'grid', 'building']))

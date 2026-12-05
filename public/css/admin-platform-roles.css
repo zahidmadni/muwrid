@@ -1,0 +1,133 @@
+.platform-roles {
+    --roles-ink: #183b32;
+    --roles-muted: #536b63;
+    --roles-line: #dce8e2;
+    --roles-tint: #f0f7f3;
+    display: grid;
+    gap: 20px;
+    padding-block-end: 24px;
+    color: var(--roles-ink);
+}
+
+.platform-roles .page-heading { margin: 0; }
+.platform-roles-card {
+    min-inline-size: 0;
+    border: 1px solid var(--roles-line);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 4px 14px #15392f08;
+}
+
+.platform-roles-toolbar,
+.platform-roles-search,
+.platform-roles-form-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.platform-roles-toolbar {
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px;
+}
+
+.platform-roles-search .search-field { flex: 1; min-inline-size: 0; }
+.platform-roles-table table { min-inline-size: 560px; }
+.platform-roles-table tbody tr:nth-child(odd) { background: #f8fbf9; }
+.platform-roles-table td:nth-child(2) { overflow-wrap: anywhere; max-inline-size: 36ch; }
+
+.platform-roles-form { display: grid; gap: 20px; padding: clamp(16px, 3vw, 28px); }
+.platform-roles-form > .btn { justify-self: start; }
+.platform-roles-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.platform-roles-fields label { display: grid; gap: 6px; font-size: .9rem; font-weight: 650; }
+
+.platform-roles-form h2,
+.platform-roles-activity h2 { margin: 0; font-size: 1.125rem; }
+
+.permission-picker-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-block: 14px;
+    margin-block-end: 14px;
+    border-block: 1px solid var(--roles-line);
+}
+
+.platform-roles-permissions { container-type: inline-size; }
+
+.permission-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.permission-section {
+    min-inline-size: 0;
+    border: 1px solid var(--roles-line);
+    border-radius: 12px;
+    background: #fff;
+}
+
+.permission-section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 14px;
+    border-block-end: 1px solid var(--roles-line);
+    border-radius: 11px 11px 0 0;
+    background: var(--roles-tint);
+    color: #195540;
+}
+.permission-section-title h3 { margin: 0; font-size: .95rem; }
+.permission-section-body { display: grid; gap: 10px; padding: 12px; }
+
+.permission-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+.permission-choices-wide { grid-template-columns: minmax(0, 1fr); }
+.permission-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 34px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: .875rem;
+    cursor: pointer;
+}
+.permission-choice:hover,
+.permission-choice:has(input:checked) { background: var(--roles-tint); }
+.permission-choice input[type='checkbox'] { flex: none; inline-size: 16px; block-size: 16px; margin: 0; accent-color: #176b53; }
+
+.permission-select-all {
+    justify-self: start;
+    padding: 4px 9px;
+    border: 1px solid #b9d6c9;
+    border-radius: 7px;
+    background: var(--roles-tint);
+    color: #174e3c;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+.permission-select-all:hover { background: #dceee4; }
+.permission-select-all:focus-visible { outline: 2px solid #176b53; outline-offset: 2px; }
+
+.platform-roles-activity { padding: 18px 20px; }
+.platform-roles-activity ul { list-style: none; padding: 0; margin: 12px 0 0; }
+.platform-roles-activity li { display: grid; gap: 2px; padding-block: 12px; border-block-start: 1px solid var(--roles-line); overflow-wrap: anywhere; }
+.platform-roles-activity li span,
+.platform-roles-activity li small { color: var(--roles-muted); }
+
+@media (max-width: 560px) {
+    .platform-roles-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container (max-width: 740px) {
+    .permission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 490px) {
+    .permission-grid { grid-template-columns: minmax(0, 1fr); }
+}

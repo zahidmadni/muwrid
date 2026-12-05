@@ -19,6 +19,16 @@ class SettingsController extends Controller
         return back()->with('success', __('Your settings have been saved.'));
     }
 
+    public function updateProfile(Request $request)
+    {
+        $user = $request->user();
+        $user->update($request->validate([
+            'name' => ['required', 'string', 'max:100'],
+        ]));
+
+        return back()->with('success', __('Your settings have been saved.'));
+    }
+
     public function password(Request $request)
     {
         $data = $request->validate(['current_password' => 'required|current_password', 'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()]]);

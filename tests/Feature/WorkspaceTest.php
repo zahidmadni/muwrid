@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
+use App\Models\PricingPlan;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\WorkspaceService;
@@ -49,6 +50,27 @@ class WorkspaceTest extends TestCase
         return $user->company->orders()->create(['user_id' => $user->id, 'number' => 'TEST-'.uniqid(), 'status' => 'pending', 'department' => 'Operations', 'delivery_address' => 'Riyadh', 'subtotal' => 10000, 'tax' => 1500, 'total' => 11500]);
     }
 
+    public function test_buyer_sidebar_uses_the_shared_account_controls_and_buyer_navigation(): void
+    {
+        $buyer = $this->member($this->owner());
+        $this->actingAs($buyer)->get('/en/workspace-overview')->assertOk()
+            ->assertSee('buyer-sidebar')->assertSee('platform-sidebar-profile')
+            ->assertSee('aria-controls="buyer-credit-panel"', false)
+            ->assertSeeText('Remaining credit limit')->assertSeeText('0 of 0')
+            ->assertSee('aria-current="page"', false)->assertSee('/en/marketplace')
+            ->assertDontSee('/en/order-fulfillment')
+            ->assertDontSee('class="welcome-banner"', false);
+        $this->get('/ar/workspace-overview')->assertOk()->assertSee('dir="rtl"', false)->assertSee('buyer-sidebar')
+            ->assertSeeText('الحد الائتماني المتبقي');
+
+        PricingPlan::where('code', 'growth')->sole()->update(['credit_limit' => '2500.50']);
+        $buyer->company()->update(['plan' => 'growth']);
+        $this->actingAs($buyer->fresh())->get('/en/workspace-overview')->assertOk()->assertSeeText('0 of 2,500.50');
+
+        $buyer->company()->update(['plan' => 'starter']);
+        $this->actingAs($buyer->fresh())->get('/en/workspace-overview')->assertOk()->assertSeeText('0 of 0');
+    }
+
     public function test_public_pages_render_and_dashboard_requires_login(): void
     {
         foreach (['/en', '/en/login', '/en/register', '/en/forgot-password', '/en/terms', '/en/reset-password/example?email=a@example.test'] as $url) {
@@ -57,18 +79,35 @@ class WorkspaceTest extends TestCase
         $this->get('/en/dashboard')->assertRedirect('/en/login');
     }
 
-    public function test_registration_creates_company_owner_and_exactly_fourteen_day_trial(): void
+    public function test_registration_requires_a_code_before_the_buyer_trial_starts(): void
     {
         $this->freezeTime();
-        $this->post('/register', ['name' => 'New Owner', 'company' => 'New Company', 'email' => 'new@example.test', 'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'terms' => '1'])->assertRedirect('/en/dashboard');
+        app()->instance('env', 'local');
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->post('/register', ['name' => 'New Owner', 'company' => 'New Company', 'email' => 'new@example.test', 'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'terms' => '1'])
+            ->assertRedirect('/en/verify-registration');
         $user = User::where('email', 'new@example.test')->firstOrFail();
         $this->assertAuthenticatedAs($user);
         $this->assertTrue(Hash::check('SecurePass123', $user->password));
-        $this->assertTrue($user->company->trial_ends_at->timestamp === now()->addDays(14)->timestamp);
+        $this->assertTrue($user->needsRegistrationVerification());
+        $this->assertFalse($user->company->onTrial());
+        $this->get('/en/dashboard')->assertRedirect('/en/verify-registration');
+        $this->get('/en/marketplace')->assertRedirect('/en/verify-registration');
+        $this->postJson('/en/orders', [])->assertForbidden();
+
+        $code = \App\Models\BuyerRegistrationVerification::findOrFail($user->id)->local_code;
+        $this->get('/en/verify-registration')->assertOk()->assertSee($code)->assertHeader('Cache-Control', 'no-store, private');
+        $this->travel(2)->minutes();
+        $this->postJson('/en/verify-registration', ['otp' => $code])->assertOk()->assertJsonPath('redirect', route('dashboard'));
+        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->assertSame(now()->addDays(14)->timestamp, $user->company()->firstOrFail()->trial_ends_at->timestamp);
+        $this->assertDatabaseMissing('buyer_registration_verifications', ['user_id' => $user->id]);
         setPermissionsTeamId($user->company_id);
-        $this->assertTrue($user->hasRole('Owner'));
+        $this->assertTrue($user->hasRole('Buyer'));
+        $this->assertFalse($user->hasRole('Owner'));
         setPermissionsTeamId(null);
-        $this->get('/en/dashboard')->assertOk()->assertSee('Welcome aboard!');
+        $this->get('/en/dashboard')->assertOk()->assertSee('Welcome to Mawrid')->assertSee('buyer-sidebar');
     }
 
     public function test_registration_validates_password_confirmation_terms_and_duplicate_email(): void
@@ -86,7 +125,7 @@ class WorkspaceTest extends TestCase
         $this->post('/login', ['email' => $user->email, 'password' => 'SecurePass123'])->assertRedirect('/en/dashboard');
         $this->assertAuthenticatedAs($user);
         $this->get('/en/dashboard')->assertOk()->assertViewIs('dashboard.index');
-        $this->post('/logout')->assertRedirect('/en');
+        $this->post('/logout')->assertRedirect('/en/login');
         $this->assertGuest();
     }
 

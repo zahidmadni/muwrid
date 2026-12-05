@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', __('Frequently asked questions').' '.__('· Mawrid'))
+@section('title', __('site.frequently_asked_questions').' '.__('site.mawrid'))
 
 @section('content')
 <main id="main">

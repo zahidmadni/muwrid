@@ -539,11 +539,12 @@ class HomepageTest extends TestCase
 
     public function test_platform_admin_can_publish_bilingual_content_and_upload_a_mobile_banner(): void
     {
-        Storage::fake('public');
-        $this->actingAs($this->admin())->get('/en/homepage-editor')->assertOk()->assertSee('Desktop image');
+        config(['filesystems.public_image_disk' => 'r2']);
+        Storage::fake('r2', ['url' => 'https://cdn.example.test']);
+        $this->actingAs($this->admin())->get('/en/website-settings/banners')->assertOk()->assertSee('[desktop_image]', false);
         $this->get('/admin/homepage')->assertNotFound();
-        $this->post('/language/ar', ['return_to' => '/en/homepage-editor'])->assertRedirect('/ar/homepage-editor');
-        $this->get('/ar/homepage-editor')->assertOk()->assertSee('lang="ar" dir="rtl"', false);
+        $this->post('/language/ar', ['return_to' => '/en/website-settings/banners'])->assertRedirect('/ar/website-settings/banners');
+        $this->get('/ar/website-settings/banners')->assertOk()->assertSee('lang="ar" dir="rtl"', false);
 
         $payload = app(HomepageContent::class)->get();
         $payload['settings']['customers'] = '1,200+';
@@ -564,10 +565,19 @@ class HomepageTest extends TestCase
         $payload['sections']['categories'][0]['remove'] = true;
         $payload['sections']['categories'][2]['position'] = 0;
 
-        $this->put('/ar/homepage-editor', $payload)->assertRedirect('/ar/homepage-editor');
-        $this->put('/en/homepage-editor', $payload)->assertSessionHasErrors('revision');
+        $this->put('/ar/website-settings/banners', $payload)->assertRedirect('/ar/website-settings/banners');
+        $this->put('/en/website-settings/banners', $payload)->assertSessionHasErrors('revision');
+        foreach (['categories', 'business'] as $section) {
+            $payload['revision'] = app(HomepageContent::class)->get()['revision'];
+            $this->put('/ar/website-settings/'.$section, $payload)
+                ->assertRedirect('/ar/website-settings/'.$section)->assertSessionHasNoErrors();
+        }
+
         $saved = app(HomepageContent::class)->get();
-        Storage::disk('public')->assertExists($saved['sections']['banners'][1]['mobile_image']);
+        $reference = $saved['sections']['banners'][1]['mobile_image'];
+        $this->assertStringStartsWith('r2:homepage/', $reference);
+        $key = substr($reference, 3);
+        Storage::disk('r2')->assertExists($key);
         $this->assertSame('Packaging Materials', $saved['sections']['categories'][0]['title_en']);
 
         auth()->forgetGuards();
@@ -575,11 +585,38 @@ class HomepageTest extends TestCase
             ->assertOk()
             ->assertSee('1,200+')
             ->assertSee('https://wa.me/966500000000')
-            ->assertSee($saved['sections']['banners'][1]['mobile_image'])
+            ->assertSee('https://cdn.example.test/'.$key)
             ->assertDontSee('كل ما تحتاجه أعمالك.')
             ->assertDontSee('المنتجات البلاستيكية');
         $this->get('/ar/faq')->assertOk()->assertSee('كيف أسجّل شركتي؟');
         $this->get('/ar/categories')->assertOk()->assertDontSee('المنتجات البلاستيكية');
+    }
+
+    public function test_banner_reorder_saves_only_the_order_and_rejects_stale_updates(): void
+    {
+        $url = '/en/website-settings/banners';
+        $homepage = app(HomepageContent::class);
+        $before = $homepage->get();
+        $order = array_reverse(array_keys($before['sections']['banners']));
+        $payload = ['revision' => $before['revision'], 'sort_action' => 'order', 'order' => $order];
+
+        $this->actingAs($this->admin())->get($url)->assertOk();
+        $this->putJson($url, array_replace($payload, ['order' => [999]]))
+            ->assertUnprocessable()->assertJsonValidationErrors('order');
+        $this->putJson($url, $payload + ['sections' => ['banners' => [['title_en' => 'Unpublished draft']]]])
+            ->assertOk()->assertExactJson(['revision' => $before['revision'] + 1])
+            ->assertSessionMissing('success');
+        $this->putJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors('revision');
+
+        $after = $homepage->get();
+        $expected = $before['sections'];
+        $expected['banners'] = array_map(function ($key, $position) use ($before) {
+            return array_replace($before['sections']['banners'][$key], ['position' => $position + 1]);
+        }, $order, array_keys($order));
+
+        $this->assertSame($expected, $after['sections']);
+        $this->assertSame($before['settings'], $after['settings']);
+        $this->get($url)->assertSeeInOrder(array_column($expected['banners'], 'title_en'));
     }
 
     public function test_demo_requests_are_validated_and_can_be_managed_from_admin(): void
@@ -598,6 +635,42 @@ class HomepageTest extends TestCase
         $this->actingAs($this->admin())->get('/en/website-inquiries')->assertOk()->assertSee('Example Company');
         $this->patch('/en/website-inquiries/1', ['status' => 'in_progress'])->assertRedirect('/en/website-inquiries');
         $this->assertDatabaseHas('website_inquiries', ['id' => 1, 'status' => 'in_progress']);
+    }
+
+    public function test_supplier_application_is_localized_and_appears_in_the_pending_admin_queue(): void
+    {
+        $application = [
+            'company' => 'Supplier Test Company',
+            'name' => 'Supplier Contact',
+            'email' => 'supplier@example.test',
+            'phone' => '+966500000001',
+            'message' => 'We supply packaging and deliver in Riyadh.',
+        ];
+        $queue = '/en/website-inquiries?view=supplier-requests';
+        $this->get('/ar/register-as-supplier')->assertOk()
+            ->assertSee('dir="rtl"', false)
+            ->assertSee('طلب الانضمام كمورّد');
+        $this->post('/en/inquiries/supplier', array_diff_key($application, ['company' => true]))
+            ->assertRedirect('/en/register-as-supplier')->assertSessionHasErrors('company');
+        $this->followingRedirects()->post('/en/inquiries/supplier', $application)
+            ->assertOk()->assertSee('Your supplier application is pending review.');
+        $this->assertDatabaseHas('website_inquiries', $application + ['type' => 'supplier', 'status' => 'new']);
+
+        $this->post('/en/inquiries/contact', [
+            'name' => 'General Inquiry Contact',
+            'email' => 'contact@example.test',
+            'message' => 'General inquiry.',
+        ])->assertRedirect('/en/contact');
+
+        $this->actingAs(User::factory()->create())->get($queue)->assertForbidden();
+        $this->actingAs($this->admin())->get($queue)->assertOk()
+            ->assertSee('Pending Supplier Requests')
+            ->assertSee($application['company'])
+            ->assertDontSee('General Inquiry Contact');
+        $this->patch('/en/website-inquiries/1?view=supplier-requests', ['status' => 'in_progress'])
+            ->assertRedirect($queue);
+        $this->get($queue)->assertOk()->assertDontSee($application['company']);
+        $this->get('/en/website-inquiries')->assertOk()->assertSee($application['company']);
     }
 
     public function test_guest_can_request_one_quote_for_multiple_catalogue_categories(): void
@@ -661,8 +734,11 @@ class HomepageTest extends TestCase
         $this->assertDatabaseCount('website_inquiries', 0);
     }
 
-    public function test_guest_registration_from_a_saved_buying_list_returns_to_the_quote(): void
+    public function test_guest_registration_from_a_saved_buying_list_retains_the_quote_after_verification(): void
     {
+        app()->instance('env', 'local');
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        \Illuminate\Support\Facades\Mail::fake();
         $registration = route('register', ['from' => 'quote']);
         $this->get('/en/categories')->assertOk()->assertSee('Save list & register')
             ->assertSee('data-register-url="'.$registration.'"', false);
@@ -674,7 +750,11 @@ class HomepageTest extends TestCase
             'password' => 'ExamplePassword123',
             'password_confirmation' => 'ExamplePassword123',
             'terms' => '1',
-        ])->assertRedirect(route('categories', ['resume' => 'quote']).'#quote-brief');
+        ])->assertRedirect(route('buyer.verification.show'));
+        $code = \App\Models\BuyerRegistrationVerification::findOrFail(auth()->id())->local_code;
+        $this->post('/en/verify-registration', ['otp' => $code])->assertRedirect('/en/dashboard');
+        $this->get('/en/dashboard')->assertOk()->assertSee('Continue your quote request')
+            ->assertSee(route('categories', ['resume' => 'quote']).'#quote-brief');
         $this->get('/en/categories?resume=quote')->assertOk()
             ->assertSee('data-resume-list', false)
             ->assertDontSee('data-register-url', false);

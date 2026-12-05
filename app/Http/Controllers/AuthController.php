@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\BuyerRegistrationOtp;
 use App\Services\WorkspaceService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
@@ -15,20 +16,21 @@ use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class AuthController extends Controller
 {
-    public function register(Request $request, WorkspaceService $workspaces)
+    public function register(Request $request, WorkspaceService $workspaces, BuyerRegistrationOtp $otp)
     {
         $data = $request->validate(['name' => 'required|string|max:100', 'company' => 'required|string|max:150', 'email' => 'required|email|max:255|unique:users', 'password' => ['required', 'confirmed', PasswordRule::min(8)->mixedCase()->numbers()], 'terms' => 'accepted']);
-        $user = $workspaces->create($data);
+        $user = $workspaces->create($data, requireVerification: true);
         event(new Registered($user));
         Auth::login($user);
         $request->session()->regenerate();
 
-        $success = __('Welcome aboard! Your 14-day free trial starts today.');
-        if ($request->query('from') === 'quote') {
-            return redirect()->to(route('categories', ['resume' => 'quote']).'#quote-brief')->with('success', $success);
-        }
+        $request->session()->put('registration_resume_quote', $request->query('from') === 'quote');
+        $result = $otp->issue($user);
 
-        return redirect()->route('dashboard')->with('success', $success);
+        return to_route('buyer.verification.show')->with(
+            $result === 'sent' ? 'success' : 'error',
+            __('buyer-verification.'.$result),
+        );
     }
 
     public function login(Request $request)
@@ -41,7 +43,7 @@ class AuthController extends Controller
 
         $request->session()->forget('url.intended');
 
-        return redirect()->route('dashboard');
+        return to_route($request->user()->needsRegistrationVerification() ? 'buyer.verification.show' : 'dashboard');
     }
 
     public function logout(Request $request)
@@ -50,7 +52,7 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('home');
+        return redirect()->route('login');
     }
 
     public function forgot(Request $request)

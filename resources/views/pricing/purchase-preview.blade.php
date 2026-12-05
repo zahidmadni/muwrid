@@ -1,13 +1,13 @@
 <section class="mawrid-purchase-preview" aria-labelledby="pricing-preview-heading">
     <div class="mawrid-purchase-preview-intro">
-        <h2 id="pricing-preview-heading">{{ __('Follow a purchase through Mawrid') }}</h2>
-        <p>{{ __('See what your buyer, approver, and finance team can do with the same order.') }}</p>
+        <h2 id="pricing-preview-heading">{{ __('site.follow_a_purchase_through_mawrid') }}</h2>
+        <p>{{ __('site.see_what_your_buyer_approver_and_finance_team_can_do_with_the_same_order') }}</p>
     </div>
     <div class="mawrid-purchase-example">
         <div class="mawrid-purchase-example-header">
             <div>
-                <p>{{ __('Sample order') }}</p>
-                <strong>{{ __('Warehouse packaging restock') }}</strong>
+                <p>{{ __('site.sample_order') }}</p>
+                <strong>{{ __('site.warehouse_packaging_restock') }}</strong>
             </div>
             <x-icon name="box" size="24"/>
         </div>

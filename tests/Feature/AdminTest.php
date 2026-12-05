@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\SubscriptionPackageCode;
 use App\Models\AdminAction;
 use App\Models\Order;
 use App\Models\PricingAddOn;
@@ -12,7 +13,9 @@ use App\Services\PlatformAccess;
 use App\Services\WorkspaceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -72,8 +75,8 @@ class AdminTest extends TestCase
             'code' => 'team-pro', 'name_en' => 'Team Pro', 'name_ar' => 'فريق برو',
             'audience_en' => 'Distributed teams', 'audience_ar' => 'الفرق الموزعة',
             'action_en' => 'Choose Team Pro', 'action_ar' => 'اختر فريق برو',
-            'price' => 4321, 'price_from' => 0, 'featured' => 0, 'published' => 1, 'position' => 25,
-            'user_limit' => 24, 'inventory_limit' => 6,
+            'price' => 4321, 'price_from' => 0, 'featured' => 0, 'active' => 1, 'position' => 25,
+            'user_limit' => 24, 'inventory_limit' => 6, 'credit_limit' => '2500.50',
             'features_en' => "Shared reporting\nPriority support", 'features_ar' => "تقارير مشتركة\nدعم ذو أولوية",
             'comparison' => collect(config('pricing.comparison'))->except(['users', 'locations'])->map(fn () => 'Yes')->all(),
         ];
@@ -82,24 +85,69 @@ class AdminTest extends TestCase
             ->assertSessionHasErrors('features_ar');
         $this->post($url, $data)->assertRedirect($index);
         $plan = PricingPlan::where('code', 'team-pro')->firstOrFail();
+        $this->assertSame('2500.50', $plan->credit_limit);
 
         $this->get('/en/pricing')->assertOk()->assertSee('Team Pro')->assertSee('4,321')->assertSee('Shared reporting');
         $this->get('/en')->assertOk()->assertSee('4,321');
         $this->get('/ar/pricing')->assertOk()->assertSee('فريق برو');
         $this->get('/en/contact?package=team-pro')->assertOk()->assertSee('I am interested in the Team Pro package.');
-        $this->get($url.'/'.$plan->id.'/edit')->assertOk()->assertSee('Team Pro');
-        $this->put($url.'/'.$plan->id, array_replace($data, ['price' => 4567]))->assertRedirect($index);
+        $this->get($url.'/'.$plan->id.'/edit')->assertOk()->assertSee('Team Pro')->assertDontSee('Show on public pricing');
+        $edit = $url.'/'.$plan->id.'/edit';
+        $previous = PricingPlan::where('featured', true)->sole();
+        $this->put($url.'/'.$plan->id, array_replace($data, ['price' => 4567, 'featured' => 1]))->assertRedirect($edit)
+            ->assertSessionHas('success', __('dashboard.pricing_plan_updated'));
+        $this->get($edit)->assertOk()->assertSee('Pricing plan updated.')->assertSee('data-success-toast', false);
+        $this->get($edit)->assertOk()->assertDontSee('Pricing plan updated.')
+            ->assertSee('Recent changes')->assertSee(auth()->user()->name)
+            ->assertSeeInOrder(['Version 2', 'Annual price in Saudi riyals', '4,321', '4,567', 'Version 1']);
+        AdminAction::whereMorphedTo('subject', $plan)->oldest('id')->firstOrFail()->update(['actor_id' => null]);
+        $this->get($edit)->assertOk()->assertSee('System / former administrator');
+        $this->get($url.'/'.$previous->id.'/edit')->assertOk()->assertSee('Version 1');
+        $this->assertFalse($previous->fresh()->featured);
+        $this->assertTrue(PricingPlan::where('featured', true)->sole()->is($plan));
         $this->get('/en/pricing')->assertOk()->assertSee('4,567')->assertDontSee('4,321');
 
-        $this->put($url.'/'.$plan->id, array_replace($data, ['published' => 0]))->assertRedirect($index);
+        $this->put($url.'/'.$plan->id, array_replace($data, ['active' => 0]))->assertRedirect($edit);
+        $this->assertDatabaseHas('pricing_plans', ['id' => $plan->id, 'active' => false, 'published' => false]);
+        $this->get($index)->assertOk()->assertSee('Inactive')->assertSee('Team Pro');
+        $this->get('/en/pricing')->assertOk()->assertDontSee('Team Pro');
+        $this->get('/en/contact?package=team-pro')->assertOk()->assertDontSee('I am interested in the Team Pro package.');
+        $this->get($index.'?search=team-pro&status=inactive')->assertOk()
+            ->assertSee('Team Pro')->assertSee('Inactive');
+        $this->get($index.'?search=team-pro&status=active')->assertOk()
+            ->assertSee('No plans found.')->assertDontSee('Team Pro');
+        $this->get('/ar/pricing-editor?search='.rawurlencode('فريق برو'))->assertOk()
+            ->assertSee('فريق برو')->assertSee('إدارة الأسعار');
         $this->get('/en/pricing')->assertOk()->assertDontSee('Team Pro');
         $this->get('/en/contact?package=team-pro')->assertOk()->assertDontSee('I am interested in the Team Pro package.');
         $this->assertDatabaseHas('pricing_plans', ['id' => $plan->id, 'published' => false]);
-        $this->put($url.'/'.$plan->id, $data)->assertRedirect($index);
+        $this->put($url.'/'.$plan->id, $data)->assertRedirect($edit);
         $this->get('/en/pricing')->assertOk()->assertSee('Team Pro');
         $this->delete($url.'/'.$plan->id)->assertRedirect($index);
         $this->assertDatabaseMissing('pricing_plans', ['id' => $plan->id]);
         $this->assertDatabaseHas('admin_actions', ['action' => 'pricing.plan.deleted', 'subject_id' => $plan->id]);
+    }
+
+    public function test_plan_history_paginates_saved_versions_in_descending_order(): void
+    {
+        $this->actingAs($this->admin());
+        $plan = PricingPlan::where('code', 'growth')->firstOrFail();
+        $url = '/en/pricing-editor/plans/'.$plan->id.'/edit';
+
+        for ($version = 1; $version <= 12; $version++) {
+            AdminAction::record('pricing.plan.saved', $plan, 'Updated public pricing.', [
+                'before' => ['position' => $version - 1],
+                'after' => ['position' => $version],
+            ]);
+        }
+
+        $this->get($url)->assertOk()->assertSeeInOrder(['Version 12', 'Version 3'])
+            ->assertSee('history_page=2#plan-history', false);
+        $this->get($url.'?history_page=2')->assertOk()->assertSeeInOrder(['Version 2', 'Version 1'])
+            ->assertDontSee('Version 12')->assertSee('history_page=1#plan-history', false);
+        $this->get($url.'?history_page=2', ['X-Plan-History' => '1'])->assertOk()
+            ->assertSee('id="plan-history"', false)->assertSeeInOrder(['Version 2', 'Version 1'])
+            ->assertDontSee('class="plan-form"', false);
     }
 
     public function test_platform_admin_can_manage_public_pricing_add_ons(): void
@@ -129,7 +177,7 @@ class AdminTest extends TestCase
         $product = Product::first();
         $order = $this->order($owner);
         $this->actingAs($owner);
-        foreach (['/en/users', '/en/users/create', '/en/products', '/en/products/create', '/en/access-roles', '/en/access-roles/create', '/en/order-fulfillment', '/en/subscriptions', '/en/users/'.$owner->id.'/edit', '/en/order-fulfillment/'.$order->id] as $url) {
+        foreach (['/en/users', '/en/users/create', '/en/products', '/en/products/create', '/en/access-roles', '/en/access-roles/create', '/en/order-fulfillment', '/en/subscriptions', '/en/buyers/'.$owner->id, '/en/order-fulfillment/'.$order->id] as $url) {
             $this->get($url)->assertForbidden();
         }
         $this->post('/en/products', $this->productData())->assertForbidden();
@@ -159,12 +207,35 @@ class AdminTest extends TestCase
         $order = $this->order($owner);
         $role = $this->roleFor($owner, 'Buyer');
         $this->assertNull($admin->company_id);
-        foreach (['/en/dashboard', '/en/users', '/en/users/create', '/en/users/'.$admin->id.'/edit', '/en/users/'.$owner->id.'/edit', '/en/products', '/en/products/create', '/en/products/'.$product->id.'/edit', '/en/access-roles', '/en/access-roles/create', '/en/access-roles/'.$role->id.'/edit', '/en/order-fulfillment', '/en/order-fulfillment/'.$order->id, '/en/subscriptions', '/en/subscriptions/'.$owner->company_id.'/edit'] as $url) {
+        foreach (['/en/dashboard', '/en/users', '/en/users/create', '/en/users/'.$admin->id.'/edit', '/en/buyers/'.$owner->id, '/en/products', '/en/products/create', '/en/products/'.$product->id.'/edit', '/en/access-roles', '/en/access-roles/create', '/en/access-roles/'.$role->id.'/edit', '/en/order-fulfillment', '/en/order-fulfillment/'.$order->id, '/en/subscriptions', '/en/subscriptions/'.$owner->company_id.'/edit'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
             $this->assertNull(getPermissionsTeamId());
         }
-        $this->post('/logout')->assertRedirect('/en');
+        $this->post('/logout')->assertRedirect('/en/login');
         $this->assertGuest();
+    }
+
+    public function test_dashboard_operations_use_real_order_dates_and_current_month(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 10)->setTime(12, 0));
+        $admin = $this->admin();
+        $buyer = $this->owner();
+        $this->order($buyer)->update(['created_at' => now()->subHours(49)]);
+        $this->order($buyer)->update(['created_at' => now()->subHours(25)]);
+        $this->order($buyer)->update(['status' => 'cancelled', 'created_at' => now()->subHours(60)]);
+        $delivered = $this->order($buyer);
+        $delivered->update(['status' => 'shipped', 'created_at' => now()->subMonth()]);
+        $this->actingAs($admin)->patch('/en/order-fulfillment/'.$delivered->id, ['status' => 'delivered'])->assertSessionHas('success');
+
+        $this->getJson('/en/admin-dashboard/data?period=month&date=2026-10-01')->assertOk()
+            ->assertJsonPath('operations.month', 'November 2026')
+            ->assertJsonPath('operations.metrics.monthOrders', 3)
+            ->assertJsonPath('operations.metrics.totalOrders', 4)
+            ->assertJsonPath('operations.metrics.over24', 2)
+            ->assertJsonPath('operations.metrics.over48', 1)
+            ->assertJsonPath('operations.metrics.monthSales', 11500)
+            ->assertJsonPath('operations.days.7.received', 23000)
+            ->assertJsonPath('operations.days.9.delivered', 11500);
     }
 
     public function test_admin_login_and_authenticated_guest_redirect_to_admin_dashboard(): void
@@ -330,6 +401,51 @@ class AdminTest extends TestCase
         $this->assertDatabaseHas('roles', ['id' => $role->id]);
     }
 
+    public function test_order_workspace_filters_exports_and_updates_valid_orders_atomically(): void
+    {
+        $endpoint = '/en/order-fulfillment';
+        $admin = $this->admin();
+        $buyer = $this->owner();
+        $first = $this->order($buyer);
+        $second = $this->order($buyer);
+        $second->update(['status' => 'shipped', 'total' => 22800]);
+
+        $this->actingAs($buyer)->getJson($endpoint)->assertForbidden();
+        $this->actingAs($admin)->get($endpoint)->assertOk()->assertSee('admin-orders-workspace');
+        $this->getJson($endpoint.'?q=Company%20Owner&amount_min=100.00&amount_max=120.00&status=pending')
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $first->id)
+            ->assertJsonPath('counts.pending', 1)->assertJsonPath('summary.value', 11500);
+
+        $this->patchJson($endpoint.'/bulk', ['ids' => [$first->id, $second->id], 'status' => 'approved'])
+            ->assertUnprocessable()->assertJsonValidationErrors('status');
+        $this->assertSame('pending', $first->fresh()->status);
+        $this->patchJson($endpoint.'/bulk', ['ids' => [$first->id], 'status' => 'approved'])->assertNoContent();
+        $this->getJson($endpoint.'/'.$first->id)->assertOk()->assertJsonPath('status', 'approved')
+            ->assertJsonPath('timeline.0.status', 'approved')->assertJsonPath('timeline.0.state', 'current')
+            ->assertJsonPath('timeline.1.state', 'upcoming')->assertJsonCount(4, 'timeline')->assertJsonPath('item_count', 0);
+        config(['filesystems.disks.r2.url' => 'https://cdn.example.test']);
+        $filename = '12345678-1234-4234-9234-123456789abc.png';
+        $product = Product::create([
+            'name' => 'Paper', 'sku' => 'DRAWER-01', 'category' => 'Office', 'price' => 100,
+            'description' => 'Office supplies', 'unit' => 'piece', 'illustration' => 'box', 'color' => 'green',
+        ]);
+        $photo = $product->galleryImages()->create([
+            'uploaded_by' => $admin->id, 'path' => 'r2:products/'.$filename, 'mime' => 'image/png',
+        ]);
+        $product->update(['gallery_ids' => [$photo->id]]);
+        $second->items()->create(['product_id' => $product->id, 'name' => 'Paper', 'quantity' => 1, 'price' => 100]);
+
+        $this->getJson($endpoint.'/'.$second->id)->assertOk()->assertJsonPath('timeline.0.state', 'completed')
+            ->assertJsonPath('timeline.0.at', null)->assertJsonPath('timeline.2.status', 'shipped')
+            ->assertJsonPath('timeline.2.state', 'current')->assertJsonPath('timeline.3.state', 'upcoming')
+            ->assertJsonPath('items.0.image', 'https://cdn.example.test/products/thumb/'.$filename);
+        $this->get($endpoint.'/'.$first->id.'?print=1')->assertOk()->assertSee($first->number);
+
+        $file = $this->get($endpoint.'/export?status=approved')->assertOk()->assertDownload('orders.csv');
+        $this->assertStringContainsString($first->number, $file->streamedContent());
+        $this->assertStringNotContainsString($second->number, $file->streamedContent());
+    }
+
     public function test_admin_can_process_orders_from_other_companies_with_valid_transitions_only(): void
     {
         $admin = $this->admin();
@@ -358,12 +474,12 @@ class AdminTest extends TestCase
         $this->assertNull($company->stripe_subscription_id);
         $this->assertSame('Complimentary access', $company->statusLabel());
         $this->actingAs($owner)->get('/en/dashboard')->assertOk();
-        $this->get('/subscription')->assertSee('Complimentary workspace access');
+        $this->get(route('subscription'))->assertSee('Complimentary workspace access');
         $this->actingAs($admin)->patch('/en/subscriptions/'.$company->id, [...$data, 'is_suspended' => '1', 'reason' => 'Workspace temporarily suspended.'])->assertSessionHas('success');
         $this->assertFalse($company->fresh()->hasAccess());
         $this->assertSame('Suspended', $company->fresh()->statusLabel());
-        $this->actingAs($owner)->get('/en/dashboard')->assertRedirect('/subscription');
-        $this->post('/subscription/checkout', ['plan' => 'growth'])->assertSessionHas('error');
+        $this->actingAs($owner)->get('/en/dashboard')->assertRedirect(route('subscription'));
+        $this->post(route('subscription.checkout'), ['plan' => 'growth'])->assertSessionHas('error');
         $this->actingAs($admin)->patch('/en/subscriptions/'.$company->id, [...$data, 'access_granted_until' => '', 'is_suspended' => '0', 'reason' => 'Removing complimentary access.'])->assertSessionHas('success');
         $this->assertFalse($company->fresh()->hasAccess());
         $this->assertDatabaseCount('admin_actions', 3);
@@ -392,6 +508,220 @@ class AdminTest extends TestCase
         $this->assertTrue($owner->assignedRoles()->where('name', 'Owner')->exists());
         $this->assertDatabaseCount('model_has_roles', 2);
         $this->assertNull(getPermissionsTeamId());
+    }
+
+    public function test_buyer_summary_shows_scoped_metrics_and_is_read_only(): void
+    {
+        $buyer = $this->owner();
+        $otherBuyer = $this->owner('other-buyer@example.test');
+        $admin = $this->admin();
+        $order = $this->order($buyer);
+        $otherOrder = $this->order($otherBuyer);
+        DB::table('website_inquiries')->insert([
+            ['type' => 'quote', 'email' => $buyer->email, 'status' => 'new', 'name' => 'Buyer', 'message' => 'Open RFQ'],
+            ['type' => 'quote', 'email' => $buyer->email, 'status' => 'closed', 'name' => 'Buyer', 'message' => 'Closed RFQ'],
+            ['type' => 'quote', 'email' => $otherBuyer->email, 'status' => 'new', 'name' => 'Other', 'message' => 'Other RFQ'],
+        ]);
+        foreach ([
+            [$buyer, 'Older buyer subscription entry'],
+            [$buyer, 'Buyer plan reviewed'],
+            [$otherBuyer, 'Other company subscription'],
+            [$buyer, 'Buyer access renewed'],
+            [$buyer, 'Recent buyer subscription entry'],
+        ] as [$account, $reason]) {
+            $this->actingAs($admin);
+            AdminAction::record('subscription.updated', $account->company, 'Updated subscription.', [
+                'before' => ['plan' => 'starter'], 'after' => ['plan' => 'growth'], 'reason' => $reason,
+            ]);
+        }
+        $summary = route('admin.buyers.show', $buyer);
+        $this->actingAs($buyer)->get($summary)->assertForbidden();
+        $this->actingAs($admin)->get($summary)->assertOk()
+            ->assertViewHas('buyerSummary', ['orders' => 1, 'rfqs' => 1])
+            ->assertViewHas('recentRfqs', fn ($rfqs) => $rfqs->pluck('status')->all() === ['new'])
+            ->assertSee($order->number)->assertDontSee($otherOrder->number)
+            ->assertSee('images/saudi-riyal.svg')->assertSee('Buyer summary')->assertSee('Subscription history')->assertSee('Plan changed from Starter to Growth')
+            ->assertSee('Buyer plan reviewed')->assertDontSee('Older buyer subscription entry')
+            ->assertSee('Latest three changes')->assertDontSee('Other company subscription')
+            ->assertSeeInOrder([
+                'id="buyer-plan"', 'Joined', 'data-dialog-open="subscription-manage"',
+                'data-dialog-open="buyer-subscription-history"', '</header>', 'id="buyer-financials"',
+            ], false)->assertSee('Wallet balance')->assertSee('Outstanding credit')->assertSee('Unavailable')
+            ->assertDontSee(route('admin.users.update', $buyer))
+            ->assertDontSee('Update password')->assertDontSee('Save user');
+        $this->get($summary.'/edit')->assertRedirect($summary);
+        $history = route('admin.subscriptions.history', ['company' => $buyer->company, 'buyer' => $buyer->id]);
+        $this->get($history)->assertOk()->assertSee('Older buyer subscription entry')
+            ->assertDontSee('Other company subscription')->assertSee($summary.'#buyer-plan');
+        $this->actingAs($buyer)->get($history)->assertForbidden();
+    }
+
+    public function test_buyer_order_history_filters_paginates_and_reports_committed_value(): void
+    {
+        $buyer = $this->owner();
+        $otherBuyer = $this->owner('other-buyer@example.test');
+        $admin = $this->admin();
+        $approved = $this->order($buyer);
+        $approved->update(['status' => 'approved']);
+        $rejected = $this->order($buyer);
+        $rejected->update(['status' => 'rejected']);
+        $other = $this->order($otherBuyer);
+        for ($index = 0; $index < 9; $index++) {
+            $this->order($buyer);
+        }
+
+        $url = route('admin.buyers.show', $buyer);
+        $this->actingAs($buyer)->get($url, ['X-Buyer-Orders' => '1'])->assertForbidden();
+        $this->actingAs($admin)->get($url)->assertOk()
+            ->assertViewHas('purchasingValue', 11500)
+            ->assertViewHas('buyerSummary', ['orders' => 11, 'rfqs' => 0])
+            ->assertViewHas('history', fn ($history) => $history->count() === 10 && $history->hasMorePages());
+        $this->get($url.'?page=2', ['X-Buyer-Orders' => '1'])->assertOk()
+            ->assertViewIs('admin.users.buyer-orders')->assertSee($approved->number)->assertDontSee($other->number);
+        $this->get($url.'?status=rejected', ['X-Buyer-Orders' => '1'])->assertOk()
+            ->assertSee($rejected->number)->assertDontSee($approved->number);
+        $this->get($url.'?'.http_build_query(['q' => $other->number]), ['X-Buyer-Orders' => '1'])->assertOk()
+            ->assertSee('No orders match these filters.');
+    }
+
+    public function test_buyer_product_cards_use_only_their_delivered_orders(): void
+    {
+        $buyer = $this->owner();
+        $otherBuyer = $this->owner('other-buyer@example.test');
+        $admin = $this->admin();
+        $this->seed();
+        [$favorite, $latestProduct, $pendingProduct] = Product::orderBy('id')->limit(3)->get()->all();
+        $olderSale = $this->order($buyer);
+        $olderSale->update(['status' => 'delivered', 'updated_at' => now()->subDays(2)]);
+        $latestSale = $this->order($buyer);
+        $latestSale->update(['status' => 'delivered', 'updated_at' => now()->subDay()]);
+        $pending = $this->order($buyer);
+        $otherSale = $this->order($otherBuyer);
+        $otherSale->update(['status' => 'delivered']);
+
+        foreach ([[$olderSale, $favorite, 8], [$latestSale, $latestProduct, 2], [$pending, $pendingProduct, 50], [$otherSale, $latestProduct, 100]] as [$order, $product, $quantity]) {
+            $order->items()->create(['product_id' => $product->id, 'name' => $product->name, 'quantity' => $quantity, 'price' => $product->price]);
+        }
+
+        $this->actingAs($admin)->get(route('admin.buyers.show', $buyer))->assertOk()
+            ->assertSee('Last sale')->assertSee('Most purchased')
+            ->assertSee($favorite->name)->assertSee($latestProduct->name)->assertDontSee($pendingProduct->name)
+            ->assertViewHas('buyerPurchases', fn ($purchases) => $purchases['sale']->is($latestSale)
+                && $purchases['mostPurchased']->pluck('product_id')->all() === [$favorite->id, $latestProduct->id]
+                && $purchases['mostPurchased']->pluck('quantity')->map(fn ($quantity) => (int) $quantity)->all() === [8, 2]);
+    }
+
+    public function test_delegated_subscription_permissions_are_independent_and_record_the_actor(): void
+    {
+        Mail::fake();
+        $buyer = $this->owner();
+        $company = $buyer->company;
+        $company->update(['plan' => 'starter']);
+        $admin = $this->admin();
+        $staff = User::factory()->create(['name' => 'Renewal Specialist']);
+        $edit = route('admin.subscriptions.edit', $company);
+        $package = route('admin.subscriptions.change-plan', $company);
+        $sendCode = route('admin.subscriptions.package-code', $company);
+
+        $this->actingAs($admin)->get(route('admin.platform-roles.create'))->assertOk()
+            ->assertSee('subscriptions.renew')->assertSee('subscriptions.change-plan');
+        $this->post(route('admin.platform-roles.store'), [
+            'name' => 'Renewals', 'permissions' => ['subscriptions.renew'],
+        ])->assertSessionHas('success');
+        $role = Role::where('company_id', PlatformAccess::TEAM_ID)->where('name', 'Renewals')->firstOrFail();
+        $this->put(route('admin.platform-roles.assign', $role), ['email' => $staff->email, 'assigned' => true])
+            ->assertSessionHas('success');
+
+        $this->actingAs($staff)->get(route('dashboard'))->assertRedirect(route('admin.subscriptions.index'));
+        $this->get($edit)->assertOk()->assertSee('name="renew_until"', false)->assertDontSee('name="package"', false);
+        $this->patch($package, ['package_code' => '0000'])->assertSessionHasErrors('package_code');
+        $this->post($sendCode, ['package' => 'growth', 'package_reason' => 'Requested package change'])->assertForbidden();
+        $this->get(route('admin.pricing.index'))->assertForbidden();
+        $this->from($edit)->post($sendCode, [
+            'renew_until' => now()->addMonth()->toDateString(), 'package_reason' => 'Customer trial extension',
+        ])->assertRedirect($edit)->assertSessionHas('open_subscription_package');
+        $this->assertNull($company->fresh()->access_granted_until);
+        $this->from($edit)->patch($package, ['package_code' => Mail::sent(SubscriptionPackageCode::class)->last()->code])
+            ->assertSessionHas('success');
+        $this->assertNull($company->fresh()->stripe_subscription_id);
+        $this->assertNotNull($company->fresh()->access_granted_until);
+        $this->assertDatabaseHas('admin_actions', ['action' => 'subscription.renewed', 'actor_id' => $staff->id, 'subject_id' => $company->id]);
+        $this->get($edit)->assertOk()->assertSee('Changed by Renewal Specialist')->assertSee('Customer trial extension');
+
+        $this->actingAs($admin)->put(route('admin.platform-roles.update', $role), [
+            'name' => 'Package manager', 'permissions' => ['subscriptions.change-plan'],
+        ])->assertSessionHas('success');
+        $this->actingAs($staff)->post($sendCode, ['renew_until' => now()->addMonths(2)->toDateString(), 'package_reason' => 'Unauthorized renewal'])->assertForbidden();
+        $this->from($edit)->patch($package, ['package_code' => '0000'])->assertSessionHasErrors('package_code');
+        $this->from($edit)->post($sendCode, [
+            'package' => 'growth', 'package_reason' => 'Approved package change',
+        ])->assertRedirect($edit)->assertSessionHas('open_subscription_package');
+        Mail::assertSent(SubscriptionPackageCode::class, fn ($mail) => $mail->hasTo($staff->email));
+        $code = Mail::sent(SubscriptionPackageCode::class)->last()->code;
+        $this->assertMatchesRegularExpression('/^[0-9]{4}$/', $code);
+        $this->get($edit)->assertOk()->assertSee('Four-digit verification code')->assertSee('data-dialog-auto-open', false);
+        $this->patch($package, ['package_code' => $code === '0000' ? '0001' : '0000'])->assertSessionHasErrors('package_code');
+        $this->assertSame('starter', $company->fresh()->plan);
+        $this->from($edit)->patch($package, ['package_code' => $code, 'package' => 'starter'])
+            ->assertRedirect($edit)->assertSessionHas('success');
+        $this->patch($package, ['package_code' => $code])->assertSessionHasErrors('package_code');
+        $this->assertSame('growth', $company->fresh()->plan);
+        $this->assertDatabaseHas('admin_actions', ['action' => 'subscription.plan_changed', 'actor_id' => $staff->id, 'subject_id' => $company->id]);
+
+        $summary = route('admin.buyers.show', $buyer);
+        $this->actingAs($admin)->get($summary)->assertOk()
+            ->assertSee($sendCode)
+            ->assertSeeInOrder(['id="subscription-manage"', 'name="package"', 'name="renew_until"', '</dialog>'], false)
+            ->assertSee('Expired at')->assertDontSee('Complimentary access')
+            ->assertSee('Changed by Renewal Specialist')->assertSee('Plan changed from Starter to Growth');
+        $this->from($summary)->post($sendCode, [
+            'package' => 'starter', 'renew_until' => now()->addMonths(2)->toDateString(), 'package_reason' => 'Updated from Buyer 360',
+        ])->assertRedirect($summary)->assertSessionHas('open_subscription_package');
+        Mail::assertSent(SubscriptionPackageCode::class, fn ($mail) => $mail->hasTo($admin->email));
+        $this->from($summary)->patch($package, ['package_code' => Mail::sent(SubscriptionPackageCode::class)->last()->code])
+            ->assertRedirect($summary)->assertSessionHas('success');
+        $this->assertSame(now()->addMonths(2)->toDateString(), $company->fresh()->access_granted_until->toDateString());
+        $this->get($summary)->assertOk()->assertSee('Updated from Buyer 360')
+            ->assertSee('Plan changed from Growth to Starter');
+    }
+
+    public function test_package_code_can_only_be_resent_after_expiry(): void
+    {
+        Mail::fake();
+        $this->app->detectEnvironment(fn () => 'local');
+        $this->withSession(['_token' => 'local-test-token'])->withHeader('X-CSRF-TOKEN', 'local-test-token');
+        $buyer = $this->owner();
+        $buyer->company->update(['plan' => 'starter']);
+        $summary = route('admin.buyers.show', $buyer);
+        $sendCode = route('admin.subscriptions.package-code', $buyer->company);
+        $data = ['package' => 'growth', 'package_reason' => 'Requested package change'];
+
+        $this->actingAs($this->admin())->from($summary)->post($sendCode, $data)->assertRedirect($summary);
+        $this->assertMatchesRegularExpression('/data-otp-resend\s+hidden/', $this->get($summary)->getContent());
+        $this->post($sendCode, $data)->assertSessionHas('open_subscription_package');
+        Mail::assertSentCount(1);
+
+        $this->travel(5)->minutes();
+        $this->assertDoesNotMatchRegularExpression('/data-otp-resend\s+hidden/', $this->get($summary)->assertSee('name="package"', false)->getContent());
+        $this->post($sendCode, $data)->assertSessionHasNoErrors();
+        Mail::assertSentCount(2);
+        $code = Mail::sent(SubscriptionPackageCode::class)->last()->code;
+        $this->assertSame($code, DB::table('subscription_package_challenges')->value('otp_code'));
+        $storedCode = DB::table('subscription_package_challenges')->value('encrypted_code');
+        $this->assertNotSame($code, $storedCode);
+        $this->assertSame($code, \Illuminate\Support\Facades\Crypt::decryptString($storedCode));
+        $this->app['session']->flush();
+        $this->withSession(['_token' => 'local-test-token']);
+        $response = $this->get($summary)->assertDontSee('Verify pending change');
+        $this->assertMatchesRegularExpression('/data-package-otp="[0-9]+"\s+hidden/', $response->getContent());
+        $this->assertDoesNotMatchRegularExpression('/data-otp-resend\s+hidden/', $response->getContent());
+        $this->patch(route('admin.subscriptions.change-plan', $buyer->company), ['package_code' => $code])
+            ->assertSessionHas('success');
+        $this->assertSame('growth', $buyer->company->fresh()->plan);
+        $this->assertDatabaseCount('subscription_package_challenges', 0);
+        $this->from($summary)->post($sendCode, [...$data, 'package' => 'starter'])
+            ->assertRedirect($summary)->assertSessionHas('open_subscription_package')->assertHeaderMissing('Retry-After');
+        Mail::assertSentCount(3);
     }
 
     public function test_admin_activity_never_stores_passwords(): void

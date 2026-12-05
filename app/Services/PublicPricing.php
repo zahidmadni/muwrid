@@ -13,7 +13,7 @@ class PublicPricing
     public function plans(): Collection
     {
         try {
-            return PricingPlan::query()->where('published', true)->orderBy('position')->orderBy('id')->get()->keyBy('code');
+            return PricingPlan::withActiveStatus()->orderBy('position')->orderBy('id')->get()->keyBy('code');
         } catch (QueryException $exception) {
             if (Schema::hasTable('pricing_plans')) {
                 throw $exception;

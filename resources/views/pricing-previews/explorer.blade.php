@@ -19,7 +19,7 @@
                 @foreach($plans as $key => $offer)
                     <a href="{{ $previewUrl('explorer', ['goal' => $goal, 'plan' => $key]) }}#explore-result" @if($key === $plan) aria-current="true" @endif>
                         {{ __($offer['name']) }}
-                        <span>{{ __('SAR') }} <bdi>{{ number_format($offer['price']) }}</bdi> {{ __('/ month') }}</span>
+                        <span><x-riyal-amount :formatted="number_format($offer['price'])"/> {{ __('/ month') }}</span>
                     </a>
                 @endforeach
             </nav>

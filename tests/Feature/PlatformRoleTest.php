@@ -18,34 +18,69 @@ class PlatformRoleTest extends TestCase
     {
         $admin = User::factory()->create();
         app(PlatformAccess::class)->grant($admin);
-        $staff = app(WorkspaceService::class)->create([
-            'name' => 'Site editor', 'company' => 'Example', 'email' => 'editor@example.test', 'password' => 'Passphrase123',
+        $staff = User::factory()->create();
+        $buyer = app(WorkspaceService::class)->create([
+            'name' => 'Buyer', 'company' => 'Example', 'email' => 'buyer@example.test', 'password' => 'Passphrase123',
         ]);
 
-        $this->actingAs($admin)->post(route('admin.platform-roles.store'), [
-            'name' => 'Editor', 'permissions' => ['homepage.manage'],
+        $this->actingAs($admin)->get(route('admin.platform-roles.create'))->assertOk()->assertSee('Role description');
+        $this->post(route('admin.platform-roles.store'), [
+            'name' => 'Editor', 'description' => 'Maintains website content', 'permissions' => ['homepage.manage'],
         ])->assertRedirect(route('admin.platform-roles.index'));
         $role = Role::where('company_id', PlatformAccess::TEAM_ID)->where('name', 'Editor')->firstOrFail();
 
+        $this->get(route('admin.users.index'))->assertOk()
+            ->assertSee($admin->email)->assertDontSee($staff->email)->assertDontSee($buyer->email);
+        $this->get(route('admin.buyers.index'))->assertOk()
+            ->assertSee($buyer->email)->assertDontSee($staff->email)->assertDontSee($admin->email);
+        $buyerSummary = route('admin.buyers.show', $buyer);
+        $this->get(route('admin.users.edit', $buyer))->assertRedirect($buyerSummary);
+        $this->get($buyerSummary)->assertOk()->assertSee('Buyer summary')
+            ->assertSee('href="'.route('admin.buyers.index').'">Back to Buyers', false)
+            ->assertSee('href="'.route('admin.buyers.index').'" class="nav-link active"', false)
+            ->assertDontSee('href="'.route('admin.users.index').'" class="nav-link active"', false)
+            ->assertDontSee(route('admin.platform-roles.assign', $role));
         $this->put(route('admin.platform-roles.assign', $role), [
-            'email' => $staff->email, 'assigned' => true,
-        ])->assertRedirect();
+            'email' => $buyer->email, 'assigned' => true,
+        ])->assertSessionHasErrors('email');
+        $this->assertFalse($buyer->platformRoles()->exists());
+
+        $this->get(route('admin.platform-roles.index', ['q' => 'Maintains']))->assertOk()
+            ->assertSee('Maintains website content');
+        $this->get(route('admin.platform-roles.edit', $role))->assertOk()
+            ->assertSee('Maintains website content');
+        $editUser = route('admin.users.edit', $staff);
+        $this->get($editUser)->assertOk()->assertSee('No platform roles assigned.')
+            ->assertSee(route('admin.platform-roles.assign', $role));
+
+        $this->put(route('admin.platform-roles.assign', $role), [
+            'email' => $staff->email, 'assigned' => true, 'return_to_user' => true,
+        ])->assertRedirect($editUser);
+        $this->get($editUser)->assertOk()->assertSee('Revoke role');
+        $this->get(route('admin.users.index'))->assertOk()->assertSee($staff->email)->assertSee('Editor');
         $this->get(route('admin.platform-roles.index', ['q' => 'Editor']))
             ->assertOk()->assertSee('Editor')->assertSee('Role assigned')->assertSee($admin->name);
         $this->assertDatabaseHas('admin_actions', ['actor_id' => $admin->id, 'action' => 'platform_role.assigned', 'subject_id' => $role->id]);
-        $this->assertDatabaseHas('model_has_roles', ['model_id' => $staff->id, 'company_id' => $staff->company_id]);
+        $this->assertDatabaseHas('model_has_roles', ['model_id' => $staff->id, 'company_id' => PlatformAccess::TEAM_ID]);
 
-        $this->actingAs($staff)->get(route('dashboard'))->assertRedirect(route('admin.homepage.index'));
-        $this->get(route('admin.homepage.index'))->assertOk()->assertDontSee(route('admin.products.index'));
+        $this->actingAs($staff)->get(route('dashboard'))->assertRedirect(route('admin.homepage.index', ['section' => 'business']));
+        $settings = route('admin.account-settings');
+        $this->get($settings)->assertOk()->assertSee('Editor')->assertDontSee('dashboard.platform_access');
+        $this->from($settings)->patch(route('admin.account-settings.update'), [
+            'name' => 'Updated editor', 'email' => 'changed@example.test', 'is_active' => false,
+        ])->assertRedirect($settings);
+        $this->assertDatabaseHas('users', ['id' => $staff->id, 'name' => 'Updated editor', 'email' => $staff->email, 'is_active' => true]);
+
+        $this->get(route('admin.homepage.index', ['section' => 'business']))->assertOk()->assertDontSee(route('admin.products.index'));
         $this->get(route('admin.products.index'))->assertForbidden();
         $this->get(route('admin.users.index'))->assertForbidden();
         $this->put(route('admin.platform-roles.assign', $role), ['email' => $admin->email, 'assigned' => false])->assertForbidden();
-        $this->get(route('workspace.overview'))->assertOk()->assertViewIs('dashboard.index');
+        $this->get(route('workspace.overview'))->assertForbidden();
 
         $this->actingAs($admin)->put(route('admin.platform-roles.update', $role), [
-            'name' => 'Catalog editor', 'permissions' => ['admin.products'],
+            'name' => 'Catalog editor', 'permissions' => \App\Services\PlatformAccess::PRODUCTS,
         ])->assertRedirect();
-        $this->actingAs($staff)->get(route('admin.homepage.index'))->assertForbidden();
+        $this->actingAs($staff)->get(route('admin.homepage.index', ['section' => 'business']))->assertForbidden();
         $this->get(route('admin.products.index'))->assertOk();
 
         $this->actingAs($admin)->put(route('admin.platform-roles.assign', $role), [

@@ -1,4 +1,8 @@
 .mawrid-home {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
   --pine: #173d32;
   --ink: #142b26;
   --muted: #465e56;
@@ -858,6 +862,7 @@ html[dir="rtl"] .mawrid-home .mawrid-section h2 { letter-spacing: 0; line-height
 .mawrid-quote-summary li { padding: .2rem .55rem; border-radius: .3rem; background: #dbece1; }
 .mawrid-quote-summary a { display: block; margin-block-start: .25rem; }
 
+.mawrid-home > .mawrid-footer { margin-block-start: auto; }
 .mawrid-footer { background: #142e27; color: #dfebe4; padding-block: 2.8rem 1.5rem; }
 .mawrid-footer h2 { font-size: 1rem; color: #fff; margin-block-end: .25rem; }
 .mawrid-footer a:not(.brand):hover { text-decoration: underline; }
@@ -1828,15 +1833,134 @@ body:has(.mawrid-industry-contact-drawer[open]) { overflow: hidden; }
 }
 .mawrid-plan { color: var(--pine); }
 
-.mawrid-riyal-amount {
+/* A more editorial finish for the public site. */
+.mawrid-footer {
+  position: relative;
+  overflow: hidden;
+  padding-block: 0 1.25rem;
+  background: #102e27;
+  color: #dce8df;
+}
+.mawrid-footer::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #eacc79 0 16%, #6d9a75 16% 27%, #ffffff20 27% 100%);
+  content: "";
+}
+.mawrid-footer .mawrid-shell { position: relative; }
+.mawrid-footer-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 2.5rem;
+  padding-block: 3.2rem 2.7rem;
+  border-block-end: 1px solid #ffffff24;
+}
+.mawrid-footer-kicker {
   display: inline-flex;
-  align-items: baseline;
-  gap: .3em;
+  align-items: center;
+  gap: .6rem;
+  margin-block-end: .85rem;
+  color: #dfc77f;
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+.mawrid-footer-kicker i { width: 1.35rem; height: 1px; background: currentColor; }
+.mawrid-footer-lead h2 {
+  max-inline-size: 19ch;
+  color: #f7f5e9;
+  font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+  font-weight: 620;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+}
+.mawrid-footer-lead p { margin-block-start: .75rem; color: #b8c9be; font-size: .95rem; }
+.mawrid-footer-lead-actions { display: flex; align-items: center; gap: .7rem; padding-block-end: .15rem; }
+.mawrid-footer-lead-actions .mawrid-button {
+  min-height: 2.9rem;
+  gap: .65rem;
+  border-color: #eacc79;
+  border-radius: .55rem;
+  background: #eacc79;
+  color: #173d32;
+  font-size: .83rem;
+  font-weight: 720;
   white-space: nowrap;
 }
-.mawrid-riyal-amount img {
-  flex: none;
-  inline-size: auto;
-  block-size: .76em;
-  align-self: center;
+.mawrid-footer-lead-actions .mawrid-button:hover { background: #f1d991; filter: none; }
+.mawrid-footer-lead-actions .mawrid-button.outline {
+  border-color: #6e8b7d;
+  background: transparent;
+  color: #f2f5ec;
+}
+.mawrid-footer-lead-actions .mawrid-button.outline:hover { border-color: #d4e1d5; background: #ffffff0d; }
+.mawrid-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: clamp(1.5rem, 3.2vw, 3.3rem);
+  padding-block: 2.4rem 2.1rem;
+}
+.mawrid-footer-grid > div,
+.mawrid-footer-grid > nav { display: flex; min-width: 0; flex-direction: column; align-items: start; gap: .55rem; overflow-wrap: anywhere; }
+.mawrid-footer-grid h2 {
+  margin-block-end: .45rem;
+  color: #d6c27f;
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.mawrid-footer-grid a:not(.brand) {
+  color: #c5d2ca;
+  font-size: .84rem;
+  line-height: 1.55;
+  transition: color .16s, transform .16s;
+}
+.mawrid-footer-grid a:not(.brand):hover { color: #f2d989; text-decoration: none; transform: translateX(2px); }
+.mawrid-footer-brand .brand { margin-block-end: .3rem; padding: .58rem .72rem; border-radius: .5rem; background: #f7f5e9; }
+.mawrid-footer-brand .brand img { width: 8rem; }
+.mawrid-footer-brand p { max-width: 31ch; color: #aebfb4; font-size: .86rem; line-height: 1.75; }
+.mawrid-footer-origin { display: inline-flex; align-items: center; gap: .5rem; margin-block-start: .25rem; color: #d5e0d4; font-size: .76rem; }
+.mawrid-footer-origin i { width: .42rem; height: .42rem; border-radius: 50%; background: #93b889; box-shadow: 0 0 0 3px #93b88920; }
+.mawrid-footer-contact .language-switch { margin-block-start: .4rem; border-color: #587368; border-radius: .5rem; background: #173d32; color: #e0e9dd; font-size: .78rem; }
+.mawrid-footer-contact .language-switch:hover { background: #244c3d; }
+.mawrid-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem 1.5rem;
+  margin-block-start: 0;
+  padding-block: 1.1rem .1rem;
+  border-block-start: 1px solid #ffffff24;
+  color: #91a69a;
+  font-size: .75rem;
+}
+.mawrid-footer-legal nav { display: flex; flex-wrap: wrap; gap: .55rem 1.3rem; }
+.mawrid-footer-legal nav a { color: #b5c5ba; }
+.mawrid-footer-legal nav a:hover { color: #f2d989; text-decoration: none; }
+html[dir="rtl"] .mawrid-footer-grid a:not(.brand):hover { transform: translateX(-2px); }
+html[dir="rtl"] .mawrid-footer-lead-actions .icon { transform: scaleX(-1); }
+@media (max-width: 900px) {
+  .mawrid-footer-lead { grid-template-columns: minmax(0, 1fr); gap: 1.35rem; }
+  .mawrid-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mawrid-footer-brand { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .mawrid-footer-lead { padding-block: 2.5rem 2rem; }
+  .mawrid-footer-lead h2 { font-size: clamp(1.7rem, 7vw, 2.2rem); }
+  .mawrid-footer-lead p { max-width: 36ch; font-size: .88rem; }
+  .mawrid-footer-lead-actions { flex-wrap: wrap; gap: .55rem; }
+  .mawrid-footer-lead-actions .mawrid-button { min-height: 2.75rem; padding-inline: .8rem; font-size: .75rem; }
+  .mawrid-footer-grid { gap: 1.6rem 1rem; padding-block: 1.8rem 1.5rem; }
+  .mawrid-footer-grid a:not(.brand) { font-size: .8rem; }
+  .mawrid-footer-legal { align-items: start; flex-direction: column; font-size: .72rem; }
+  .mawrid-footer-legal nav { gap: .5rem 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mawrid-footer-grid a:not(.brand) { transition: none; }
 }

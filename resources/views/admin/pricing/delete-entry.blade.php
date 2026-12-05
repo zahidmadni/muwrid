@@ -1,9 +1,9 @@
 <details class="panel panel-body">
-    <summary>{{ __('Delete this pricing entry') }}</summary>
+    <summary>{{ __('dashboard.delete_this_pricing_entry') }}</summary>
     <form method="POST" action="{{ $deleteUrl }}" class="form-stack">
         @csrf
         @method('DELETE')
-        <p>{{ __('Deleting removes this entry from public pricing. To hide it temporarily, disable it instead.') }}</p>
-        <div><button type="submit" class="btn btn-light">{{ __('Confirm deletion') }}</button></div>
+        <p>{{ __('dashboard.deleting_removes_this_entry_from_public_pricing_to_hide_it_temporarily_disable_it_instead') }}</p>
+        <div><button type="submit" class="btn btn-light">{{ __('dashboard.confirm_deletion') }}</button></div>
     </form>
 </details>

@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', __(App\Services\HomepageContent::INQUIRIES[$inquiry]).' '.__('· Mawrid'))
+@section('title', __(App\Services\HomepageContent::INQUIRIES[$inquiry]).' '.__('site.mawrid'))
 
 @section('content')
 <main id="main">

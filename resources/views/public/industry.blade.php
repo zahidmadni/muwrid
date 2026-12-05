@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', $industryLabel.' '.__('· Mawrid'))
+@section('title', $industryLabel.' '.__('site.mawrid'))
 
 @section('content')
 @php([$imageWidth, $imageHeight] = $industryPage['operationImageSize'] ?? [508, 336])
@@ -17,7 +17,7 @@
         <h2 id="{{ $industry }}-operations-heading">{{ __($industryPage['heading']) }}</h2>
         <p>{{ isset($industryPage['description']) ? __($industryPage['description']) : $guide[app()->getLocale()]['description'] }}</p>
         <div class="mawrid-hospitality-use-cases" data-buying-guides @if($selectedOperation) data-initial-guide="{{ $industry }}-operation-{{ $selectedOperation }}" @endif>
-            <div class="mawrid-hospitality-tabs" data-guide-tabs aria-label="{{ __('Purchasing workflows') }}" hidden>
+            <div class="mawrid-hospitality-tabs" data-guide-tabs aria-label="{{ __('site.purchasing_workflows') }}" hidden>
                 @foreach($operations as $key => $operation)
                     <button type="button" id="{{ $industry }}-tab-{{ $key }}" data-guide-tab aria-controls="{{ $industry }}-operation-{{ $key }}">
                         <x-icon :name="$operation['icon']" size="20"/> {{ __($operation['label']) }}
@@ -32,14 +32,14 @@
                         @isset($operation['description'])
                             <p>{{ __($operation['description']) }}</p>
                         @endisset
-                        <h4 class="mawrid-hospitality-supplies-label">{{ __('Typical supplies') }}</h4>
+                        <h4 class="mawrid-hospitality-supplies-label">{{ __('site.typical_supplies') }}</h4>
                         <ul class="mawrid-hospitality-supplies">
                             @foreach($operation['supplies'] as $item)
                                 <li>{{ __($item) }}</li>
                             @endforeach
                         </ul>
                         <div class="mawrid-hospitality-use-case-details">
-                            <h4>{{ __('Before you submit') }}</h4>
+                            <h4>{{ __('site.before_you_submit') }}</h4>
                             <ol class="mawrid-industry-checklist">
                                 @foreach($operation['steps'] as $step)
                                     <li>{{ __($step) }}</li>

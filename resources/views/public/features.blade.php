@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', __('Features').' '.__('· Mawrid'))
+@section('title', __('site.features').' '.__('site.mawrid'))
 
 @section('content')
 <main id="main">

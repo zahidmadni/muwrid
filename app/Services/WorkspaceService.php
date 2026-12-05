@@ -12,12 +12,12 @@ class WorkspaceService
 {
     public const PERMISSIONS = ['view dashboard', 'browse marketplace', 'place orders', 'approve orders', 'manage team', 'manage roles', 'manage subscription', 'manage settings'];
 
-    public function create(array $data): User
+    public function create(array $data, bool $requireVerification = false): User
     {
         $previous = getPermissionsTeamId();
         try {
-            return DB::transaction(function () use ($data) {
-                $company = Company::create(['name' => $data['company'], 'trial_ends_at' => now()->addDays(14)]);
+            return DB::transaction(function () use ($data, $requireVerification) {
+                $company = Company::create(['name' => $data['company'], 'trial_ends_at' => $requireVerification ? now() : now()->addDays(14)]);
                 setPermissionsTeamId($company->id);
                 foreach (self::PERMISSIONS as $p) {
                     Permission::findOrCreate($p, 'web');
@@ -33,7 +33,10 @@ class WorkspaceService
                     $role->syncPermissions($permissions);
                 }
                 $user = $company->users()->create(collect($data)->only(['name', 'email', 'password'])->all());
-                $user->assignRole('Owner');
+                if ($requireVerification) {
+                    $user->forceFill(['registration_verification_required' => true])->save();
+                }
+                $user->assignRole($requireVerification ? 'Buyer' : 'Owner');
 
                 return $user;
             });

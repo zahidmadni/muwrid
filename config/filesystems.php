@@ -1,5 +1,16 @@
 <?php
 
+$mediaUrl = static function (?string $url): ?string {
+    $url = trim($url ?? '');
+
+    return $url === '' ? null : (str_contains($url, '://') ? $url : 'https://'.$url);
+};
+
+$r2Url = $mediaUrl(env('R2_URL'));
+$s3Url = $mediaUrl(env('AWS_URL'));
+$publicImageDisk = env('R2_BUCKET') && $r2Url && env('R2_ENDPOINT') ? 'r2'
+    : (env('AWS_BUCKET') && $s3Url ? 's3' : 'public');
+
 return [
 
     /*
@@ -14,6 +25,9 @@ return [
     */
 
     'default' => env('FILESYSTEM_DISK', 'local'),
+
+    'public_image_disk' => env('PUBLIC_IMAGE_DISK', $publicImageDisk),
+    'private_image_disk' => env('R2_PRIVATE_BUCKET') ? 'r2-private' : 'local',
 
     /*
     |--------------------------------------------------------------------------
@@ -53,11 +67,36 @@ return [
             'secret' => env('AWS_SECRET_ACCESS_KEY'),
             'region' => env('AWS_DEFAULT_REGION'),
             'bucket' => env('AWS_BUCKET'),
-            'url' => env('AWS_URL'),
+            'url' => $s3Url,
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => false,
             'report' => false,
+        ],
+
+        'r2' => [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => env('R2_REGION', 'auto'),
+            'bucket' => env('R2_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'url' => $r2Url,
+            'use_path_style_endpoint' => true,
+            'throw' => false,
+            'report' => true,
+        ],
+
+        'r2-private' => [
+            'driver' => 's3',
+            'key' => env('R2_PRIVATE_ACCESS_KEY_ID') ?: env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_PRIVATE_SECRET_ACCESS_KEY') ?: env('R2_SECRET_ACCESS_KEY'),
+            'region' => env('R2_REGION', 'auto'),
+            'bucket' => env('R2_PRIVATE_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'throw' => false,
+            'report' => true,
         ],
 
     ],

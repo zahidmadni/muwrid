@@ -9,7 +9,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(PlatformRoleSeeder::class);
+        $this->call([PlatformRoleSeeder::class, SaudiLocationsSeeder::class]);
 
         $products = [
             ['Premium A4 Copy Paper', 'Office supplies', 'LW-PAP-001', 'Crisp, reliable printing for everyday ideas.', 2450, '500 sheets · 80 gsm', 'paper', '#F0F2EC'],

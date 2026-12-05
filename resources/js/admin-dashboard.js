@@ -8,5 +8,7 @@ if (root && data) {
     createApp(AdminBusinessDashboard, {
         initialData: JSON.parse(data.textContent),
         dataUrl: root.dataset.url,
+        riyalSymbol: root.dataset.riyalSymbol,
+        currencyLabel: root.dataset.currencyLabel,
     }).mount(root);
 }

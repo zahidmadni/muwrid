@@ -27,10 +27,33 @@ document.addEventListener('DOMContentLoaded', () => {
     sidebarButtons.forEach(button => button.setAttribute('aria-expanded', String(expanded)));
   };
   document.querySelectorAll('[data-sidebar-close]').forEach(b => b.addEventListener('click', closeSidebar));
+  const setNavDisclosure = (button, panel, expanded) => {
+    if (!expanded && panel.contains(document.activeElement)) button.focus();
+    button.setAttribute('aria-expanded', String(expanded));
+    panel.inert = !expanded;
+  };
+  document.querySelectorAll('.sidebar').forEach(sidebar => {
+    const disclosures = sidebar.querySelectorAll('[data-nav-disclosure]');
+    disclosures.forEach(button => button.addEventListener('click', () => {
+      const panel = document.getElementById(button.getAttribute('aria-controls'));
+      if (!panel) return;
+      const expanded = button.getAttribute('aria-expanded') !== 'true';
+      if (expanded) {
+        const parentPanel = button.closest('.admin-subnav-panel');
+        disclosures.forEach(other => {
+          if (other === button || other.getAttribute('aria-expanded') !== 'true') return;
+          if (other.closest('.admin-subnav-panel') !== parentPanel) return;
+          const otherPanel = document.getElementById(other.getAttribute('aria-controls'));
+          if (otherPanel) setNavDisclosure(other, otherPanel, false);
+        });
+      }
+      setNavDisclosure(button, panel, expanded);
+    }));
+  });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     closeSidebar();
-    document.querySelectorAll('[data-admin-account-menu]').forEach(menu => {
+    document.querySelectorAll('[data-admin-account-menu], [data-topbar-disclosure]').forEach(menu => {
       menu.classList.remove('is-open');
       menu.querySelector('[data-account-menu-toggle]')?.setAttribute('aria-expanded', 'false');
     });
@@ -40,15 +63,45 @@ document.addEventListener('DOMContentLoaded', () => {
     input.type = input.type === 'password' ? 'text' : 'password';
     b.setAttribute('aria-label', input.type === 'password' ? b.dataset.showLabel : b.dataset.hideLabel);
   }));
+  document.querySelectorAll('[data-permission-picker], [data-permission-group]').forEach(group => {
+    const button = group.querySelector('[data-permission-select-all]');
+    const choices = Array.from(group.querySelectorAll('input[type="checkbox"]'));
+    if (!button || !choices.length) return;
+
+    const allSelected = () => choices.every(choice => choice.checked);
+    const updateLabel = () => {
+      button.textContent = allSelected() ? button.dataset.clearLabel : button.dataset.selectLabel;
+    };
+
+    button.addEventListener('click', () => {
+      const selected = !allSelected();
+      choices.forEach(choice => { choice.checked = selected; });
+      group.querySelectorAll('[data-permission-group]').forEach(section => section.dispatchEvent(new Event('change')));
+      group.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    group.addEventListener('change', updateLabel);
+    updateLabel();
+    button.hidden = false;
+  });
   document.querySelectorAll('[data-dismiss]').forEach(b => b.addEventListener('click', () => b.closest('.alert').remove()));
   document.querySelectorAll('[data-dialog-open]').forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.dialogOpen)?.showModal()));
   document.querySelectorAll('[data-dialog-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
-  document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }));
-  document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener('submit', e => { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); }));
-  document.querySelectorAll('form[method="POST"]:not([data-confirm])').forEach(f => f.addEventListener('submit', () => {
-    const button = f.querySelector('button[type="submit"], button:not([type])');
-    if (button) { button.disabled = true; setTimeout(() => { button.disabled = false; }, 6000); }
-  }));
+  document.querySelectorAll('dialog[data-dialog-auto-open]').forEach(dialog => dialog.showModal());
+  document.querySelectorAll('dialog:not([data-dialog-manual-dismiss])').forEach(d => d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }));
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+    if (form.hasAttribute('data-confirm')) {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+      return;
+    }
+    if (form.method !== 'post') return;
+    const button = form.querySelector('button[type="submit"], button:not([type])');
+    if (button) {
+      button.disabled = true;
+      setTimeout(() => { button.disabled = false; }, 6000);
+    }
+  });
 });
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -123,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('click', event => { if (!form.contains(event.target)) close(); });
   });
 
-  document.querySelectorAll('[data-admin-account-menu]').forEach(menu => {
+  document.querySelectorAll('[data-admin-account-menu], [data-topbar-disclosure]').forEach(menu => {
     const button = menu.querySelector('[data-account-menu-toggle]');
     if (!button) return;
     button.addEventListener('click', () => {
@@ -168,4 +221,68 @@ document.addEventListener('DOMContentLoaded', () => {
   company.addEventListener('change', updateRoles);
   newCompany?.addEventListener('input', updateRoles);
   updateRoles();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-dialog-open="subscription-manage"]').forEach(button => {
+    button.addEventListener('click', () => {
+      const dialog = document.getElementById(button.dataset.dialogOpen);
+      const form = dialog?.querySelector('[data-otp-resend]');
+      if (!form) return;
+
+      const challenge = dialog.querySelector('[data-package-otp]');
+      if (challenge) challenge.hidden = true;
+      form.hidden = false;
+      form.elements.start_fresh.value = '1';
+      if (form.elements.package) form.elements.package.value = form.elements.package.dataset.currentPackage;
+      if (form.elements.renew_until) form.elements.renew_until.value = '';
+      form.elements.package_reason.value = '';
+      const submit = form.querySelector('[data-otp-send-label]');
+      submit.textContent = submit.dataset.otpSendLabel;
+      dialog.querySelectorAll('.subscription-field-error').forEach(error => { error.hidden = true; });
+      (form.elements.package || form.elements.renew_until || form.elements.package_reason).focus();
+    });
+  });
+  document.querySelectorAll('[data-package-otp]').forEach(challenge => {
+    const input = challenge.querySelector('.subscription-code-input');
+    const slots = challenge.querySelector('.subscription-otp-slots');
+    const timer = challenge.querySelector('[data-otp-time]');
+    const timerBadge = timer.closest('[data-otp-countdown]');
+    const expires = Date.now() + Number(challenge.dataset.packageOtp) * 1000;
+    const dialog = challenge.closest('dialog');
+    const editForm = dialog.querySelector('[data-otp-resend]');
+    if (!challenge.hidden && dialog.open) input.focus();
+
+
+    function displayDigits() {
+      input.value = input.value
+        .replace(/[٠-٩۰-۹]/g, digit => String((digit.charCodeAt(0) & 15)))
+        .replace(/[^0-9]/g, '').slice(0, 4);
+      const active = Math.min(input.selectionStart ?? input.value.length, 3);
+      [...slots.children].forEach((slot, index) => {
+        slot.textContent = input.value[index] || '';
+        slot.toggleAttribute('data-current', index === active);
+      });
+    }
+
+    function tick() {
+      const seconds = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
+      timer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      timerBadge.style.setProperty('--otp-progress', `${Math.min(seconds, 300) / 300 * 100}%`);
+      timerBadge.toggleAttribute('data-ending', seconds <= 30);
+      if (seconds) return;
+      challenge.hidden = true;
+      editForm.hidden = false;
+      clearInterval(interval);
+    }
+
+    input.addEventListener('input', displayDigits);
+    input.addEventListener('change', displayDigits);
+    input.addEventListener('keyup', displayDigits);
+    input.addEventListener('click', displayDigits);
+    slots.hidden = false;
+    displayDigits();
+    const interval = setInterval(tick, 250);
+    tick();
+  });
 });

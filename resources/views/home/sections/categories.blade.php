@@ -22,27 +22,27 @@
         <form class="mawrid-sourcing-options" method="POST" action="{{ route('home.quote-draft') }}" data-quote-picker>
             @csrf
             <a class="mawrid-quote-shortcut" href="#quote-brief" data-quote-shortcut hidden>
-                <span>{{ __('Your quote request') }}</span>
+                <span>{{ __('site.your_quote_request') }}</span>
                 <span data-quote-shortcut-count></span>
                 <x-icon name="arrow" size="17"/>
             </a>
             <div class="mawrid-sourcing-catalogue-main">
                 <fieldset class="mawrid-quote-picker" id="quote-categories">
-                    <legend>{{ __('Product categories') }}</legend>
+                    <legend>{{ __('site.product_categories') }}</legend>
                     <div class="mawrid-catalogue-toolbar" data-catalogue-toolbar hidden>
                         <label class="mawrid-category-search">
                             <x-icon name="search" size="18"/>
-                            <input type="search" data-category-search aria-label="{{ __('Search categories') }}" placeholder="{{ __('Search categories') }}">
+                            <input type="search" data-category-search aria-label="{{ __('site.search_categories') }}" placeholder="{{ __('site.search_categories') }}">
                         </label>
                         <details class="mawrid-catalogue-type" data-category-dropdown>
                             <summary>
-                                <span data-category-dropdown-label>{{ __('All categories') }}</span>
+                                <span data-category-dropdown-label>{{ __('site.all_categories') }}</span>
                                 <x-icon name="chevron" size="16"/>
                             </summary>
                             <div class="mawrid-category-dropdown-panel">
                                 <label class="mawrid-category-search">
                                     <x-icon name="search" size="18"/>
-                                    <input type="search" data-category-dropdown-search aria-label="{{ __('Find a filter') }}" placeholder="{{ __('Find a filter') }}">
+                                    <input type="search" data-category-dropdown-search aria-label="{{ __('site.find_a_filter') }}" placeholder="{{ __('site.find_a_filter') }}">
                                 </label>
                                 <div class="mawrid-category-dropdown-options">
                                     @foreach([
@@ -56,12 +56,12 @@
                                     @foreach($sections['categories'] as $category)
                                         <button type="button" data-category-option data-category-key="{{ App\Services\HomepageContent::categoryKey($category) }}" aria-pressed="false">{{ $category['title_'.$locale] }}</button>
                                     @endforeach
-                                    <p data-category-dropdown-empty role="status" hidden>{{ __('No matching categories.') }}</p>
+                                    <p data-category-dropdown-empty role="status" hidden>{{ __('site.no_matching_categories') }}</p>
                                 </div>
                             </div>
                         </details>
                         <button type="button" class="mawrid-selection-filter" data-selection-filter aria-pressed="false">
-                            <x-icon name="check" size="16"/> {{ __('Selected only') }}
+                            <x-icon name="check" size="16"/> {{ __('site.selected_only') }}
                         </button>
                     </div>
                     @foreach($errors->getBag('quoteDraft')->getMessages() as $field => $messages)
@@ -93,8 +93,8 @@
                                 </label>
                                 @if($examples)
                                     <button type="button" class="mawrid-category-preview" data-category-preview hidden
-                                        aria-label="{{ __('Explore :category', ['category' => $category['title_'.$locale]]) }}">
-                                        {{ __('Quick view') }} <x-icon name="arrow" size="17"/>
+                                        aria-label="{{ __('site.explore_category', ['category' => $category['title_'.$locale]]) }}">
+                                        {{ __('site.quick_view') }} <x-icon name="arrow" size="17"/>
                                     </button>
                                 @endif
                             </div>
@@ -103,20 +103,20 @@
                     <div class="mawrid-catalogue-footer" data-catalogue-footer hidden>
                         <div class="mawrid-catalogue-results">
                             <span data-catalogue-count
-                                data-range-label="{{ __(':first–:last of :total categories', ['first' => ':first', 'last' => ':last', 'total' => ':total']) }}"
-                                data-empty-label="{{ __('No matching categories.') }}" role="status"></span>
+                                data-range-label="{{ __('site.first_last_of_total_categories', ['first' => ':first', 'last' => ':last', 'total' => ':total']) }}"
+                                data-empty-label="{{ __('site.no_matching_categories') }}" role="status"></span>
                             <button type="button" data-select-visible hidden
-                                data-add-label="{{ __('Add categories on this page') }}"
-                                data-limit-label="{{ __('Adding these would exceed the 40-category limit') }}">
+                                data-add-label="{{ __('site.add_categories_on_this_page') }}"
+                                data-limit-label="{{ __('site.adding_these_would_exceed_the_40_category_limit') }}">
                                 <x-icon name="plus" size="16"/> <span></span>
                             </button>
                         </div>
-                        <div class="mawrid-catalogue-pagination" role="group" aria-label="{{ __('Category pages') }}" data-catalogue-pagination hidden>
+                        <div class="mawrid-catalogue-pagination" role="group" aria-label="{{ __('site.category_pages') }}" data-catalogue-pagination hidden>
                             <button type="button" data-category-previous aria-controls="category-results">
-                                <x-icon name="chevron" size="16"/> {{ __('Previous') }}
+                                <x-icon name="chevron" size="16"/> {{ __('site.previous') }}
                             </button>
                             <button type="button" data-category-next aria-controls="category-results">
-                                {{ __('Next') }} <x-icon name="chevron" size="16"/>
+                                {{ __('site.next') }} <x-icon name="chevron" size="16"/>
                             </button>
                         </div>
                     </div>
@@ -126,12 +126,12 @@
             <div class="mawrid-quote-brief" id="quote-brief">
                 <div class="mawrid-brief-summary">
                     <span class="mawrid-brief-icon"><x-icon name="file" size="24"/></span>
-                    <h2>{{ __('Your quote request') }}</h2>
-                    <span data-quote-count data-count-label="{{ __(':count selected', ['count' => ':count']) }}" role="status">{{ __(':count selected', ['count' => count($quoteCategories)]) }}</span>
+                    <h2>{{ __('site.your_quote_request') }}</h2>
+                    <span data-quote-count data-count-label="{{ __('site.count_selected', ['count' => ':count']) }}" role="status">{{ __('site.count_selected', ['count' => count($quoteCategories)]) }}</span>
                 </div>
                 <div class="mawrid-brief-selections">
-                    <p data-quote-empty @if($quoteCategories) hidden @endif>{{ __('Select categories to add them here, or enter items from your buying list below.') }}</p>
-                    <ul data-quote-selection data-remove-label="{{ __('Remove :category', ['category' => ':category']) }}" @if(!$quoteCategories) hidden @endif>
+                    <p data-quote-empty @if($quoteCategories) hidden @endif>{{ __('site.select_categories_to_add_them_here_or_enter_items_from_your_buying_list_below') }}</p>
+                    <ul data-quote-selection data-remove-label="{{ __('site.remove_category', ['category' => ':category']) }}" @if(!$quoteCategories) hidden @endif>
                         @foreach($quoteCategories as $category)
                             <li>{{ $category['title_'.$locale] }}</li>
                         @endforeach
@@ -140,8 +140,8 @@
                 @include('home.buying-list')
                 @include('home.saved-buying-list')
                 <div class="mawrid-brief-footer">
-                    <button class="mawrid-button mawrid-brief-submit" type="submit" data-review-quote>{{ __('Continue to quote request') }} <x-icon name="arrow" size="18"/></button>
-                    <p><x-icon name="shield" size="16"/> {{ __('Review your items before sending.') }}</p>
+                    <button class="mawrid-button mawrid-brief-submit" type="submit" data-review-quote>{{ __('site.continue_to_quote_request') }} <x-icon name="arrow" size="18"/></button>
+                    <p><x-icon name="shield" size="16"/> {{ __('site.review_your_items_before_sending') }}</p>
                 </div>
             </div>
             @include('home.quote-review')
@@ -149,7 +149,7 @@
         <dialog class="mawrid-category-dialog" data-category-dialog aria-labelledby="category-dialog-title">
             <div class="mawrid-category-dialog-layout">
                 <div class="mawrid-category-dialog-photo" data-category-dialog-photo></div>
-                <button type="button" class="mawrid-category-dialog-close" data-category-preview-close aria-label="{{ __('Close') }}" autofocus>
+                <button type="button" class="mawrid-category-dialog-close" data-category-preview-close aria-label="{{ __('site.close') }}" autofocus>
                     <x-icon name="close" size="21"/>
                 </button>
                 <div class="mawrid-category-dialog-body">
@@ -157,7 +157,7 @@
                     <div class="mawrid-category-dialog-requests">
                         <span><x-icon name="box" size="21"/></span>
                         <div>
-                            <h3>{{ __('Typical requests') }}</h3>
+                            <h3>{{ __('site.typical_requests') }}</h3>
                             <p data-category-dialog-examples></p>
                         </div>
                     </div>

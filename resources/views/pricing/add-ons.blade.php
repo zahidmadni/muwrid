@@ -23,7 +23,7 @@
                                         @endif
                                         <x-riyal-amount :amount="$item->price"/>
                                         @if($item->price_type === 'annual')
-                                            <span class="mawrid-addon-qualifier">{{ __('/ year') }}</span>
+                                            <span class="mawrid-addon-qualifier">{{ __('site.year') }}</span>
                                         @endif
                                     @endif
                                 </dd>

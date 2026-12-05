@@ -24,6 +24,8 @@ export default defineComponent({
     props: {
         initialData: { type: Object, required: true },
         dataUrl: { type: String, required: true },
+        riyalSymbol: { type: String, required: true },
+        currencyLabel: { type: String, required: true },
     },
     setup(props) {
         const data = ref(props.initialData);
@@ -36,9 +38,9 @@ export default defineComponent({
         const showSubscriptions = ref(true);
         const locale = document.documentElement.lang || 'en';
         const money = (minor) => new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format((minor || 0) / 100);
-        const currencyValue = (minor) => h('span', { class: 'bd-currency-value', dir: 'ltr' }, [
-            h('span', { class: 'bd-currency-symbol', dir: 'ltr' }, '﷼'),
-            h('span', { class: 'bd-currency-amount', dir: 'ltr' }, money(minor)),
+        const currencyValue = (minor) => h('span', { class: 'mawrid-riyal-amount', dir: 'ltr' }, [
+            h('img', { class: 'mawrid-riyal-symbol', src: props.riyalSymbol, alt: props.currencyLabel, width: 18, height: 20 }),
+            h('bdi', money(minor)),
         ]);
         const periodTotal = computed(() => data.value.chart.reduce((sum, slot) => sum + slot.orders, 0));
         const animatedTotal = ref(0);
@@ -309,6 +311,75 @@ export default defineComponent({
             ]);
         }
 
+        function operationsSection(title, cards, month) {
+            const { metrics } = data.value.operations;
+            const labels = data.value.operationsLabels;
+
+            return h('section', { class: 'bd-operations-section' }, [
+                h('div', { class: 'bd-section-title' }, [
+                    h('h2', labels[title]),
+                    month ? h('span', { class: 'bd-month-chip' }, month) : null,
+                ]),
+                h('div', { class: 'bd-operations-grid' }, cards.map(([key, tone, symbol, note, isMoney]) => {
+                    const value = metrics[key];
+                    return metricCard(labels[key], value == null
+                        ? h('span', { class: 'bd-metric-unavailable' }, labels.unavailable)
+                        : isMoney ? currencyValue(value) : value.toLocaleString(locale),
+                    tone, symbol, labels[note]);
+                })),
+            ]);
+        }
+
+        function dailyChart(title, series, isMoney = false) {
+            const { days, month } = data.value.operations;
+            const labels = data.value.operationsLabels;
+            const peak = Math.max(1, ...days.flatMap((day) => series.map((key) => day[key])));
+            const format = (value) => isMoney ? currencyValue(value) : value.toLocaleString(locale);
+            const barClass = (index) => index ? 'is-secondary' : 'is-primary';
+
+            return h('section', { class: 'bd-panel bd-daily-panel' }, [
+                h('div', { class: 'bd-panel-heading' }, [
+                    h('div', [h('h2', labels[title]), h('p', labels[title + 'Note'])]),
+                    h('span', { class: 'bd-month-chip' }, month),
+                ]),
+                h('ul', { class: 'bd-daily-legend' }, series.map((key, index) =>
+                    h('li', [
+                        h('i', { class: barClass(index) }),
+                        labels[key],
+                        h('strong', [format(days.reduce((total, day) => total + day[key], 0))]),
+                    ]),
+                )),
+                h('div', { class: 'bd-daily-scroll' }, [
+                    h('div', { class: 'bd-daily-chart', style: { '--daily-columns': days.length }, 'aria-hidden': 'true' }, days.map((day) =>
+                        h('div', { class: 'bd-daily-column', key: day.day }, [
+                            h('div', { class: 'bd-daily-bars' }, series.map((key, index) =>
+                                h('span', {
+                                    class: barClass(index),
+                                    style: { height: (100 * day[key] / peak) + '%' },
+                                    title: day.label + ' · ' + labels[key] + ' · ' + (isMoney
+                                        ? money(day[key]) + ' ' + props.currencyLabel
+                                        : day[key].toLocaleString(locale)),
+                                }),
+                            )),
+                            h('span', day.day.toLocaleString(locale)),
+                        ]),
+                    )),
+                ]),
+                h('details', { class: 'bd-daily-details' }, [
+                    h('summary', labels.viewValues),
+                    h('div', { class: 'bd-recent-table-wrap' }, [
+                        h('table', { class: 'bd-recent-table' }, [
+                            h('thead', [h('tr', [h('th', { scope: 'col' }, labels.date), ...series.map((key) => h('th', { scope: 'col', class: 'is-amount' }, labels[key]))])]),
+                            h('tbody', days.map((day) => h('tr', { key: day.day }, [
+                                h('th', { scope: 'row' }, day.label),
+                                ...series.map((key) => h('td', { class: 'is-amount' }, format(day[key]))),
+                            ]))),
+                        ]),
+                    ]),
+                ]),
+            ]);
+        }
+
         return () => h('div', { class: 'business-dashboard' }, [
             h('header', { class: 'bd-header' }, [
                 h('div', [
@@ -359,6 +430,32 @@ export default defineComponent({
                 ]),
             ]),
             h('div', { class: 'bd-performance-grid' }, [recentOrdersSection(), bestSellingProductsSection()]),
+            h('div', { class: 'bd-fulfillment-row' }, [
+                dailyChart('orderChart', ['received', 'delivered'], true),
+                operationsSection('orders', [
+                    ['monthSales', 'green', 'wallet', 'salesNote', true],
+                    ['monthOrders', 'mint', 'receipt'],
+                    ['monthBackOrders', 'gold', 'receipt', 'backOrderNote'],
+                    ['totalOrders', 'mint', 'chart'],
+                    ['over24', 'gold', 'trial'],
+                    ['over48', 'rose', 'alert'],
+                ], data.value.operations.month),
+            ]),
+            operationsSection('inventory', [
+                ['activeProducts', 'green', 'receipt'],
+                ['zeroStock', 'rose', 'alert'],
+                ['nearExpiry', 'gold', 'trial', 'expiryNote'],
+                ['expired', 'rose', 'alert', 'expiryNote'],
+                ['inventoryCost', 'teal', 'wallet', 'costNote', true],
+                ['unsold', 'gold', 'chart', 'unsoldNote'],
+            ]),
+            operationsSection('accounts', [
+                ['activeCustomers', 'green', 'people'],
+                ['inactiveCustomers', 'rose', 'people'],
+                ['activeVendors', 'teal', 'people'],
+                ['inactiveVendors', 'gold', 'people', 'vendorNote'],
+            ]),
+
         ]);
     },
 });

@@ -1,8 +1,8 @@
 @extends('layouts.admin')
-@section('title', __('Public pricing'))
+@section('title', __('dashboard.public_pricing'))
 @section('content')
-<div class="page-heading"><div><h1>{{ __('Public pricing') }}</h1></div></div>
+<div class="page-heading"><div><h2>{{ __('dashboard.public_pricing') }}</h2></div></div>
 <section class="panel panel-body">
-    <p>{{ __('Run the pricing database migration to enable editing.') }}</p>
+    <p>{{ __('dashboard.run_the_pricing_database_migration_to_enable_editing') }}</p>
 </section>
 @endsection

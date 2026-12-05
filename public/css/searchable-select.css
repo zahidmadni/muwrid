@@ -1,0 +1,62 @@
+:root body :is(select:not([multiple]):is(:not([size]), [size="0"], [size="1"]), .catalog-picker-trigger, .vendor-location-picker > summary) {
+    appearance: none;
+    padding-inline-end: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23465e52' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 15px 15px;
+    background-position: right 11px center;
+}
+:root body :is(select:not([multiple]):is(:not([size]), [size="0"], [size="1"]), .catalog-picker-trigger, .vendor-location-picker > summary):dir(rtl) {
+    background-position: left 11px center;
+}
+
+.catalog-picker-trigger > span[aria-hidden="true"] { display: none; }
+
+.searchable-select {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid var(--line, #dce6df);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink, #243b35);
+    box-shadow: 0 10px 24px #17382924;
+    box-sizing: border-box;
+}
+.searchable-select input.searchable-select-query {
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 9px;
+    border: 1px solid #d4dfd8;
+    border-radius: 6px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+}
+.searchable-select-options {
+    max-height: var(--select-options-height, 220px);
+    margin-block-start: 4px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.searchable-select-option {
+    display: block;
+    width: 100%;
+    padding: 8px 9px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.searchable-select-option:hover,
+.searchable-select-option[aria-current="true"] { background: #edf4ee; }
+.searchable-select :focus-visible { outline: 2px solid #39745b; outline-offset: -2px; }
+.searchable-select-empty { margin: 6px 9px; font-size: 13px; }
+.searchable-select-empty:empty { display: none; }

@@ -8,17 +8,17 @@
     <div class="mawrid-shell mawrid-section">
         <div class="mawrid-section-heading">
             <div>
-                <{{ $headingTag }} id="industries-heading">{{ $industryHeading ?? __('Buying guides by industry') }}</{{ $headingTag }}>
-                <p>{{ __('Start with a sample list for your business, then edit it to request prices for what you need.') }}</p>
+                <{{ $headingTag }} id="industries-heading">{{ $industryHeading ?? __('site.buying_guides_by_industry') }}</{{ $headingTag }}>
+                <p>{{ __('site.start_with_a_sample_list_for_your_business_then_edit_it_to_request_prices_for_what_you_need') }}</p>
             </div>
             @if($standalone && isset($industry))
                 <x-industry-contact-link :industry="$industry"/>
             @elseif(!$standalone)
-                <a class="mawrid-button outline" href="{{ route('industries') }}">{{ __('View buying guides') }}</a>
+                <a class="mawrid-button outline" href="{{ route('industries') }}">{{ __('site.view_buying_guides') }}</a>
             @endif
         </div>
         <div @if(!$industryHeading) data-buying-guides @endif>
-            <div class="mawrid-industry-switch" data-guide-tabs aria-label="{{ __('Industries') }}" hidden>
+            <div class="mawrid-industry-switch" data-guide-tabs aria-label="{{ __('site.industries') }}" hidden>
                 @foreach($guides as $sector => $guide)
                     <button type="button" id="industry-tab-{{ $sector }}" data-guide-tab aria-controls="industry-{{ $sector }}">
                         <x-icon :name="$guide['icon']" size="19"/>
@@ -34,7 +34,7 @@
                         <p>{{ $copy['description'] }}</p>
                     </div>
                     <div class="mawrid-industry-sample">
-                        <h4>{{ __('Sample buying list') }}</h4>
+                        <h4>{{ __('site.sample_buying_list') }}</h4>
                         <ul>
                             @foreach($copy['items'] as $item)
                                 <li><x-icon name="check" size="15"/> {{ $item }}</li>
@@ -43,7 +43,7 @@
                         <form method="POST" action="{{ route('home.quote-draft') }}">
                             @csrf
                             <input type="hidden" name="purchase_list" value="{{ implode("\n", $copy['items']) }}">
-                            <button class="mawrid-button" type="submit">{{ __('Customize this list') }}</button>
+                            <button class="mawrid-button" type="submit">{{ __('site.customize_this_list') }}</button>
                         </form>
                     </div>
                 </article>

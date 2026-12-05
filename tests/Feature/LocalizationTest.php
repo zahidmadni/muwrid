@@ -66,9 +66,17 @@ class LocalizationTest extends TestCase
 
     public function test_arabic_registration_preserves_locale_and_english_role_identifiers(): void
     {
-        $this->withSession(['locale' => 'ar'])->post('/register', ['name' => 'محمد أحمد', 'company' => 'شركة الاختبار', 'email' => 'new@example.test', 'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'terms' => '1'])->assertRedirect('/ar/dashboard')->assertSessionHas('locale', 'ar');
-        $this->get('/ar/dashboard')->assertOk()->assertSee('نظرة عامة')->assertSee('محمد أحمد')->assertSee('شركة الاختبار')->assertSee('مرحبًا بك! تبدأ تجربتك المجانية لمدة 14 يومًا اليوم.');
-        $this->assertDatabaseHas('roles', ['name' => 'Owner']);
+        app()->instance('env', 'local');
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->withSession(['locale' => 'ar'])->post('/register', ['name' => 'محمد أحمد', 'company' => 'شركة الاختبار', 'email' => 'new@example.test', 'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'terms' => '1'])->assertRedirect('/ar/verify-registration')->assertSessionHas('locale', 'ar');
+        $this->get('/ar/verify-registration')->assertOk()->assertSee('تحقق من بريد العمل الإلكتروني')->assertSee('dir="rtl"', false);
+        $code = \App\Models\BuyerRegistrationVerification::findOrFail(auth()->id())->local_code;
+        $this->post('/ar/verify-registration', ['otp' => $code])->assertRedirect('/ar/dashboard');
+        $this->get('/ar/dashboard')->assertOk()->assertSee('نظرة عامة')->assertSee('محمد أحمد')->assertSee('شركة الاختبار')->assertSee('مرحبًا بك في مورد')->assertSee('buyer-sidebar');
+        setPermissionsTeamId(auth()->user()->company_id);
+        $this->assertTrue(auth()->user()->hasRole('Buyer'));
+        setPermissionsTeamId(null);
         $this->assertDatabaseMissing('roles', ['name' => 'مالك']);
     }
 
@@ -123,7 +131,7 @@ class LocalizationTest extends TestCase
     {
         $owner = $this->owner();
         $this->actingAs($owner)->withSession(['locale' => 'ar'])->withCookie('locale', 'ar');
-        $this->post('/logout')->assertRedirect('/ar')->assertSessionMissing('locale');
+        $this->post('/logout')->assertRedirect('/ar/login')->assertSessionMissing('locale');
         $this->get('/ar')->assertOk()->assertSee('lang="ar" dir="rtl"', false)->assertSee('English');
     }
 

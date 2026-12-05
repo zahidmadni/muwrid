@@ -50,3 +50,23 @@ Artisan::command('lawazem:demo {--email=admin@lawazem.test} {--generate-password
     }
     $this->line('URL: '.config('app.url').'/login');
 })->purpose('Create a local demonstration workspace with a secure password and sample orders');
+
+Artisan::command('catalogue:prune-imports', function () {
+    $cutoff = now()->subDays(config('product_catalogue.retention_days'));
+    \App\Models\ProductImportBatch::whereNotIn('status', ['uploaded', 'validating', 'queued', 'processing'])
+        ->where('updated_at', '<', $cutoff)
+        ->whereNotNull('file_path')
+        ->chunkById(100, function ($batches) {
+            foreach ($batches as $batch) {
+                if (! \Illuminate\Support\Facades\Storage::disk('local')->delete($batch->file_path)) {
+                    continue;
+                }
+                DB::transaction(function () use ($batch) {
+                    $batch->rows()->delete();
+                    $batch->update(['file_path' => null]);
+                });
+            }
+        });
+})->purpose('Expire private catalogue workbook files and row previews while retaining import summaries');
+
+\Illuminate\Support\Facades\Schedule::command('catalogue:prune-imports')->daily()->withoutOverlapping();

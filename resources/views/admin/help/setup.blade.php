@@ -1,8 +1,8 @@
 @extends('layouts.admin')
-@section('title', __('Help & Support'))
+@section('title', __('dashboard.help_support'))
 @section('content')
-<div class="page-heading"><div><h1>{{ __('Help & Support') }}</h1></div></div>
+<div class="page-heading"><div><h2>{{ __('dashboard.help_support') }}</h2></div></div>
 <section class="panel panel-body">
-    <p>{{ __('Run the Help database migration to enable editing.') }}</p>
+    <p>{{ __('dashboard.run_the_help_database_migration_to_enable_editing') }}</p>
 </section>
 @endsection

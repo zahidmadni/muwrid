@@ -15,13 +15,28 @@ class User extends Authenticatable
 
     protected $attributes = ['is_active' => true];
 
-    protected $fillable = ['name', 'email', 'password', 'company_id'];
+    protected $fillable = ['name', 'email', 'password', 'company_id', 'mobile', 'address'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'catalogue_preferences'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_active' => 'boolean'];
+        return ['email_verified_at' => 'datetime', 'registration_verification_required' => 'boolean', 'password' => 'hashed', 'is_active' => 'boolean', 'catalogue_preferences' => 'array'];
+    }
+
+    public function needsRegistrationVerification(): bool
+    {
+        return $this->registration_verification_required && $this->email_verified_at === null;
+    }
+
+    public function vendor(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Vendor::class);
+    }
+
+    public function vendorMembership(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(VendorUser::class);
     }
 
     public function company()
@@ -34,11 +49,24 @@ class User extends Authenticatable
         return $this->morphToMany(Role::class, 'model', 'model_has_roles', 'model_id', 'role_id')->withPivot('company_id');
     }
 
+    public function isEligibleForPlatformRole(): bool
+    {
+        return $this->company_id === null
+            && ! $this->vendor()->exists()
+            && ! $this->vendorMembership()->exists();
+    }
+
+    public function platformRoles()
+    {
+        return $this->assignedRoles()
+            ->where('roles.guard_name', 'web')
+            ->where('roles.company_id', PlatformAccess::TEAM_ID)
+            ->wherePivot('company_id', PlatformAccess::TEAM_ID);
+    }
+
     public function isPlatformAdmin(): bool
     {
-        return $this->assignedRoles()->where('roles.name', PlatformAccess::ROLE)
-            ->where('roles.guard_name', 'web')->where('roles.company_id', PlatformAccess::TEAM_ID)
-            ->wherePivot('company_id', PlatformAccess::TEAM_ID)->exists();
+        return $this->platformRoles()->where('roles.name', PlatformAccess::ROLE)->exists();
     }
 
     public function canAccessPlatform(): bool

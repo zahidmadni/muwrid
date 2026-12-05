@@ -39,15 +39,15 @@ class SearchController extends Controller
             }
         }
 
-        if ($user->can('admin.products')) {
+        if ($user->can('catalog.products.view')) {
             $products = Product::query()->where(fn ($builder) => $builder->where('name', 'like', $term)
                 ->orWhere('sku', 'like', $term)->orWhere('category', 'like', $term))
                 ->orderBy('name')->limit(4)->get(['id', 'name', 'sku', 'category']);
             foreach ($products as $product) {
                 $results[] = [
-                    'type' => __('Product'), 'title' => $product->name,
+                    'type' => __('Product'), 'title' => $product->catalogText('name'),
                     'subtitle' => $product->sku.' · '.$product->category,
-                    'url' => route('admin.products.edit', $product),
+                    'url' => $user->can('catalog.products.edit') ? route('admin.products.edit', $product) : route('admin.products.index', ['q' => $product->sku]),
                 ];
             }
         }

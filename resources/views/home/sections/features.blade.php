@@ -5,7 +5,7 @@
 
 <section class="mawrid-tint mawrid-capabilities" id="features">
     <div class="mawrid-shell mawrid-section">
-        <div class="mawrid-section-heading"><div><{{ $headingTag }}>{{ __('Features') }}</{{ $headingTag }}><p>{{ __('How Mawrid supports your procurement team.') }}</p></div></div>
+        <div class="mawrid-section-heading"><div><{{ $headingTag }}>{{ __('site.features') }}</{{ $headingTag }}><p>{{ __('site.how_mawrid_supports_your_procurement_team') }}</p></div></div>
         @php($featureIcons = ['bag', 'grid', 'box', 'shield', 'file', 'building', 'clock', 'leaf', 'users'])
         <div class="mawrid-feature-grid">
             @foreach($sections['features'] as $feature)

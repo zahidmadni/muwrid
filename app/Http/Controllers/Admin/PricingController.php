@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdminAction;
 use App\Models\PricingAddOn;
 use App\Models\PricingPlan;
+use App\Services\PublicPricing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,22 +18,66 @@ use Illuminate\View\View;
 
 class PricingController extends Controller
 {
-    public function index(): View
+    public function index(Request $request, PublicPricing $pricing): View
     {
         if (! Schema::hasTable('pricing_plans') || ! Schema::hasTable('pricing_add_ons')) {
             return view('admin.pricing.setup');
         }
 
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['active', 'inactive', 'published', 'disabled'])],
+        ]);
+        $search = trim($filters['search'] ?? '');
+        $status = match ($filters['status'] ?? null) {
+            'published' => 'active',
+            'disabled' => 'inactive',
+            default => $filters['status'] ?? null,
+        };
+        $plans = PricingPlan::query()->orderBy('position')->orderBy('id');
+
+        if ($search !== '') {
+            $plans->where(fn ($query) => $query
+                ->where('name_en', 'like', '%'.$search.'%')
+                ->orWhere('name_ar', 'like', '%'.$search.'%')
+                ->orWhere('code', 'like', '%'.$search.'%'));
+        }
+        if ($status !== null) {
+            $plans->withActiveStatus($status === 'active');
+        }
+
+        $comparisonPlans = $pricing->plans();
+
         return view('admin.pricing.index', [
-            'plans' => PricingPlan::orderBy('position')->orderBy('id')->paginate(15, pageName: 'plans'),
-            'addOns' => PricingAddOn::orderBy('group_id')->orderBy('position')->orderBy('id')->paginate(15, pageName: 'add_ons'),
+            'plans' => $plans->paginate(15, pageName: 'plans')->withQueryString(),
+            'addOns' => PricingAddOn::orderBy('group_id')->orderBy('position')->orderBy('id')->paginate(15, pageName: 'add_ons')->withQueryString(),
+            'comparisonPlans' => $comparisonPlans,
+            'comparisonRows' => $pricing->comparison($comparisonPlans),
+            'totalPlans' => PricingPlan::count(),
+            'featuredPlans' => PricingPlan::where('featured', true)->count(),
+            'search' => $search,
+            'status' => $status,
         ]);
     }
 
-    public function planForm(?PricingPlan $plan = null): View
+    public function planForm(Request $request, ?PricingPlan $plan = null): View
     {
-        return view('admin.pricing.plan', [
-            'plan' => $plan ?? new PricingPlan(['published' => true, 'position' => 100]),
+        $changes = $plan === null ? null : AdminAction::query()
+            ->whereMorphedTo('subject', $plan)
+            ->where('action', 'pricing.plan.saved')
+            ->with('actor:id,name')
+            ->orderByDesc('id')
+            ->paginate(10, pageName: 'history_page')->fragment('plan-history');
+
+        $template = $changes !== null && $request->header('X-Plan-History') === '1'
+            ? 'admin.pricing.plan-history'
+            : 'admin.pricing.plan';
+
+        return view($template, [
+            'plan' => $plan ?? new PricingPlan(['published' => true, 'active' => true, 'position' => 100]),
+            'arabic' => app()->isLocale('ar'),
+            'languages' => ['en' => __('English'), 'ar' => __('Arabic')],
+            'changes' => $changes,
             'rows' => collect(config('pricing.comparison'))->except(['users', 'locations']),
             'values' => config('pricing.values_ar'),
         ]);
@@ -40,12 +85,15 @@ class PricingController extends Controller
 
     public function savePlan(Request $request, ?PricingPlan $plan = null): RedirectResponse
     {
+        $editing = $plan !== null;
         $plan ??= new PricingPlan;
         $rules = [
             'price' => 'required|integer|between:0,9999999',
             'price_from' => 'required|boolean',
+            'credit_limit' => 'sometimes|required|numeric|decimal:0,2|between:0,9999999999.99',
             'featured' => 'required|boolean',
-            'published' => 'required|boolean',
+            'active' => 'required_without:published|boolean',
+            'published' => 'sometimes|boolean',
             'position' => 'required|integer|between:0,999999',
             'user_limit' => 'nullable|integer|between:1,999999',
             'inventory_limit' => 'required|integer|between:0,999999',
@@ -79,10 +127,16 @@ class PricingController extends Controller
             throw ValidationException::withMessages(['features_ar' => __('Enter the same number of feature lines in English and Arabic.')]);
         }
 
+        $data['active'] = (bool) ($data['active'] ?? $data['published']);
+        $data['published'] = $data['active'];
         $data['features'] = $features['en']->zip($features['ar'])->map->all()->all();
         $data['comparison'] = array_intersect_key($data['comparison'], array_flip($comparisonKeys));
         $data['price_from'] = (int) $data['price'] > 0 && (bool) $data['price_from'];
         $this->save($plan, $data, 'pricing.plan');
+
+        if ($editing) {
+            return to_route('admin.pricing.plans.edit', $plan)->with('success', __('dashboard.pricing_plan_updated'));
+        }
 
         return to_route('admin.pricing.index')->with('success', __('Pricing plan saved.'));
     }
@@ -125,6 +179,21 @@ class PricingController extends Controller
     private function save(Model $entry, array $data, string $action): void
     {
         DB::transaction(function () use ($entry, $data, $action) {
+            if ($entry instanceof PricingPlan && ! empty($data['featured'])) {
+                $previous = PricingPlan::where('featured', true);
+                if ($entry->exists) {
+                    $previous->whereKeyNot($entry->getKey());
+                }
+                $previousPlan = $previous->lockForUpdate()->first();
+                if ($previousPlan !== null) {
+                    $previousPlan->update(['featured' => false]);
+                    AdminAction::record('pricing.plan.saved', $previousPlan, 'Updated public pricing.', [
+                        'before' => ['featured' => true],
+                        'after' => ['featured' => false],
+                    ]);
+                }
+            }
+
             $record = $entry->exists ? $entry->newQuery()->lockForUpdate()->findOrFail($entry->getKey()) : $entry;
             $before = $record->exists ? $record->only(array_keys($data)) : [];
             $record->fill($data)->save();
@@ -132,7 +201,7 @@ class PricingController extends Controller
                 'before' => $before,
                 'after' => $record->only(array_keys($data)),
             ]);
-        });
+        }, 3);
     }
 
     private function delete(Model $entry, string $action): RedirectResponse

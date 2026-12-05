@@ -18,8 +18,8 @@ class DashboardController extends Controller
 
             return ['month' => $date->translatedFormat('M'), 'total' => $company->orders()->whereNotIn('status', ['rejected', 'cancelled'])->whereBetween('created_at', [$date, $date->copy()->endOfMonth()])->sum('total')];
         });
-        $categories = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')->join('products', 'products.id', '=', 'order_items.product_id')->where('orders.company_id', $company->id)->whereNotIn('orders.status', ['rejected', 'cancelled'])->selectRaw('products.category, SUM(order_items.price * order_items.quantity) as total')->groupBy('products.category')->orderByDesc('total')->get();
+        $categories = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')->join('products', 'products.id', '=', 'order_items.product_id')->where('orders.company_id', $company->id)->whereNotIn('orders.status', ['rejected', 'cancelled'])->selectRaw('products.category, SUM(order_items.price * order_items.quantity - order_items.discount_total) as total')->groupBy('products.category')->orderByDesc('total')->get();
 
-        return view('dashboard.index', ['total' => $total, 'orderCount' => (clone $orders)->count(), 'pendingCount' => (clone $orders)->where('status', 'pending')->count(), 'teamCount' => $company->users()->count(), 'recentOrders' => (clone $orders)->with('user')->latest()->take(5)->get(), 'monthly' => $monthly, 'categories' => $categories, 'products' => Product::where('active', true)->take(3)->get()]);
+        return view('dashboard.index', ['total' => $total, 'orderCount' => (clone $orders)->count(), 'pendingCount' => (clone $orders)->where('status', 'pending')->count(), 'teamCount' => $company->users()->count(), 'recentOrders' => (clone $orders)->with('user')->latest()->take(5)->get(), 'monthly' => $monthly, 'categories' => $categories, 'products' => Product::visibleToCustomers()->take(3)->get()]);
     }
 }

@@ -1,11 +1,11 @@
 <section class="mawrid-quote-starters" aria-labelledby="quote-starters-heading" data-quote-starters hidden>
     <div class="mawrid-quote-starters-intro">
         <div>
-            <h2 id="quote-starters-heading">{{ __('Start with a buying list') }}</h2>
-            <p>{{ __('Add a starter list, then edit the items and quantities in your quote.') }}</p>
+            <h2 id="quote-starters-heading">{{ __('site.start_with_a_buying_list') }}</h2>
+            <p>{{ __('site.add_a_starter_list_then_edit_the_items_and_quantities_in_your_quote') }}</p>
         </div>
         <a class="mawrid-sourcing-catalogue" href="{{ $buyUrl }}">
-            <span>{{ __('Browse the catalogue') }}</span>
+            <span>{{ __('site.browse_the_catalogue') }}</span>
             <x-icon name="arrow" size="17"/>
         </a>
     </div>
@@ -23,8 +23,8 @@
                     @endforeach
                 </ul>
                 <button type="button" data-starter-list="{{ implode("\n", $guide[$locale]['items']) }}"
-                    aria-label="{{ __('Add :list buying list', ['list' => $guide[$locale]['label']]) }}">
-                    {{ __('Add to quote') }} <x-icon name="plus" size="17"/>
+                    aria-label="{{ __('site.add_list_buying_list', ['list' => $guide[$locale]['label']]) }}">
+                    {{ __('site.add_to_quote') }} <x-icon name="plus" size="17"/>
                 </button>
             </article>
         @endforeach

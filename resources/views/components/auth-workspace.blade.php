@@ -26,7 +26,7 @@
                 {{ $slot }}
             </div>
             <a href="{{ route('home') }}" class="mawrid-auth-home">
-                <span aria-hidden="true">{{ app()->isLocale('ar') ? '→' : '←' }}</span> {{ __('Back to home') }}
+                <span aria-hidden="true">{{ app()->isLocale('ar') ? '→' : '←' }}</span> {{ __('site.back_to_home') }}
             </a>
         </div>
     </main>

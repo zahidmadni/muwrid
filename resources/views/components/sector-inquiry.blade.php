@@ -20,6 +20,7 @@
     </header>
     <div class="mawrid-hospitality-inquiry-body" data-industry-drawer-scroll>
         @if(session('success'))
+            <x-success-toast/>
             <section class="mawrid-hospitality-receipt" data-inquiry-receipt>
                 <span class="mawrid-hospitality-receipt-icon"><x-icon name="check" size="24"/></span>
                 <h3 tabindex="-1" data-inquiry-receipt-heading>{{ __('Inquiry received') }}</h3>

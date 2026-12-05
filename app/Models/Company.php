@@ -23,6 +23,11 @@ class Company extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function pricingPlan()
+    {
+        return $this->belongsTo(PricingPlan::class, 'plan', 'code');
+    }
+
     public function onTrial(): bool
     {
         return ! $this->is_suspended && $this->trial_ends_at->isFuture() && ! $this->stripe_subscription_id;

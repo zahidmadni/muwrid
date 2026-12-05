@@ -17,11 +17,11 @@ class PlatformRoleSeeder extends Seeder
         DB::transaction(function () use ($access) {
             $access->registerPermissions();
 
-            foreach (['Content Manager' => 'homepage.manage', 'Product Manager' => 'admin.products'] as $name => $permission) {
+            foreach (['Content Manager' => ['homepage.manage'], 'Product Manager' => PlatformAccess::PRODUCTS] as $name => $permissions) {
                 $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web', 'company_id' => PlatformAccess::TEAM_ID]);
 
                 if ($role->wasRecentlyCreated) {
-                    $role->syncPermissions(['admin.access', $permission]);
+                    $role->syncPermissions(['admin.access', ...$permissions]);
                 }
             }
         });

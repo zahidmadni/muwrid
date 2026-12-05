@@ -4,6 +4,8 @@ use App\Http\Controllers\AccountDashboardController;
 use App\Http\Controllers\Admin\HelpController as HelpEditorController;
 use App\Http\Controllers\Admin\HomepageController as HomepageEditorController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BuyerRegistrationVerificationController;
+use App\Http\Controllers\BuyerOrderComposerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\MarketplaceController;
@@ -24,8 +26,11 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
         require __DIR__.'/public.php';
 
         Route::middleware(['auth', 'platform.admin', 'can:homepage.manage'])->group(function () {
-            Route::get('/homepage-editor', [HomepageEditorController::class, 'index'])->name('admin.homepage.index');
-            Route::put('/homepage-editor', [HomepageEditorController::class, 'update'])->name('admin.homepage.update');
+            Route::get('/website-settings/{section}', [HomepageEditorController::class, 'index'])
+                ->whereIn('section', ['business', 'banners', 'categories', 'features', 'steps'])->name('admin.homepage.index');
+            Route::put('/website-settings/{section}', [HomepageEditorController::class, 'update'])
+                ->whereIn('section', ['business', 'banners', 'categories', 'features', 'steps'])->name('admin.homepage.update');
+            Route::get('/homepage-editor', fn () => to_route('admin.homepage.index', ['section' => 'business']));
             Route::get('/help-editor', [HelpEditorController::class, 'edit'])->name('admin.help.edit');
             Route::put('/help-editor', [HelpEditorController::class, 'update'])->name('admin.help.update');
             Route::prefix('help-editor')->name('admin.help.')->group(function () {
@@ -42,11 +47,18 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
             });
         });
 
+        Route::prefix('verify-registration')->name('buyer.verification.')->middleware('auth')->group(function () {
+            Route::get('/', [BuyerRegistrationVerificationController::class, 'show'])->name('show');
+            Route::post('/', [BuyerRegistrationVerificationController::class, 'verify'])->middleware('throttle:15,1,buyer-otp-verify:')->name('verify');
+            Route::post('/resend', [BuyerRegistrationVerificationController::class, 'resend'])->middleware('throttle:8,1,buyer-otp-resend:')->name('resend');
+        });
+
         Route::get('/dashboard', AccountDashboardController::class)->middleware('auth')->name('dashboard');
         Route::get('/workspace-overview', DashboardController::class)
             ->middleware(['auth', 'workspace', 'subscribed', 'can:view dashboard'])->name('workspace.overview');
 
         require __DIR__.'/admin.php';
+        require __DIR__.'/catalogue.php';
 
         Route::fallback(fn () => abort(404));
     });
@@ -73,12 +85,27 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
     Route::patch('/settings', [SettingsController::class, 'update'])->name('settings.update');
     Route::put('/settings/password', [SettingsController::class, 'password'])->name('settings.password');
     Route::middleware('subscribed')->group(function () {
-        Route::get('/marketplace', [MarketplaceController::class, 'index'])->middleware('can:browse marketplace')->name('marketplace');
-        Route::get('/cart', [MarketplaceController::class, 'cart'])->middleware('can:place orders')->name('cart');
-        Route::post('/cart/{product}', [MarketplaceController::class, 'add'])->middleware('can:place orders')->name('cart.add');
-        Route::patch('/cart/{product}', [MarketplaceController::class, 'update'])->middleware('can:place orders')->name('cart.update');
+        Route::get('/marketplace', [MarketplaceController::class, 'index'])->middleware('can:browse marketplace')->name('marketplace')->block();
+        Route::get('/marketplace/products/{product}', [MarketplaceController::class, 'show'])
+            ->whereNumber('product')->middleware('can:browse marketplace')->name('marketplace.show')->block();
+        Route::put('/marketplace/products/{product}/wishlist', [MarketplaceController::class, 'saveWishlist'])
+            ->whereNumber('product')->middleware('can:browse marketplace')->name('marketplace.wishlist')->block();
+        Route::get('/cart', [MarketplaceController::class, 'cart'])->middleware('can:place orders')->name('cart')->block();
+        Route::delete('/cart', [MarketplaceController::class, 'removeCartItems'])->middleware('can:place orders')->name('cart.remove-items')->block();
+        Route::post('/cart/{product}', [MarketplaceController::class, 'add'])->middleware('can:place orders')->name('cart.add')->block();
+        Route::patch('/cart/{product}', [MarketplaceController::class, 'update'])->whereNumber('product')->middleware('can:place orders')->name('cart.update')->block();
         Route::get('/orders', [OrderController::class, 'index'])->middleware('can:view dashboard')->name('orders');
-        Route::post('/orders', [OrderController::class, 'store'])->middleware('can:place orders')->name('orders.store');
+        Route::post('/orders', [OrderController::class, 'store'])->middleware('can:place orders')->name('orders.store')->block();
+        Route::prefix('orders/create')->name('buyer.orders.')->middleware(['can:place orders', 'can:browse marketplace', 'can:view dashboard'])
+            ->controller(BuyerOrderComposerController::class)->group(function () {
+                Route::get('/', 'create')->name('create');
+                Route::get('/products', 'products')->name('products');
+                Route::post('/quote', 'quote')->name('quote');
+                Route::put('/draft', 'saveDraft')->name('draft');
+                Route::get('/template', 'template')->name('template');
+                Route::post('/import', 'import')->middleware('throttle:10,1')->name('import');
+                Route::post('/', 'submit')->name('submit');
+            });
         Route::get('/orders/{order}', [OrderController::class, 'show'])->middleware('can:view dashboard')->name('orders.show');
         Route::patch('/orders/{order}', [OrderController::class, 'update'])->middleware('can:approve orders')->name('orders.update');
         Route::get('/team', [TeamController::class, 'index'])->middleware('can:manage team')->name('team');

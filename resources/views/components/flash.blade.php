@@ -1,3 +1,3 @@
-@if(session('success'))<div class="alert alert-success" role="status"><x-icon name="check"/><span>{{ __(session('success')) }}</span><button class="icon-button" data-dismiss aria-label="{{ __('Dismiss') }}"><x-icon name="close" size="16"/></button></div>@endif
+<x-success-toast/>
 @if(session('error'))<div class="alert alert-error" role="alert"><x-icon name="help"/><span>{{ __(session('error')) }}</span></div>@endif
 @if($errors->any())<div class="alert alert-error" role="alert"><div><strong>{{ __('Please check your details.') }}</strong><ul>@foreach($errors->all() as $error)<li>{{ __($error) }}</li>@endforeach</ul></div></div>@endif

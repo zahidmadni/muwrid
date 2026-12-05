@@ -1,7 +1,28 @@
 @extends('layouts.admin')
-@section('title', __('Orders'))
+@section('title', __('order-workspace.title'))
+
+@push('scripts')
+    @vite('resources/js/admin-orders.js')
+@endpush
+
 @section('content')
-<div class="page-heading"><div><span class="eyebrow">{{ __('FROM REQUEST TO COMPLETION') }}</span><h1>{{ __('Keep every order moving') }}<span class="green">.</span></h1><p>{{ __('Review, approve, and track purchasing requests across all companies.') }}</p></div></div>
-<form method="GET" class="market-filters admin-filters"><div class="search-field"><x-icon name="search" size="18"/><input type="search" name="q" value="{{ request('q') }}" placeholder="{{ __('Search order number…') }}" aria-label="{{ __('Search orders') }}"></div><select name="company_id" aria-label="{{ __('Company') }}"><option value="">{{ __('All companies') }}</option>@foreach($companies as $company)<option value="{{ $company->id }}" @selected(request('company_id')==$company->id)>{{ $company->name }}</option>@endforeach</select><select name="status" aria-label="{{ __('Order status') }}"><option value="">{{ __('All statuses') }}</option>@foreach($statuses as $status)<option value="{{ $status }}" @selected(request('status')===$status)>{{ __(ucfirst($status)) }}</option>@endforeach</select><button class="btn btn-primary">{{ __('Filter') }}</button></form>
-<section class="panel"><div class="panel-heading"><h3>{{ __('All company orders') }} <span class="count-label">{{ $orders->total() }}</span></h3><span class="muted">{{ __('All amounts in SAR') }}</span></div>@include('admin.orders.table')</section>{{ $orders->links() }}
+<x-success-toast template />
+<div id="admin-orders-workspace">
+    <p role="status">{{ __('order-workspace.loading') }}</p>
+    <noscript>{{ __('catalog.javascript_required') }}</noscript>
+</div>
+<script type="application/json" id="admin-orders-config">{!! \Illuminate\Support\Js::encode([
+    'labels' => __('order-workspace'),
+    'locale' => app()->getLocale(),
+    'user' => auth()->id(),
+    'csrf' => csrf_token(),
+    'filters' => $filters,
+    'companies' => $companies,
+    'currency' => asset('images/saudi-riyal.svg'),
+    'urls' => [
+        'index' => route('admin.orders.index'),
+        'bulk' => route('admin.orders.bulk'),
+        'export' => route('admin.orders.export'),
+    ],
+]) !!}</script>
 @endsection

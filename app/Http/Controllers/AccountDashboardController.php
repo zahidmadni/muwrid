@@ -19,6 +19,17 @@ class AccountDashboardController extends Controller
             return $pipeline->send($request)->through([EnsurePlatformAdmin::class])->then(fn (Request $request) => Router::toResponse($request, $platform($request)));
         }
 
+        $account = $request->user();
+        $membership = $account->vendorMembership;
+        $vendor = $account->vendor ?? $membership?->vendor;
+        if ($vendor) {
+            abort_unless($vendor->status === 'active' && ! $vendor->portal_setup_pending && $vendor->account->is_active, 403);
+
+            $vendorRole = $membership?->role ?? 'admin';
+
+            return view('vendor-portal', compact('vendor', 'vendorRole'));
+        }
+
         return $pipeline->send($request)->through([
             WorkspaceContext::class,
             EnsureSubscription::class,

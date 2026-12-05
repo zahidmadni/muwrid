@@ -8,15 +8,6 @@ use Illuminate\Validation\Rule;
 
 class SavePlatformRole extends FormRequest
 {
-    public function authorize(): bool
-    {
-        $role = $this->route('role');
-
-        return $role
-            ? $this->user()->can('manage-platform-role', $role)
-            : $this->user()->can('permissions.manage');
-    }
-
     public function rules(): array
     {
         $unique = Rule::unique('roles')->where('company_id', PlatformAccess::TEAM_ID)->where('guard_name', 'web');
@@ -26,6 +17,7 @@ class SavePlatformRole extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:60', $unique],
+            'description' => ['nullable', 'string', 'max:255'],
             'permissions' => ['required', 'array', 'min:1'],
             'permissions.*' => ['required', 'string', 'distinct', Rule::in(array_merge(...array_values(PlatformAccess::DELEGABLE)))],
         ];

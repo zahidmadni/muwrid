@@ -4,9 +4,13 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Policies\PlatformRolePolicy;
+use App\Policies\CatalogPolicy;
 use App\Services\PlatformAccess;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -27,7 +31,10 @@ class AppServiceProvider extends ServiceProvider
     {
         URL::defaults(['siteLocale' => config('localization.default')]);
 
+        Gate::define('catalog.lookup', [CatalogPolicy::class, 'lookup']);
         Gate::define('manage-platform-role', [PlatformRolePolicy::class, 'manage']);
+        Gate::define('view-platform-subscriptions', fn (User $user) => getPermissionsTeamId() === PlatformAccess::TEAM_ID
+            && $user->canAny(['admin.subscriptions', ...PlatformAccess::SUBSCRIPTIONS]));
 
         Gate::before(function (User $user, string $ability): ?bool {
             if (getPermissionsTeamId() === PlatformAccess::TEAM_ID
@@ -36,8 +43,24 @@ class AppServiceProvider extends ServiceProvider
                 return true;
             }
 
+            if (getPermissionsTeamId() === PlatformAccess::TEAM_ID
+                && str_starts_with($ability, 'catalog.products.')
+                && in_array($ability, PlatformAccess::CATALOG, true)
+                && $user->hasPermissionTo('admin.products')) {
+                return true;
+            }
+
             return null;
         });
+
+        RateLimiter::for('subscription-package-verification', fn (Request $request) => Limit::perMinute(10)
+            ->by($request->user()->id)
+            ->response(fn (Request $request, array $headers) => back()
+                ->withInput($request->except('package_code'))
+                ->withErrors(['package_code' => __('subscriptions.try_again_after', [
+                    'seconds' => max(1, (int) ($headers['Retry-After'] ?? 1)),
+                ])])
+                ->withHeaders($headers)));
 
         Paginator::defaultView('components.pagination');
     }

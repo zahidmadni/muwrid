@@ -1,16 +1,16 @@
 <section class="mawrid-custom-sourcing" aria-labelledby="custom-sourcing-heading">
     <div class="mawrid-shell">
         <header class="mawrid-custom-header">
-            <h2 id="custom-sourcing-heading">{{ __('Custom sourcing & setup') }}</h2>
-            <p>{{ __('Planning a new site or need something made to specification? Explore what Mawrid can source for your business.') }}</p>
+            <h2 id="custom-sourcing-heading">{{ __('site.custom_sourcing_setup') }}</h2>
+            <p>{{ __('site.planning_a_new_site_or_need_something_made_to_specification_explore_what_mawrid_can_source_for_your_business') }}</p>
         </header>
 
         <div class="mawrid-custom-grid">
             <article class="mawrid-custom-warehouse">
                 <img src="{{ asset('images/mawrid-warehouse.jpg') }}" alt="" width="1440" height="960" loading="lazy" decoding="async">
                 <div>
-                    <h3>{{ __('Warehouse racking & shelving') }}</h3>
-                    <p>{{ __('Share your floor plan, storage dimensions, and load requirements for a racking or shelving inquiry.') }}</p>
+                    <h3>{{ __('site.warehouse_racking_shelving') }}</h3>
+                    <p>{{ __('site.share_your_floor_plan_storage_dimensions_and_load_requirements_for_a_racking_or_shelving_inquiry') }}</p>
                 </div>
             </article>
 
@@ -29,8 +29,8 @@
         </div>
 
         <div class="mawrid-custom-contact">
-            <p>{{ __('Have drawings, dimensions, or a scope of work? Tell us what you need and where.') }}</p>
-            <a class="mawrid-button" href="{{ route('contact') }}">{{ __('Discuss a custom requirement') }} <x-icon name="arrow" size="18"/></a>
+            <p>{{ __('site.have_drawings_dimensions_or_a_scope_of_work_tell_us_what_you_need_and_where') }}</p>
+            <a class="mawrid-button" href="{{ route('contact') }}">{{ __('site.discuss_a_custom_requirement') }} <x-icon name="arrow" size="18"/></a>
         </div>
     </div>
 </section>

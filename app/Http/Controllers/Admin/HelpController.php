@@ -7,12 +7,12 @@ use App\Models\AdminAction;
 use App\Models\HelpArticle;
 use App\Models\HelpPage;
 use App\Models\HelpTopic;
+use App\Services\UploadStorage;
 use App\Services\HelpContent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -48,14 +48,13 @@ class HelpController extends Controller
         $uploaded = null;
         try {
             if ($request->hasFile('image')) {
-                $uploaded = $request->file('image')->store('help', 'public');
-                abort_if($uploaded === false, 500);
+                $uploaded = UploadStorage::storePublic($request->file('image'), 'help');
                 $data['image'] = $uploaded;
             }
             $this->save($page, $data, 'help.page.saved');
         } catch (\Throwable $exception) {
             if ($uploaded) {
-                Storage::disk('public')->delete($uploaded);
+                UploadStorage::delete($uploaded);
             }
             throw $exception;
         }

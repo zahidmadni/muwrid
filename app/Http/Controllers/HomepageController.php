@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\UploadStorage;
 use App\Services\HomepageContent;
 use App\Services\HelpContent;
 use App\Services\PublicPricing;
@@ -78,7 +79,7 @@ class HomepageController extends Controller
         $vuePage = [
             'heading' => $help['heading_'.$locale],
             'intro' => $help['intro_'.$locale],
-            'image' => $help['image'] ? asset('storage/'.$help['image']) : asset('images/mawrid-help-team.webp'),
+            'image' => $help['image'] ? UploadStorage::url($help['image']) : asset('images/mawrid-help-team.webp'),
             'query' => $query,
             'topics' => collect($topics)->map(fn (array $topic, string $id) => ['id' => $id, 'label' => $topic['label']])->values(),
             'articles' => $faqs->flatMap(fn ($items, string $topicId) => $items->map(fn (array $faq) => [
@@ -109,6 +110,10 @@ class HomepageController extends Controller
     {
         $content = $homepage->get();
         $inquiry = $request->route('inquiry');
+        if ($inquiry === 'supplier') {
+            return view('public.supplier-registration', $content);
+        }
+
         $package = $request->query('package');
         $plan = $inquiry === 'contact' && is_string($package)
             ? $pricing->plans()->get($package) : null;

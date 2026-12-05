@@ -9,6 +9,8 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\UploadStorage;
+use App\Services\DashboardOperations;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -20,10 +22,18 @@ class DashboardController extends Controller
     public function __invoke(Request $request)
     {
         if ($request->user()->cannot('admin.view')) {
-            foreach (['homepage.manage' => 'admin.homepage.index', 'admin.products' => 'admin.products.index', 'inquiries.manage' => 'admin.homepage.inquiries'] as $permission => $route) {
+            if ($request->user()->can('homepage.manage')) {
+                return redirect()->route('admin.homepage.index', ['section' => 'business']);
+            }
+
+            foreach (['catalog.products.view' => 'admin.products.index', 'catalog.categories.view' => 'admin.categories.index', 'catalog.brands.view' => 'admin.brands.index', 'catalog.units.view' => 'admin.units.index', 'inquiries.manage' => 'admin.homepage.inquiries'] as $permission => $route) {
                 if ($request->user()->can($permission)) {
                     return redirect()->route($route);
                 }
+            }
+
+            if ($request->user()->can('view-platform-subscriptions')) {
+                return to_route('admin.subscriptions.index');
             }
 
             abort(403);
@@ -44,8 +54,6 @@ class DashboardController extends Controller
 
     public function data(Request $request): JsonResponse
     {
-        abort_unless($request->user()->can('admin.view'), 403);
-
         $filters = $request->validate([
             'period' => ['sometimes', 'in:year,month,week,day'],
             'date' => ['sometimes', 'date_format:Y-m-d'],
@@ -125,7 +133,7 @@ class DashboardController extends Controller
                 'id' => (int) $product->id,
                 'name' => $product->name,
                 'sku' => $product->sku,
-                'image' => $product->image_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($product->image_path) : null,
+                'image' => $product->image_path ? UploadStorage::url($product->image_path) : null,
                 'illustration' => $product->illustration,
                 'color' => $product->color,
                 'unitsSold' => (int) $product->units_sold,
@@ -184,6 +192,8 @@ class DashboardController extends Controller
         return [
             'period' => $period, 'date' => $date->toDateString(),
             'today' => CarbonImmutable::today()->toDateString(),
+            'operations' => (new DashboardOperations)->snapshot(),
+            'operationsLabels' => __('dashboard-operations'),
             'ordersChartIsDemo' => $ordersChartIsDemo,
             'subscriptionChartIsDemo' => $subscriptionChartIsDemo,
             'chart' => $chart,

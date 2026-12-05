@@ -5,8 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AdminAction;
 use App\Models\Company;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\SubscriptionPackageChallenge;
 use App\Models\User;
+use App\Services\PlatformAccess;
 use App\Services\WorkspaceService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,19 +25,33 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::with('company', 'assignedRoles')->latest();
+        $query = User::with('platformRoles')->whereHas('platformRoles');
+
+        return $this->directory($request, $query, false);
+    }
+
+    public function buyers(Request $request)
+    {
+        $query = User::with('company', 'assignedRoles')->whereNotNull('company_id')
+            ->whereDoesntHave('vendor')->whereDoesntHave('vendorMembership');
+        if ($request->filled('company_id')) {
+            $query->where('company_id', $request->integer('company_id'));
+        }
+
+        return $this->directory($request, $query, true);
+    }
+
+    private function directory(Request $request, Builder $query, bool $buyers)
+    {
         if ($request->filled('q')) {
             $term = '%'.$request->string('q').'%';
             $query->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term));
-        }
-        if ($request->filled('company_id')) {
-            $query->where('company_id', $request->integer('company_id'));
         }
         if (in_array($request->query('active'), ['0', '1'], true)) {
             $query->where('is_active', $request->boolean('active'));
         }
 
-        return view('admin.users.index', ['users' => $query->paginate(15)->withQueryString(), 'companies' => Company::orderBy('name')->get(['id', 'name'])]);
+        return view('admin.users.index', ['users' => $query->latest()->paginate(15)->withQueryString(), 'buyers' => $buyers]);
     }
 
     private function form(User $user)
@@ -44,15 +64,88 @@ class UserController extends Controller
         return $this->form(new User);
     }
 
-    public function edit(User $user)
+    public function edit(Request $request, User $user)
     {
-        return $this->form($user->load('assignedRoles', 'company'));
+        if ($user->company_id !== null && ! $user->platformRoles()->exists()) {
+            return redirect()->route('admin.buyers.show', $user);
+        }
+
+        $canReceivePlatformRole = $user->isEligibleForPlatformRole();
+        $platformRoles = $canReceivePlatformRole && $request->user()->can('permissions.manage')
+            ? Role::where('company_id', PlatformAccess::TEAM_ID)->where('guard_name', 'web')
+                ->where('name', '!=', PlatformAccess::ROLE)->orderBy('name')->get()
+            : collect();
+
+        $user->load('assignedRoles', 'company', 'platformRoles');
+
+        return $this->form($user)->with(compact('platformRoles', 'canReceivePlatformRole'));
+    }
+
+    public function showBuyer(Request $request, User $user)
+    {
+        abort_unless($user->company_id !== null && ! $user->vendor()->exists() && ! $user->vendorMembership()->exists(), 404);
+
+        $orders = Order::where('company_id', $user->company_id)->where('user_id', $user->id);
+        $statuses = array_keys(Order::TRANSITIONS);
+        $search = $request->query('q');
+        $status = $request->query('status');
+        $filters = [
+            'q' => is_string($search) ? Str::limit(trim($search), 80, '') : '',
+            'status' => in_array($status, $statuses, true) ? $status : '',
+        ];
+        $history = (clone $orders)
+            ->when($filters['q'] !== '', fn (Builder $query) => $query->where('number', 'like', '%'.$filters['q'].'%'))
+            ->when($filters['status'] !== '', fn (Builder $query) => $query->where('status', $filters['status']))
+            ->latest('id')->simplePaginate(10, ['id', 'number', 'status', 'total', 'created_at'])
+            ->appends(array_filter($filters, fn ($value) => $value !== ''))->fragment('buyer-orders');
+        $activity = compact('history', 'statuses', 'filters') + ['member' => $user];
+
+        if ($request->header('X-Buyer-Orders') === '1') {
+            return response()->view('admin.users.buyer-orders', $activity)->setVary('X-Buyer-Orders');
+        }
+
+        $openRfqs = DB::table('website_inquiries')->where('type', 'quote')->where('email', $user->email)
+            ->whereIn('status', ['new', 'in_progress']);
+
+        $user->load('company', 'assignedRoles');
+        $subscriptionHistory = $request->user()->can('view-platform-subscriptions')
+            ? AdminAction::subscriptionHistory($user->company)->limit(3)->get()
+            : null;
+
+        return response()->view('admin.users.buyer-show', $activity + [
+            'buyerPurchases' => $this->buyerPurchases((clone $orders)->where('status', 'delivered')),
+            'recentRfqs' => $openRfqs->latest('id')->limit(5)->get(['id', 'status', 'created_at']),
+            'subscriptionHistory' => $subscriptionHistory,
+            'plans' => config('subscriptions.plans'),
+            'packageChallenge' => $request->user()->canAny(['subscriptions.renew', 'subscriptions.change-plan'])
+                ? SubscriptionPackageChallenge::forWorkspace($request->user(), $user->company)->first()
+                : null,
+        ])->setVary('X-Buyer-Orders');
+    }
+
+    private function buyerPurchases(Builder $delivered): ?array
+    {
+        $sale = (clone $delivered)->withCount('items')
+            ->latest('updated_at')->latest('id')->first();
+        if (! $sale) {
+            return null;
+        }
+
+        $saleItems = $sale->items()->orderBy('id')->limit(4)->get();
+        $mostPurchased = OrderItem::whereIn('order_id', $delivered->select('id'))
+            ->selectRaw('product_id, MAX(name) as name, SUM(quantity) as quantity')
+            ->groupBy('product_id')->orderByDesc('quantity')->orderBy('product_id')->limit(4)->get();
+        $products = Product::whereIn('id', $saleItems->pluck('product_id')->merge($mostPurchased->pluck('product_id'))->unique())
+            ->get(['id', 'name', 'translations', 'image_path', 'illustration'])->keyBy('id');
+
+        return compact('sale', 'saleItems', 'mostPurchased', 'products');
     }
 
     public function store(Request $request, WorkspaceService $workspaces)
     {
         $data = $request->validate([
             'name' => 'required|string|max:100', 'email' => 'required|email|max:255|unique:users',
+            'mobile' => 'nullable|string|max:32', 'address' => 'nullable|string|max:2000',
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'new_company' => 'nullable|string|max:150', 'company_id' => 'nullable|required_without:new_company|exists:companies,id',
             'role' => ['nullable', 'required_without:new_company', Rule::exists('roles', 'id')->where('company_id', $request->integer('company_id'))->where('guard_name', 'web')],
@@ -61,18 +154,18 @@ class UserController extends Controller
             if (! empty($data['new_company'])) {
                 $user = $workspaces->create([...$data, 'company' => $data['new_company']]);
             } else {
-                $user = User::create(collect($data)->only(['name', 'email', 'password', 'company_id'])->all());
+                $user = User::create(collect($data)->only(['name', 'email', 'password', 'company_id', 'mobile', 'address'])->all());
                 $this->withWorkspace($user->company_id, fn () => $user->assignRole(Role::findOrFail($data['role'])));
             }
             AdminAction::record('user.created', $user, 'Created user '.$user->email.'.');
         });
 
-        return redirect()->route('admin.users.index')->with('success', __('User created. Share their credentials securely.'));
+        return redirect()->route('admin.buyers.index')->with('success', __('User created. Share their credentials securely.'));
     }
 
     public function update(Request $request, User $user)
     {
-        $rules = ['name' => 'required|string|max:100', 'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)], 'password' => ['nullable', 'confirmed', Password::min(8)->mixedCase()->numbers()], 'is_active' => 'required|boolean'];
+        $rules = ['name' => 'required|string|max:100', 'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)], 'mobile' => 'nullable|string|max:32', 'address' => 'nullable|string|max:2000', 'password' => ['nullable', 'confirmed', Password::min(8)->mixedCase()->numbers()], 'is_active' => 'required|boolean'];
         if ($user->company_id) {
             $rules['role'] = ['required', Rule::exists('roles', 'id')->where('company_id', $user->company_id)->where('guard_name', 'web')];
         } else {
@@ -97,7 +190,7 @@ class UserController extends Controller
                 $this->withWorkspace($user->company_id, fn () => $user->unsetRelation('roles')->syncRoles($role));
             }
             $before = $user->only(['name', 'email', 'is_active']);
-            $user->fill(collect($data)->only(['name', 'email'])->all());
+                $user->fill(collect($data)->only(['name', 'email', 'mobile', 'address'])->all());
             $user->forceFill(['is_active' => (bool) $data['is_active']]);
             if (! empty($data['password'])) {
                 $user->password = $data['password'];
@@ -113,7 +206,7 @@ class UserController extends Controller
             AdminAction::record('user.updated', $user, 'Updated user '.$user->email.'.', ['before' => $before, 'after' => $user->only(['name', 'email', 'is_active']), 'role_id' => $data['role'] ?? null, 'password_reset' => ! empty($data['password'])]);
         });
 
-        return redirect()->route('admin.users.index')->with('success', __('User details and access updated.'));
+        return redirect()->route($user->platformRoles()->exists() ? 'admin.users.index' : 'admin.buyers.index')->with('success', __('User details and access updated.'));
     }
 
     public function destroy(User $user)
