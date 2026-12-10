@@ -31,15 +31,8 @@
      @endif
      <x-icon class="admin-account-chevron" name="chevron" size="15"/>
     </button>
-    <div @class(['admin-account-dropdown', 'platform-account-dropdown' => $platformArea]) role="menu">
-     @if($platformArea)
-      <div class="platform-account-mobile-identity">
-       <strong>{{ $roleLabel }}</strong>
-       <small>{{ $account->name }}</small>
-      </div>
-     @else
+    <div class="admin-account-dropdown" role="menu">
       <div class="admin-dropdown-profile"><span class="admin-dropdown-avatar">{{ $account->initials() }}<i></i></span><span><strong>{{ $account->name }}</strong><small>{{ $roleLabel }}</small></span></div>
-     @endif
       <div class="admin-dropdown-links">
        <a role="menuitem" href="{{ route($platformArea ? 'admin.account-settings' : 'settings') }}"><x-icon name="settings" size="18"/>{{ __('dashboard.settings') }}</a>
        @unless($platformArea)
@@ -50,7 +43,7 @@
       @csrf
       <button type="submit" role="menuitem">
        @if($platformArea)
-        <span class="platform-account-action-icon"><x-icon name="logout" size="17"/></span>
+        <x-icon name="logout" size="18"/>
        @else
         <x-icon name="logout" size="18"/>
        @endif

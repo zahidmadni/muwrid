@@ -6,13 +6,11 @@
             <div class="admin-subnav-clip">
                 <div class="admin-subnav" aria-label="{{ __('catalog.products_and_services') }}">
 
-                    @foreach(['products' => 'box'] as $section => $icon)
-
-                        <a href="{{ route('admin.catalogue.products') }}" @class(['nav-link', 'active' => request()->routeIs('admin.catalogue.products')])>
-                            <x-icon name="box" />
-                            <span>{{ __('catalog.'.($section === 'products' ? 'all_products' : $section)) }}</span>
-                        </a>
-                    @endforeach
+                    @php($productsActive = request()->routeIs('admin.products.*', 'admin.catalogue.products', 'admin.catalogue.create', 'admin.catalogue.edit'))
+                    <a href="{{ route('admin.catalogue.products') }}" @class(['admin-subnav-link', 'active' => $productsActive]) @if($productsActive) aria-current="page" @endif>
+                        <x-icon name="box" size="15"/>
+                        <span>{{ __('catalog.all_products') }}</span>
+                    </a>
                 </div>
             </div>
         </div>
