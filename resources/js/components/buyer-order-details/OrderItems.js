@@ -12,7 +12,11 @@ export default {
     },
     template: `
         <section class="panel bod-panel bod-items" aria-labelledby="bod-items-title">
-            <header><h2 id="bod-items-title"><order-icon name="box" />{{ labels.items }}</h2><span>{{ productCount }}</span></header>
+            <header>
+                <slot name="heading">
+                    <h2 id="bod-items-title"><order-icon name="box" />{{ labels.items }}</h2><span>{{ productCount }}</span>
+                </slot>
+            </header>
             <div class="bod-table-wrap">
                 <table class="bod-table" v-if="order.items.length" role="table">
                     <thead role="rowgroup">
@@ -38,7 +42,7 @@ export default {
                             </td>
                             <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.sku }}</span>
                                 <bdi v-if="item.sku" class="bod-sku">{{ item.sku }}</bdi><span v-else aria-hidden="true">—</span></td>
-                            <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.qty }}</span>{{ formatNumber(item.quantity) }}</td>
+                            <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.qty }}</span><span class="bod-quantity">{{ formatNumber(item.quantity) }}</span></td>
                             <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.unit_price }}</span>
                                 <order-amount :amount="item.unitPrice" v-bind="amountProps" /></td>
                             <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.line_total }}</span>
@@ -48,6 +52,7 @@ export default {
                 </table>
                 <p v-else class="bod-no-items">{{ labels.zero_products }}</p>
             </div>
+            <div v-if="$slots.summary" class="bod-summary-note"><slot name="summary" /></div>
             <dl class="bod-totals">
                 <div><dt>{{ labels.subtotal }}</dt><dd><order-amount :amount="order.subtotal" v-bind="amountProps" /></dd></div>
                 <div><dt>{{ labels.vat }}</dt><dd><order-amount :amount="order.tax" v-bind="amountProps" /></dd></div>

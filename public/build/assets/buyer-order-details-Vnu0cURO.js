@@ -1,48 +1,4 @@
-import"./vue.esm-bundler-tQXDEWSY.js";import{O as b}from"./OrderIcon-D5NFyBJY.js";import{O as p}from"./OrderAmount-B5ljwQJN.js";import{r as k,a as n,c as _}from"./runtime-dom.esm-bundler-CR9juz1X.js";const w={props:["order","labels","amountProps","formatNumber","productCount"],components:{OrderIcon:b,OrderAmount:p},setup(){return{unavailableImages:k(new Set)}},template:`
-        <section class="panel bod-panel bod-items" aria-labelledby="bod-items-title">
-            <header><h2 id="bod-items-title"><order-icon name="box" />{{ labels.items }}</h2><span>{{ productCount }}</span></header>
-            <div class="bod-table-wrap">
-                <table class="bod-table" v-if="order.items.length" role="table">
-                    <thead role="rowgroup">
-                        <tr role="row">
-                            <th scope="col" role="columnheader">{{ labels.product }}</th>
-                            <th scope="col" role="columnheader">{{ labels.sku }}</th>
-                            <th scope="col" role="columnheader">{{ labels.qty }}</th>
-                            <th scope="col" role="columnheader">{{ labels.unit_price }}</th>
-                            <th scope="col" role="columnheader">{{ labels.line_total }}</th>
-                        </tr>
-                    </thead>
-                    <tbody role="rowgroup">
-                        <tr v-for="item in order.items" :key="item.id" role="row">
-                            <td role="cell">
-                                <div class="bod-product">
-                                    <span class="bod-product-image">
-                                        <img v-if="item.image && !unavailableImages.has(item.id)" :src="item.image" alt="" loading="lazy"
-                                            width="44" height="44" @error="unavailableImages.add(item.id)">
-                                        <order-icon v-else name="box" />
-                                    </span>
-                                    <bdi>{{ item.name }}</bdi>
-                                </div>
-                            </td>
-                            <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.sku }}</span>
-                                <bdi v-if="item.sku" class="bod-sku">{{ item.sku }}</bdi><span v-else aria-hidden="true">—</span></td>
-                            <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.qty }}</span>{{ formatNumber(item.quantity) }}</td>
-                            <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.unit_price }}</span>
-                                <order-amount :amount="item.unitPrice" v-bind="amountProps" /></td>
-                            <td role="cell"><span class="bod-mobile-label" aria-hidden="true">{{ labels.line_total }}</span>
-                                <order-amount :amount="item.total" v-bind="amountProps" /></td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p v-else class="bod-no-items">{{ labels.zero_products }}</p>
-            </div>
-            <dl class="bod-totals">
-                <div><dt>{{ labels.subtotal }}</dt><dd><order-amount :amount="order.subtotal" v-bind="amountProps" /></dd></div>
-                <div><dt>{{ labels.vat }}</dt><dd><order-amount :amount="order.tax" v-bind="amountProps" /></dd></div>
-                <div class="bod-grand-total"><dt>{{ labels.grand_total }}</dt><dd><order-amount :amount="order.total" v-bind="amountProps" /></dd></div>
-            </dl>
-        </section>
-    `},I={placed:"document",pending:"clock",approved:"check",shipped:"truck",delivered:"box",cancelled:"reject",rejected:"reject",revised:"refresh"},O={props:{config:{type:Object,required:!0}},components:{OrderIcon:b,OrderItems:w,OrderAmount:p},setup({config:e}){const{labels:d,order:t,statuses:s}=e,a=n(null),l=n(null),u=new Intl.NumberFormat(e.locale),m=new Intl.NumberFormat(e.locale,{minimumFractionDigits:2,maximumFractionDigits:2}),v={symbol:e.currency,label:d.currency,format:r=>m.format(r/100)},h=d.product_count,i=r=>s[r]??d.unknown_status,g=r=>d[r]??i(r);function y(){l.value.open=!1,window.print()}function f(r){r.target===a.value&&a.value.close()}return{order:t,labels:d,track:a,actions:l,amountProps:v,productCount:h,formatNumber:u.format,statusLabel:i,stageLabel:g,stageIcons:I,printOrder:y,closeTrackingBackdrop:f}},template:`
+import"./vue.esm-bundler-tQXDEWSY.js";import{O as y}from"./OrderIcon-D5NFyBJY.js";import{O as g}from"./buyer-order-details-B6WqeJ-E.js";import{O as k}from"./OrderAmount-B5ljwQJN.js";import{a as n,c as _}from"./runtime-dom.esm-bundler-CR9juz1X.js";const w={placed:"document",pending:"clock",approved:"check",shipped:"truck",delivered:"box",cancelled:"reject",rejected:"reject",revised:"refresh"},O={props:{config:{type:Object,required:!0}},components:{OrderIcon:y,OrderItems:g,OrderAmount:k},setup({config:e}){const{labels:d,order:t,statuses:s}=e,a=n(null),l=n(null),b=new Intl.NumberFormat(e.locale),p=new Intl.NumberFormat(e.locale,{minimumFractionDigits:2,maximumFractionDigits:2}),u={symbol:e.currency,label:d.currency,format:r=>p.format(r/100)},m=d.product_count,i=r=>s[r]??d.unknown_status,v=r=>d[r]??i(r);function h(){l.value.open=!1,window.print()}function f(r){r.target===a.value&&a.value.close()}return{order:t,labels:d,track:a,actions:l,amountProps:u,productCount:m,formatNumber:b.format,statusLabel:i,stageLabel:v,stageIcons:w,printOrder:h,closeTrackingBackdrop:f}},template:`
         <article class="buyer-order-detail">
             <header class="bod-heading">
                 <div class="bod-heading-copy">

@@ -23,7 +23,7 @@ class CatalogueDecision extends Notification
     {
         return [
             'product_id' => $this->product, 'sku' => $this->sku, 'event' => $this->event, 'reason' => $this->reason,
-            'route' => $this->vendor ? 'vendor.catalogue.products' : 'admin.catalogue.approvals',
+            'route' => $this->vendor ? 'admin.catalogue.products' : 'admin.catalogue.approvals',
         ];
     }
 }

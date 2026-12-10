@@ -29,5 +29,8 @@
     <p class="total">{{ __('dashboard.order_total') }} · {{ number_format($order->total / 100, 2) }} SAR</p>
     @if($order->delivery_address)<p class="notes">{{ $order->delivery_address }}</p>@endif
     @if($order->notes)<p class="notes">{{ $order->notes }}</p>@endif
+    @if(request()->boolean('dialog'))
+        <script>window.addEventListener('load', () => window.print());</script>
+    @endif
 </body>
 </html>

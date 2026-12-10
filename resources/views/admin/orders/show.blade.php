@@ -1,8 +1,44 @@
 @extends('layouts.admin')
 @section('title', __('dashboard.order_details'))
+
+@push('scripts')
+    @vite('resources/js/admin-order-details.js')
+@endpush
+
 @section('content')
-<div class="page-heading"><div><a class="text-link" href="{{ route('admin.orders.index') }}">{{ __('dashboard.all_orders_54f36d7') }}</a><h2>{{ $order->number }}</h2><p>{{ $order->company->name }} · {{ $order->user->name }} · {{ $order->created_at->translatedFormat('d M Y, H:i') }}</p></div><span class="pill {{ $order->status }}">{{ __(ucfirst($order->status)) }}</span></div>
-<div class="checkout-grid"><section class="panel"><div class="panel-heading"><h3>{{ __('dashboard.order_items') }}</h3><span class="muted">{{ __('dashboard.value1_products', ['value1' => $order->items->count()]) }}</span></div><div class="table-wrap"><table><thead><tr><th>{{ __('dashboard.product') }}</th><th>{{ __('dashboard.quantity') }}</th><th>{{ __('dashboard.unit_price') }}</th><th>{{ __('dashboard.total') }}</th></tr></thead><tbody>@foreach($order->items as $item)<tr><td><strong>{{ $item->name }}</strong></td><td>{{ $item->quantity }}</td><td><x-riyal-amount :amount="$item->price/100" :decimals="2"/></td><td><x-riyal-amount :amount="$item->lineTotal()/100" :decimals="2"/></td></tr>@endforeach</tbody></table></div><div class="order-totals"><div class="summary-row"><span>{{ __('dashboard.subtotal') }}</span><strong><x-riyal-amount :amount="$order->subtotal/100" :decimals="2"/></strong></div><div class="summary-row"><span>{{ __('dashboard.vat_15') }}</span><strong><x-riyal-amount :amount="$order->tax/100" :decimals="2"/></strong></div><div class="summary-row total"><span>{{ __('dashboard.order_total') }}</span><strong><x-riyal-amount :amount="$order->total/100" :decimals="2"/></strong></div></div></section>
-<div class="admin-form-aside"><section class="panel panel-body"><h3 class="admin-form-title">{{ __('dashboard.order_status') }}</h3>@if($order->nextStatuses())<form method="POST" action="{{ route('admin.orders.update',$order) }}" class="form-stack">@csrf @method('PATCH')<label>{{ __('dashboard.move_order_to') }}<select name="status" required><option value="">{{ __('dashboard.select_next_status') }}</option>@foreach($order->nextStatuses() as $status)<option value="{{ $status }}">{{ __(ucfirst($status)) }}</option>@endforeach</select></label><button class="btn btn-primary btn-block">{{ __('dashboard.update_status') }} <x-icon name="check" size="16"/></button></form>@else<p class="form-hint">{{ __('dashboard.this_order_is_value1_its_workflow_is_complete', ['value1' => $order->status]) }}</p>@endif</section>
-<section class="panel"><div class="panel-heading"><h3>{{ __('dashboard.company_delivery') }}</h3><x-icon name="building"/></div><div class="panel-body detail-list"><div><span>{{ __('dashboard.company') }}</span><a class="text-link" href="{{ route('admin.subscriptions.edit',$order->company) }}">{{ $order->company->name }}</a></div><div><span>{{ __('dashboard.department') }}</span><strong>{{ $order->department }}</strong></div><div><span>{{ __('dashboard.delivery_address') }}</span><p class="preserve-lines">{{ $order->delivery_address }}</p></div>@if($order->notes)<div><span>{{ __('dashboard.notes') }}</span><p class="preserve-lines">{{ $order->notes }}</p></div>@endif</div></section></div></div>
+<div id="admin-order-details">
+    <div class="page-heading">
+        <div>
+            <a class="text-link" href="{{ route('admin.orders.index') }}">{{ __('order-workspace.all_orders') }}</a>
+            <h1><bdi>{{ $order->number }}</bdi></h1>
+        </div>
+        <span class="pill {{ $order->status }}">{{ __(ucfirst($order->status)) }}</span>
+    </div>
+    <p role="status">{{ __('buyer-order-details.loading') }}</p>
+    <noscript>{{ __('catalog.javascript_required') }}</noscript>
+</div>
+<script type="application/json" id="admin-order-details-config">{!! \Illuminate\Support\Js::encode([
+    'labels' => array_replace(__('buyer-order-details'), [
+        'vat' => __('dashboard.vat_15'),
+        'line_total' => __('dashboard.total'),
+    ]),
+    'workspace' => __('order-workspace'),
+    'details' => __('admin-order-details'),
+    'itemCount' => trans_choice('admin-order-details.item_count', $order->items->count()),
+    'buyer' => ['email' => $order->user?->email, 'mobile' => $order->user?->mobile],
+    'locale' => app()->getLocale(),
+    'csrf' => csrf_token(),
+    'currency' => asset('images/saudi-riyal.svg'),
+    'currencyLabel' => __('SAR'),
+    'canUpdate' => auth()->user()->can('admin.orders'),
+    'urls' => [
+        'index' => route('admin.orders.index'),
+        'show' => route('admin.orders.show', $order),
+        'update' => route('admin.orders.update', $order),
+        'print' => route('admin.orders.show', [$order, 'print' => 1, 'dialog' => 1]),
+        'company' => $order->company && auth()->user()->can('admin.subscriptions')
+            ? route('admin.subscriptions.edit', $order->company)
+            : null,
+    ],
+]) !!}</script>
 @endsection

@@ -32,37 +32,37 @@ class CatalogueController extends Controller
 {
     public function index(Request $request)
     {
-        $vendor = $request->attributes->get('catalogueVendor');
+
         $mode = $request->route()->defaults['catalogueMode'] ?? 'products';
-        if (! $request->expectsJson()) {
+
+        if (!$request->expectsJson()) {
             return $this->page($request, $mode);
         }
-
-        $filters = CatalogueListing::filters($request);
-        $query = CatalogueListing::scope($request);
-        $counts = (clone $query)->selectRaw('approval_status, COUNT(*) as aggregate')->groupBy('approval_status')->pluck('aggregate', 'approval_status');
-        $counts['total'] = $counts->sum();
-        $counts['out_of_stock'] = (clone $query)->whereRaw('('.CatalogueListing::stock($query).') = 0')->count();
-        $operations = (clone $query)->whereIn('operational_status', ['suspended', 'inactive'])
+        $filters                = CatalogueListing::filters($request);
+        $query                  = CatalogueListing::scope($request);
+        $counts                 = (clone $query)->selectRaw('approval_status, COUNT(*) as aggregate')->groupBy('approval_status')->pluck('aggregate', 'approval_status');
+        $counts['total']        = $counts->sum();
+        $counts['out_of_stock'] = (clone $query)->whereRaw('(' . CatalogueListing::stock($query) . ') = 0')->count();
+        $operations             = (clone $query)->whereIn('operational_status', ['suspended', 'inactive'])
             ->selectRaw('operational_status, COUNT(*) as aggregate')->groupBy('operational_status')->pluck('aggregate', 'operational_status');
-        $counts = $counts->merge($operations);
+        $counts                 = $counts->merge($operations);
 
         if ($mode === 'approvals' || $mode === 'changes') {
-            $kind = $mode === 'approvals' ? 'new' : 'update';
+            $kind     = $mode === 'approvals' ? 'new' : 'update';
             $requests = ProductChangeRequest::query()->with(['product.vendor', 'product.brand', 'product.primaryCategory', 'product.catalogUnit', 'product.galleryImages'])->where('kind', $kind)
                 ->whereIn('product_id', (clone $query)->select('id'))
                 ->where('status', $filters['status'] ?? 'pending')
-                ->when($filters['q'] ?? null, fn ($requests, $term) => $requests->whereHas('product', fn ($products) => $products->matchingCatalogText($term)))
-                ->latest('id')->paginate(20)->through(fn ($record) => $this->reviewData($request, $record));
+                ->when($filters['q'] ?? null, fn($requests, $term) => $requests->whereHas('product', fn($products) => $products->matchingCatalogText($term)))
+                ->latest('id')->paginate(20)->through(fn($record) => $this->reviewData($request, $record));
 
             return response()->json([...$requests->toArray(), 'counts' => $counts]);
         }
 
         $query->with(['vendor', 'brand', 'primaryCategory', 'subcategory', 'catalogUnit', 'galleryImages'])
-            ->select('products.*')->selectRaw(CatalogueListing::stock($query).' AS catalogue_stock');
+            ->select('products.*')->selectRaw(CatalogueListing::stock($query) . ' AS catalogue_stock');
         CatalogueListing::apply($query, $filters);
         $records = CatalogueListing::order($query, $filters)
-            ->paginate($filters['per_page'] ?? 20)->through(fn (Product $product) => $this->productData($request, $product));
+            ->paginate($filters['per_page'] ?? 20)->through(fn(Product $product) => $this->productData($request, $product));
 
         return response()->json([...$records->toArray(), 'counts' => $counts]);
     }
@@ -378,13 +378,10 @@ class CatalogueController extends Controller
     {
         $user = $request->user();
         $vendor = $request->attributes->get('catalogueVendor');
-        $names = $vendor ? 'vendor.catalogue.' : 'admin.catalogue.';
+        $names = 'admin.catalogue.';
         $manage = $vendor && $request->attributes->get('catalogueVendorRole') === 'admin';
 
         return view('catalogue.workflow', [
-            'layout' => $vendor ? 'layouts.app' : 'layouts.admin',
-            'accountArea' => $vendor ? 'vendor' : 'platform',
-            'vendorRole' => $request->attributes->get('catalogueVendorRole'),
             'workflow' => [
                 'mode' => $mode, 'vendor' => (bool) $vendor, 'editor' => $editor, 'csrf' => csrf_token(),
                 'labels' => __('product-workflow') + ['editor' => __('product-editor'), 'workspace' => __('catalogue-workspace')], 'fields' => ProductApprovalPolicy::FIELDS,

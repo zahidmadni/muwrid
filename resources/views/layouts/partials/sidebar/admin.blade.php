@@ -1,0 +1,163 @@
+
+ @canany(['catalog.products.view', 'catalog.categories.view', 'catalog.brands.view', 'catalog.units.view'])
+  @php($catalogOpen = request()->routeIs('admin.products.*', 'admin.categories.*', 'admin.brands.*', 'admin.units.*', 'admin.barcodes.*', 'admin.promotional-offers.*', 'admin.catalogue.*'))
+  <div>
+   <button type="button" @class(['nav-link', 'admin-nav-toggle', 'active' => $catalogOpen]) data-nav-disclosure aria-controls="catalog-subnav" aria-expanded="{{ $catalogOpen ? 'true' : 'false' }}"><x-icon name="bag"/><span>{{ __('catalog.products_and_services') }}</span><x-icon class="admin-nav-chevron" name="chevron" size="15"/></button>
+   <div class="admin-subnav-panel" id="catalog-subnav" @unless($catalogOpen) inert @endunless>
+    <div class="admin-subnav-clip">
+     <div class="admin-subnav" aria-label="{{ __('catalog.products_and_services') }}">
+      @foreach(['products' => 'box', 'categories' => 'grid', 'brands' => 'tag', 'units' => 'ruler'] as $section => $icon)
+       @can('catalog.'.$section.'.view')
+        @php($catalogItemActive = request()->routeIs('admin.'.$section.'.*') || ($section === 'products' && request()->routeIs('admin.catalogue.products', 'admin.catalogue.create', 'admin.catalogue.edit')))
+        <a href="{{ route('admin.'.$section.'.index') }}" @class(['admin-subnav-link', 'active' => $catalogItemActive]) @if($catalogItemActive) aria-current="page" @endif><x-icon :name="$icon" size="15"/> <span>{{ __('catalog.'.($section === 'products' ? 'all_products' : $section)) }}</span></a>
+       @endcan
+      @endforeach
+      @can('catalog.products.view')
+       @foreach(['barcodes' => ['print_sku_barcode', 'barcode'], 'promotional-offers' => ['promotional_offers', 'percent']] as $section => [$label, $icon])
+        <a href="{{ route('admin.'.$section.'.index') }}" @class(['admin-subnav-link', 'active' => request()->routeIs('admin.'.$section.'.*')]) @if(request()->routeIs('admin.'.$section.'.*')) aria-current="page" @endif><x-icon :name="$icon" size="15"/> <span>{{ __('catalog.'.$label) }}</span></a>
+       @endforeach
+      @endcan
+     </div>
+    </div>
+   </div>
+  </div>
+ @endcanany
+ @can('admin.orders')
+  @php($ordersOpen = request()->routeIs('admin.orders.*'))
+  <div>
+   <button type="button" @class(['nav-link', 'admin-nav-toggle', 'active' => $ordersOpen]) data-nav-disclosure aria-controls="orders-subnav" aria-expanded="{{ $ordersOpen ? 'true' : 'false' }}"><x-icon name="box"/><span>{{ __('dashboard.orders') }}</span><x-icon class="admin-nav-chevron" name="chevron" size="15"/></button>
+   <div class="admin-subnav-panel" id="orders-subnav" @unless($ordersOpen) inert @endunless>
+    <div class="admin-subnav-clip">
+     <div class="admin-subnav" aria-label="{{ __('dashboard.orders') }}">
+      @foreach(['' => ['all_orders', 'file'], 'backorder' => ['back_orders', 'clock'], 'on_hold' => ['hold_orders', 'lock']] as $status => [$label, $icon])
+       @php($orderLinkActive = $ordersOpen && (in_array(request()->query('status'), ['backorder', 'on_hold'], true) ? request()->query('status') : '') === $status)
+       <a href="{{ route('admin.orders.index', $status ? ['status' => $status] : []) }}" @class(['admin-subnav-link', 'active' => $orderLinkActive]) @if($orderLinkActive) aria-current="page" @endif><x-icon :name="$icon" size="15"/><span>{{ __('dashboard.'.$label) }}</span></a>
+      @endforeach
+     </div>
+    </div>
+   </div>
+  </div>
+ @endcan
+ @can('admin.orders')
+  @php($inboundOpen = request()->routeIs('admin.inbound.*'))
+  <div>
+   <button type="button" @class(['nav-link', 'admin-nav-toggle', 'active' => $inboundOpen]) data-nav-disclosure aria-controls="inbound-subnav" aria-expanded="{{ $inboundOpen ? 'true' : 'false' }}"><x-icon name="inbound"/><span>{{ __('dashboard.inbound') }}</span><x-icon class="admin-nav-chevron" name="chevron" size="15"/></button>
+   <div class="admin-subnav-panel" id="inbound-subnav" @unless($inboundOpen) inert @endunless>
+    <div class="admin-subnav-clip">
+     <div class="admin-subnav" aria-label="{{ __('dashboard.inbound') }}">
+      @foreach(['receiving-notes' => ['receiving_notes', 'file'], 'put-away-batches' => ['put_away_batches', 'layers'], 'reverse-pickup' => ['reverse_pickup', 'return']] as $child => [$label, $icon])
+       @php($inboundRoute = 'admin.inbound.'.$child)
+       <a href="{{ route($inboundRoute) }}" @class(['admin-subnav-link', 'active' => request()->routeIs($inboundRoute)]) @if(request()->routeIs($inboundRoute)) aria-current="page" @endif><x-icon :name="$icon" size="15"/><span>{{ __('dashboard.'.$label) }}</span></a>
+      @endforeach
+     </div>
+    </div>
+   </div>
+  </div>
+ @endcan
+ @can('catalog.products.view')
+  @php($inventoryOpen = request()->routeIs('admin.inventory.*'))
+  <div>
+   <button type="button" @class(['nav-link', 'admin-nav-toggle', 'active' => $inventoryOpen]) data-nav-disclosure aria-controls="inventory-subnav" aria-expanded="{{ $inventoryOpen ? 'true' : 'false' }}"><x-icon name="layers"/><span>{{ __('dashboard.inventory') }}</span><x-icon class="admin-nav-chevron" name="chevron" size="15"/></button>
+   <div class="admin-subnav-panel" id="inventory-subnav" @unless($inventoryOpen) inert @endunless>
+    <div class="admin-subnav-clip">
+     <div class="admin-subnav" aria-label="{{ __('dashboard.inventory') }}">
+      @foreach(['index' => ['inventory_list', 'file'], 'stock-adjustment' => ['stock_adjustment', 'adjustments'], 'stock-movement' => ['stock_movement', 'transfer'], 'expiry-date' => ['expiry_date', 'calendar']] as $child => [$label, $icon])
+       @php($inventoryRoute = 'admin.inventory.'.$child)
+       <a href="{{ route($inventoryRoute) }}" @class(['admin-subnav-link', 'active' => request()->routeIs($inventoryRoute)]) @if(request()->routeIs($inventoryRoute)) aria-current="page" @endif><x-icon :name="$icon" size="15"/><span>{{ __('dashboard.'.$label) }}</span></a>
+      @endforeach
+     </div>
+    </div>
+   </div>
+  </div>
+ @endcan
+ @foreach(\App\Support\AdminSidebarSections::MODULES as $section => [$sectionIcon, $pages])
+  <?php
+   $menuPermissions = match ($section) {
+       'partners' => ['admin.users', 'inquiries.manage'],
+       'employee' => ['admin.users', 'admin.view'],
+       default => ['admin.view'],
+   };
+  ?>
+  @canany($menuPermissions)
+   <?php
+    $sectionOpen = match ($section) {
+        'partners' => request()->routeIs('admin.buyers.*', 'admin.vendors.*', 'admin.users.create', 'admin.homepage.inquiries'),
+        'employee' => request()->routeIs('admin.employee.*', 'admin.users.index', 'admin.users.edit'),
+        default => request()->routeIs('admin.'.$section.'.*'),
+    };
+   ?>
+   <div>
+    <button type="button" @class(['nav-link', 'admin-nav-toggle', 'active' => $sectionOpen]) data-nav-disclosure aria-controls="{{ $section }}-subnav" aria-expanded="{{ $sectionOpen ? 'true' : 'false' }}"><x-icon :name="$sectionIcon"/><span>{{ __('admin-modules.sections.'.$section) }}</span><x-icon class="admin-nav-chevron" name="chevron" size="15"/></button>
+    <div class="admin-subnav-panel" id="{{ $section }}-subnav" @unless($sectionOpen) inert @endunless>
+     <div class="admin-subnav-clip">
+      <div class="admin-subnav" aria-label="{{ __('admin-modules.sections.'.$section) }}">
+       @foreach($pages as $page => $pageIcon)
+        @can(in_array($page, ['customers', 'vendors-suppliers', 'employees'], true) ? 'admin.users' : 'admin.view')
+        <?php
+         [$pageRoute, $activePatterns] = match ($page) {
+             'customers' => ['admin.buyers.index', ['admin.buyers.*', 'admin.users.create']],
+             'vendors-suppliers' => ['admin.vendors.index', ['admin.vendors.*']],
+             'employees' => ['admin.users.index', ['admin.users.index', 'admin.users.edit']],
+             default => ['admin.'.$section.'.'.$page, ['admin.'.$section.'.'.$page]],
+         };
+         $pageActive = request()->routeIs(...$activePatterns);
+        ?>
+        <a href="{{ route($pageRoute) }}" @class(['admin-subnav-link', 'active' => $pageActive]) @if($pageActive) aria-current="page" @endif><x-icon :name="$pageIcon" size="15"/><span>{{ __('admin-modules.pages.'.$page) }}</span></a>
+        @endcan
+       @endforeach
+       @if($section === 'partners')
+        @can('inquiries.manage')
+         <a href="{{ route('admin.homepage.inquiries', ['view' => 'supplier-requests']) }}" @class(['admin-subnav-link', 'active' => request()->routeIs('admin.homepage.inquiries') && request('view') === 'supplier-requests']) @if(request()->routeIs('admin.homepage.inquiries') && request('view') === 'supplier-requests') aria-current="page" @endif><x-icon name="box" size="15"/><span>{{ __('supplier-requests.pending_requests') }}</span></a>
+        @endcan
+       @endif
+      </div>
+     </div>
+    </div>
+   </div>
+  @endcanany
+ @endforeach
+ @canany(['admin.view', 'permissions.manage', 'homepage.manage', 'admin.subscriptions'])
+  @php($websiteSettingsOpen = request()->routeIs('admin.homepage.index', 'admin.help.*'))
+  @php($settingsOpen = $websiteSettingsOpen || request()->routeIs('admin.settings.*', 'admin.platform-roles.*', 'admin.pricing.*'))
+  <div>
+   <button type="button" @class(['nav-link', 'admin-nav-toggle', 'active' => $settingsOpen]) data-nav-disclosure aria-controls="settings-subnav" aria-expanded="{{ $settingsOpen ? 'true' : 'false' }}"><x-icon name="settings"/><span>{{ __('dashboard.settings') }}</span><x-icon class="admin-nav-chevron" name="chevron" size="15"/></button>
+   <div class="admin-subnav-panel" id="settings-subnav" @unless($settingsOpen) inert @endunless>
+    <div class="admin-subnav-clip">
+     <div class="admin-subnav" aria-label="{{ __('dashboard.settings') }}">
+      @foreach(\App\Support\AdminSidebarSections::SETTINGS as $page => $icon)
+       @if($page === 'tags')
+        @can('permissions.manage')
+         <a href="{{ route('admin.platform-roles.index') }}" @class(['admin-subnav-link', 'active' => request()->routeIs('admin.platform-roles.*')]) @if(request()->routeIs('admin.platform-roles.*')) aria-current="page" @endif><x-icon name="shield" size="15"/><span>{{ __('admin-modules.pages.user-permissions') }}</span></a>
+        @endcan
+       @endif
+       @can('admin.view')
+        @php($warehousePage = in_array($page, ['warehouse', 'locations', 'cities'], true))
+        @php($settingsRoute = 'admin.settings.'.$page)
+        @php($settingsPageActive = request()->routeIs($warehousePage ? $settingsRoute.'.*' : $settingsRoute))
+        <a href="{{ route($warehousePage ? $settingsRoute.'.index' : $settingsRoute) }}" @class(['admin-subnav-link', 'active' => $settingsPageActive]) @if($settingsPageActive) aria-current="page" @endif><x-icon :name="$icon" size="15"/><span>{{ __('admin-modules.pages.'.$page) }}</span></a>
+       @endcan
+      @endforeach
+      @can('admin.subscriptions')
+       <a href="{{ route('admin.pricing.index') }}" @class(['admin-subnav-link', 'active' => request()->routeIs('admin.pricing.*')]) @if(request()->routeIs('admin.pricing.*')) aria-current="page" @endif><x-icon name="wallet" size="15"/><span>{{ __('dashboard.public_pricing') }}</span></a>
+      @endcan
+      @can('homepage.manage')
+      <div>
+       <button type="button" @class(['admin-subnav-link','admin-subnav-toggle','active'=>$websiteSettingsOpen]) data-nav-disclosure aria-controls="website-settings-subnav" aria-expanded="{{ $websiteSettingsOpen ? 'true' : 'false' }}" aria-label="{{ __('dashboard.toggle_website_settings') }}"><x-icon name="globe"/><span>{{ __('dashboard.website_settings') }}</span><x-icon class="admin-nav-chevron" name="chevron" size="15"/></button>
+       <div class="admin-subnav-panel" id="website-settings-subnav" @unless($websiteSettingsOpen) inert @endunless>
+        <div class="admin-subnav-clip">
+         <div class="admin-subnav" aria-label="{{ __('dashboard.website_settings') }}">
+          @foreach(['business' => 'Business profile', 'banners' => 'Hero banners', 'categories' => 'Product categories', 'features' => 'Features', 'steps' => 'How it works'] as $sectionKey => $sectionLabel)
+           <a href="{{ route('admin.homepage.index', ['section' => $sectionKey]) }}" @class(['admin-subnav-link','active'=>request()->routeIs('admin.homepage.index') && request()->route('section') === $sectionKey])>{{ __('dashboard.' . \Illuminate\Support\Str::slug($sectionLabel, '_')) }}</a>
+          @endforeach
+          <a href="{{ route('admin.help.edit') }}" @class(['admin-subnav-link','active'=>request()->routeIs('admin.help.*')])>{{ __('dashboard.help_and_faqs') }}</a>
+         </div>
+        </div>
+       </div>
+      </div>
+      @endcan
+     </div>
+    </div>
+   </div>
+  </div>
+ @endcanany
+

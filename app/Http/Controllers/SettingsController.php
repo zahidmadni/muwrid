@@ -10,6 +10,9 @@ class SettingsController extends Controller
 {
     public function update(Request $request)
     {
+        if (! $request->user()->company) {
+            return $this->updateProfile($request);
+        }
         $data = $request->validate(['name' => 'required|string|max:100', 'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($request->user()->id)], 'company' => 'required|string|max:150']);
         $request->user()->update(collect($data)->except('company')->all());
         if ($request->user()->can('manage settings')) {

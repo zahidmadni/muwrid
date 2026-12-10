@@ -1,4 +1,4 @@
-@extends($layout, ['accountArea' => $accountArea, 'vendorRole' => $vendorRole])
+@extends('layouts.app')
 @php($title = $workflow['editor'] !== null
     ? __('product-workflow.'.(isset($workflow['editor']['id']) ? 'edit' : 'create'))
     : __('product-workflow.'.($workflow['mode'] === 'products' ? ($workflow['vendor'] ? 'my_products' : 'management') : $workflow['mode'])))

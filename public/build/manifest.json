@@ -50,6 +50,22 @@
     "file": "assets/buyer-marketplace-CucChlkK.css",
     "src": "_buyer-marketplace-CucChlkK.css"
   },
+  "_buyer-order-details-B6WqeJ-E.js": {
+    "file": "assets/buyer-order-details-B6WqeJ-E.js",
+    "name": "buyer-order-details",
+    "imports": [
+      "_OrderIcon-D5NFyBJY.js",
+      "_OrderAmount-B5ljwQJN.js",
+      "_runtime-dom.esm-bundler-CR9juz1X.js"
+    ],
+    "css": [
+      "assets/buyer-order-details-CESsU45S.css"
+    ]
+  },
+  "_buyer-order-details-CESsU45S.css": {
+    "file": "assets/buyer-order-details-CESsU45S.css",
+    "src": "_buyer-order-details-CESsU45S.css"
+  },
   "_runtime-dom.esm-bundler-CR9juz1X.js": {
     "file": "assets/runtime-dom.esm-bundler-CR9juz1X.js",
     "name": "runtime-dom.esm-bundler"
@@ -103,6 +119,23 @@
     "isEntry": true,
     "imports": [
       "_runtime-dom.esm-bundler-CR9juz1X.js"
+    ]
+  },
+  "resources/js/admin-order-details.js": {
+    "file": "assets/admin-order-details-Bmkpu7B6.js",
+    "name": "admin-order-details",
+    "src": "resources/js/admin-order-details.js",
+    "isEntry": true,
+    "imports": [
+      "_vue.esm-bundler-tQXDEWSY.js",
+      "_api-CVzQe9es.js",
+      "_OrderAmount-B5ljwQJN.js",
+      "_buyer-order-details-B6WqeJ-E.js",
+      "_OrderIcon-D5NFyBJY.js",
+      "_runtime-dom.esm-bundler-CR9juz1X.js"
+    ],
+    "css": [
+      "assets/admin-order-details-Dc039YDO.css"
     ]
   },
   "resources/js/admin-orders.js": {
@@ -184,18 +217,16 @@
     ]
   },
   "resources/js/buyer-order-details.js": {
-    "file": "assets/buyer-order-details-C08cCDxt.js",
+    "file": "assets/buyer-order-details-Vnu0cURO.js",
     "name": "buyer-order-details",
     "src": "resources/js/buyer-order-details.js",
     "isEntry": true,
     "imports": [
       "_vue.esm-bundler-tQXDEWSY.js",
       "_OrderIcon-D5NFyBJY.js",
+      "_buyer-order-details-B6WqeJ-E.js",
       "_OrderAmount-B5ljwQJN.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
-    ],
-    "css": [
-      "assets/buyer-order-details-CESsU45S.css"
     ]
   },
   "resources/js/buyer-orders.js": {

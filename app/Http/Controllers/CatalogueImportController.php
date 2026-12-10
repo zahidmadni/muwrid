@@ -23,7 +23,7 @@ class CatalogueImportController extends Controller
     public function index(Request $request)
     {
         $vendor = $request->attributes->get('catalogueVendor');
-        $name = $vendor ? 'vendor.catalogue.imports.' : 'admin.catalogue.imports.';
+        $name = 'admin.catalogue.imports.';
         $mode = $request->route()->defaults['mode'] ?? 'history';
         if ($mode === 'history') {
             $this->authorizeHistory($request);
@@ -37,9 +37,6 @@ class CatalogueImportController extends Controller
         }
 
         return view('catalogue.imports', [
-            'layout' => $vendor ? 'layouts.app' : 'layouts.admin',
-            'accountArea' => $vendor ? 'vendor' : 'platform',
-            'vendorRole' => $request->attributes->get('catalogueVendorRole'),
             'title' => __('product-workflow.import_'.$mode),
             'workflow' => [
                 'mode' => $mode, 'csrf' => csrf_token(), 'labels' => __('product-workflow'),

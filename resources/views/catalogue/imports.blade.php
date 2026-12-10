@@ -1,4 +1,4 @@
-@extends($layout, ['accountArea' => $accountArea, 'vendorRole' => $vendorRole])
+@extends('layouts.app')
 @section('title', $title)
 
 @push('scripts')

@@ -20,7 +20,7 @@ class CatalogueImportFinished extends Notification
             'import_id' => $this->batch->id,
             'event' => $this->batch->status,
             'sku' => $this->batch->filename,
-            'route' => $this->batch->vendor_id ? 'vendor.catalogue.imports.index' : 'admin.catalogue.imports.index',
+            'route' => 'admin.catalogue.imports.index',
             'successful' => $this->batch->successful,
             'failed' => $this->batch->failed,
         ];

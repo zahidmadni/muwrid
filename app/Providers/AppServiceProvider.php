@@ -12,6 +12,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,6 +31,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         URL::defaults(['siteLocale' => config('localization.default')]);
+
+        View::composer('layouts.app', function ($view): void {
+            $request = request();
+            if (! $request->attributes->has('workspaceViewContext')) {
+                \App\Http\Middleware\WorkspaceContext::attachViewContext($request);
+            }
+            $view->with($request->attributes->get('workspaceViewContext'));
+        });
 
         Gate::define('catalog.lookup', [CatalogPolicy::class, 'lookup']);
         Gate::define('manage-platform-role', [PlatformRolePolicy::class, 'manage']);

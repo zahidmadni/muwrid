@@ -1,4 +1,4 @@
-@extends('layouts.app', ['accountArea' => 'vendor'])
+@extends('layouts.app')
 @section('title', __('vendors.portal'))
 @section('content')
 <h1>{{ __('vendors.portal') }}</h1>

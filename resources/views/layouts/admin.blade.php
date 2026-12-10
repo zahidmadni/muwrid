@@ -1,1 +1,1 @@
-@extends('layouts.app', ['accountArea' => 'platform'])
+@extends('layouts.app')
