@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'mawrid' => 'مورد',
     'year' => '/ سنة',
     '14_days_free' => '14 يومًا مجانًا',
     '8_characters_uppercase_lowercase_and_a_number' => '8 أحرف على الأقل، تتضمن أحرفًا كبيرة وصغيرة ورقمًا.',

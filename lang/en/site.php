@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'mawrid' => 'Mawrid',
     'year' => '/ year',
     '14_days_free' => '14 days free',
     '8_characters_uppercase_lowercase_and_a_number' => '8+ characters, uppercase, lowercase, and a number.',
