@@ -10,7 +10,7 @@
 @endsection
 
 @section('details')
-    <p class="error-path"><span>{{ __('errors.requested_path') }}</span><bdi>/{{ ltrim(request()->path(), '/') }}</bdi></p>
+    <p class="error-path"><span>{{ __('errors.requested_path') }}</span><bdi dir="ltr">/{{ ltrim(request()->path(), '/') }}</bdi></p>
 @endsection
 
 @section('after')

@@ -112,11 +112,11 @@
             </svg>
             <div class="error-chip error-chip-a">
                 <i>@yield('icon')</i>
-                <span><strong>{{ __('errors.error_code', ['code' => $code]) }}</strong><small><bdi>#MWR-{{ $code }}</bdi></small></span>
+                <span><strong>{{ __('errors.error_code', ['code' => $code]) }}</strong><small><bdi dir="ltr">#MWR-{{ $code }}</bdi></small></span>
             </div>
             <div class="error-chip error-chip-b">
                 <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h8l10 10a2 2 0 0 1 0 3l-5 5a2 2 0 0 1-3 0L3 11V3Z"/><circle cx="7.5" cy="7.5" r="1"/></svg></i>
-                <span><strong>@yield('title')</strong><small><bdi>{{ \Illuminate\Support\Str::limit($requestPath, 28) }}</bdi></small></span>
+                <span><strong>@yield('title')</strong><small><bdi dir="ltr">{{ \Illuminate\Support\Str::limit($requestPath, 28) }}</bdi></small></span>
             </div>
         </div>
     </main>

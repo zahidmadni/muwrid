@@ -5,14 +5,14 @@
 .error-lang{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:#fff;color:var(--green-dark);font-size:13px;font-weight:650;box-shadow:0 4px 14px -6px #14372b40;transition:transform .2s,box-shadow .2s}
 .error-lang:hover{transform:translateY(-1px);box-shadow:0 10px 22px -10px #14372b66}
 
-.error-main{flex:1;width:100%;max-width:1240px;margin:0 auto;padding:10px 32px 40px;display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:center}
+.error-main{flex:1;width:100%;max-width:1240px;margin:0 auto;padding:10px 32px 40px;display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:center;align-content:center}
 .error-copy{animation:error-in .6s cubic-bezier(.2,.8,.2,1) both}
 .error-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--gold-soft);border:1px solid #f0dca3;color:#8a6410;font-size:13px;font-weight:700}
 .error-pill i{width:8px;height:8px;border-radius:50%;background:var(--gold);animation:error-pulse 2s infinite}
 .error-copy h1{font-size:clamp(34px,4.4vw,56px);line-height:1.08;letter-spacing:-.035em;font-weight:800;margin:20px 0 18px;color:#14372b}
 .error-copy h1 em{font-style:normal;color:var(--green);background:linear-gradient(transparent 62%,#f6dd94 62%)}
 html[dir=rtl] .error-copy h1{letter-spacing:0;line-height:1.4}
-html[dir=rtl] .error-copy h1 em{background:linear-gradient(transparent 72%,#f6dd94 72%)}
+html[dir=rtl] .error-copy h1 em{background:linear-gradient(#f6dd94,#f6dd94) no-repeat 0 60%/100% .3em}
 .error-message{font-size:18px;line-height:1.7;color:#4c5f57;max-width:520px}
 
 .error-path{display:inline-flex;align-items:center;gap:8px;margin-top:20px;font-size:14px;color:#6a7a72}
@@ -73,7 +73,7 @@ html[dir=rtl] .error-links a:after{content:'←'}
   .error-top{padding:16px 18px}
   .error-brand img{height:36px}
   .error-main{padding:0 18px 30px}
-  .error-scene{height:280px}
+  .error-scene{height:280px;margin-bottom:18px}
   .error-chip{padding:9px 12px;font-size:12px}
   .error-chip i{width:28px;height:28px}
   .error-chip-a{top:6px;inset-inline-end:0}
