@@ -42,7 +42,7 @@ return [
     'clear_search' => 'مسح البحث',
     'close' => 'إغلاق',
     'company_name' => 'اسم الشركة',
-    'footer_description' => 'Compare products, request a quote, or see Mawrid in action.',
+    'footer_description' => 'قارن المنتجات، واطلب عرض سعر، أو شاهد مورد أثناء العمل.',
     'confirm_password' => 'تأكيد كلمة المرور',
     'contact_details' => 'بيانات التواصل',
     'contact_person' => 'اسم مسؤول التواصل',

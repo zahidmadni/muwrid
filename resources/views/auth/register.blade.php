@@ -4,7 +4,7 @@
 @section('auth-body-class', 'mawrid-auth-page')
 
 @section('auth-shell')
-<x-auth-workspace :heading="__('site.create_your_workspace')" :description="__('site.14_days_free')" feedback-id="register-feedback" :wide="true"
+<x-auth-workspace :heading="__('site.create_your_workspace')"  feedback-id="register-feedback" :wide="true"
     image="images/mawrid-registration-riyadh.webp" :image-width="1672" :image-height="941">
     <form method="POST" action="{{ route('register', request()->query('from') === 'quote' ? ['from' => 'quote'] : []) }}" class="mawrid-auth-form mawrid-auth-registration">
         @csrf

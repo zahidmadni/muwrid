@@ -1,5 +1,5 @@
 @props([
-    'heading', 'description', 'feedbackId',
+    'heading',  'feedbackId',
     'wide' => false,
     'image' => 'images/mawrid-sourcing-editorial.jpg',
     'imageWidth' => 1600,
@@ -16,7 +16,7 @@
                 </div>
                 <header class="mawrid-auth-intro">
                     <h1>{{ $heading }}</h1>
-                    <p>{{ $description }}</p>
+                   {{-- <p>{{ $description }}</p>--}}
                 </header>
 
                 @if($errors->any() || session('success') || session('error'))
