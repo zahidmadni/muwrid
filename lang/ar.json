@@ -1344,5 +1344,7 @@
     "Reports & Analytics": "التقارير والتحليلات",
     "SOON": "قريبًا",
     "This workspace area is not available yet.": "هذا القسم من مساحة العمل غير متاح حاليًا.",
-  "Courier": "مندوب استلام"
+  "Courier": "مندوب استلام",
+  "You have been signed out.": "تم تسجيل خروجك.",
+  "Your session expired, please try again.": "انتهت صلاحية الجلسة، يرجى المحاولة مرة أخرى."
 }
