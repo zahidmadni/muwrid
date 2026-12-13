@@ -2,7 +2,7 @@
     <div class="mawrid-shell mawrid-section">
         <header class="mawrid-pricing-masthead">
             <div>
-                <h1 id="pricing-heading">{{ $arabic ? 'باقات اشتراك مورد' : 'Mawrid subscription packages' }}</h1>
+                <h1 id="pricing-heading">{{ $arabic ? 'باقات اشتراك مورد' : 'Muwrid subscription packages' }}</h1>
                 <p>{{ $arabic ? 'الأسعار بالريال السعودي. الاشتراكات المدفوعة سنوية والأسعار لا تشمل ضريبة القيمة المضافة.' : 'Prices are in Saudi riyals. Paid subscriptions are annual and prices exclude VAT.' }}</p>
             </div>
             @if($plans->isNotEmpty())

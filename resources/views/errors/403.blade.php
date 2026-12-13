@@ -1,34 +1,33 @@
 {{-- Every 403 (including "Your account has no workspace.") keeps a way out: a working sign-out. --}}
-@php($user = auth()->user())
+@php($signedInUser = rescue(fn () => auth()->user(), null, false))
 @php($message = isset($exception) && $exception->getMessage() !== '' && $exception->getMessage() !== 'This action is unauthorized.' ? $exception->getMessage() : null)
-<!doctype html>
-<html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex">
-    <title>{{ __('errors.forbidden_title') }}</title>
-    <x-site-styles/>
-</head>
-<body class="landing-body">
-    <main class="terms-content" style="display:grid;gap:14px;justify-items:start;max-width:560px">
-        <h1>{{ __('errors.forbidden_title') }}</h1>
-        @if($message)
-            <p><strong>{{ $message }}</strong></p>
-        @endif
-        <p>{{ __('errors.forbidden_hint') }}</p>
-        @if($user)
-            <p>{{ __('errors.signed_in_as', ['name' => $user->name]) }} · <bdi>{{ $user->email }}</bdi></p>
-            <div style="display:flex;flex-wrap:wrap;gap:10px">
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="btn btn-primary">{{ __('errors.sign_out') }}</button>
-                </form>
-                <a class="btn btn-light" href="{{ route('home') }}">{{ __('Home') }}</a>
-            </div>
-        @else
-            <a class="btn btn-primary" href="{{ route('home') }}">{{ __('Home') }}</a>
-        @endif
-    </main>
-</body>
-</html>
+@extends('errors.layout', ['code' => 403])
+
+@section('title', __('errors.forbidden_title'))
+@section('message', __('errors.forbidden_hint'))
+@section('icon')
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5"/></svg>
+@endsection
+
+@section('details')
+    @if($message)
+        <p class="error-note"><strong>{{ $message }}</strong></p>
+    @endif
+    @if($signedInUser)
+        <p class="error-account">{{ __('errors.signed_in_as', ['name' => $signedInUser->name]) }} · <bdi>{{ $signedInUser->email }}</bdi></p>
+    @endif
+@endsection
+
+@if($signedInUser)
+    @section('actions')
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="btn btn-primary error-btn">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>
+                {{ __('errors.sign_out') }}
+            </button>
+        </form>
+        <a class="btn btn-light error-btn" href="{{ route('home') }}">{{ __('errors.go_home') }}</a>
+        <a class="btn btn-light error-btn" href="{{ route('dashboard') }}">{{ __('errors.dashboard') }}</a>
+    @endsection
+@endif
