@@ -10,6 +10,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PickupController;
 use App\Http\Controllers\PricingPreviewController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SettingsController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\TeamController;
 use App\Http\Middleware\LegacyPublicUrl;
 use Illuminate\Support\Facades\Route;
 
+Route::match(['get', 'post'], '/whatsapp/webhook', [\App\Http\Controllers\ProcurementController::class, 'webhook']);
 Route::post('/language/{locale}', LanguageController::class)->name('language.switch');
 Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('localization.supported'))])
     ->group(function () {
@@ -53,6 +55,59 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
             Route::post('/resend', [BuyerRegistrationVerificationController::class, 'resend'])->middleware('throttle:8,1,buyer-otp-resend:')->name('resend');
         });
 
+        Route::controller(PickupController::class)->middleware('auth')->group(function () {
+            Route::post('/orders/{order}/pickups', 'store')->whereNumber('order')->middleware('catalogue.access')->name('pickups.store');
+            Route::patch('/pickups/{id}/assignment', 'assign')->whereNumber('id')
+                ->middleware('platform.admin')->name('pickups.assign');
+            Route::middleware(\App\Http\Middleware\AccountContext::class)->group(function () {
+                Route::get('/pickups', 'index')->name('pickups.index');
+                Route::get('/pickups/{id}', 'show')->whereNumber('id')->name('pickups.show');
+                Route::get('/pickups/{id}/photo', 'photo')->whereNumber('id')->name('pickups.photo');
+            });
+        });
+        Route::controller(\App\Http\Controllers\CourierPickupController::class)
+            ->middleware(['auth', \App\Http\Middleware\AccountContext::class])->group(function () {
+            Route::middleware('throttle:30,1')->group(function () {
+                foreach (['accept' => 'accept', 'reject' => 'reject', 'picked-up' => 'pickedUp', 'delivered' => 'delivered',
+                    'problem' => 'problem', 'reassignment' => 'reassignment'] as $path => $action) {
+                    Route::post('/pickups/{id}/'.$path, $action)->whereNumber('id')->name('pickups.'.$action);
+                }
+            });
+            Route::get('/pickups/{id}/events/{event}/photo', 'photo')->whereNumber(['id', 'event'])->name('pickups.events.photo');
+        });
+        Route::get('/notifications', \App\Http\Controllers\NotificationController::class)
+            ->middleware(['auth', \App\Http\Middleware\AccountContext::class])->name('notifications');
+        Route::get('/notifications/{id}/open', [\App\Http\Controllers\NotificationController::class, 'open'])
+            ->whereUuid('id')->middleware(['auth', \App\Http\Middleware\AccountContext::class])->name('notifications.open');
+        Route::post('/notifications/{id}/read', [\App\Http\Controllers\NotificationController::class, 'read'])
+            ->whereUuid('id')->middleware(['auth', \App\Http\Middleware\AccountContext::class])->name('notifications.read');
+        Route::get('/vendor/notifications', fn () => to_route('notifications'))->middleware('auth');
+        Route::post('/notifications/{id}/acknowledge', [\App\Http\Controllers\ProcurementController::class, 'acknowledge'])
+            ->middleware(['auth', 'catalogue.access'])->whereNumber('id')->name('notifications.acknowledge');
+        Route::controller(\App\Http\Controllers\VendorReturnPortalController::class)->prefix('vendor/returns')->name('vendor-returns.')
+            ->middleware(['auth', 'catalogue.access'])->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+                Route::post('/{id}/response', 'respond')->whereNumber('id')->middleware('throttle:30,1')->name('respond');
+                Route::post('/{id}/replacement-ready', 'replacementReady')->whereNumber('id')->middleware('throttle:30,1')->name('replacement-ready');
+                Route::post('/{id}/files', 'upload')->whereNumber('id')->middleware('throttle:30,1')->name('files.store');
+                Route::get('/{id}/files/{file}', 'file')->whereNumber(['id', 'file'])->name('files.show');
+            });
+        Route::controller(\App\Http\Controllers\ProcurementActionController::class)->prefix('procurements/{id}')->name('procurements.')
+            ->whereNumber('id')->middleware(['auth', 'catalogue.access'])->group(function () {
+                Route::post('/cancel', 'cancel')->name('cancel');
+                Route::post('/proposals', 'propose')->name('propose');
+                Route::post('/comments', 'vendorComment')->middleware('throttle:30,1')->name('comment');
+                Route::get('/comments/{comment}/file', 'vendorFile')->whereNumber('comment')->name('file');
+            });
+        Route::get('/orders/{order}', \App\Http\Controllers\AccountOrdersController::class)
+            ->whereNumber('order')->middleware('auth')->name('orders.show');
+        Route::get('/orders', \App\Http\Controllers\AccountOrdersController::class)->middleware('auth')->name('orders');
+        Route::get('/vendor/orders/{queue?}', function (\Illuminate\Http\Request $request, ?string $queue = null) {
+            abort_unless($request->attributes->has('catalogueVendor'), 403);
+
+            return to_route('orders', ['queue' => $queue] + $request->except(['siteLocale', 'queue']));
+        })->middleware(['auth', 'catalogue.access']);
         Route::get('/dashboard', AccountDashboardController::class)->middleware('auth')->name('dashboard');
         Route::get('/workspace-overview', DashboardController::class)
             ->middleware(['auth', 'workspace', 'subscribed', 'can:view dashboard'])->name('workspace.overview');
@@ -84,6 +139,8 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
     Route::view('/settings', 'dashboard.settings')->name('settings');
     Route::patch('/settings', [SettingsController::class, 'update'])->name('settings.update');
     Route::put('/settings/password', [SettingsController::class, 'password'])->name('settings.password');
+    Route::post('/settings/avatar', [SettingsController::class, 'avatar'])->name('settings.avatar');
+    Route::delete('/settings/avatar', [SettingsController::class, 'removeAvatar'])->name('settings.avatar.remove');
     Route::middleware('subscribed')->group(function () {
         Route::get('/marketplace', [MarketplaceController::class, 'index'])->middleware('can:browse marketplace')->name('marketplace')->block();
         Route::get('/marketplace/products/{product}', [MarketplaceController::class, 'show'])
@@ -94,7 +151,6 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
         Route::delete('/cart', [MarketplaceController::class, 'removeCartItems'])->middleware('can:place orders')->name('cart.remove-items')->block();
         Route::post('/cart/{product}', [MarketplaceController::class, 'add'])->middleware('can:place orders')->name('cart.add')->block();
         Route::patch('/cart/{product}', [MarketplaceController::class, 'update'])->whereNumber('product')->middleware('can:place orders')->name('cart.update')->block();
-        Route::get('/orders', [OrderController::class, 'index'])->middleware('can:view dashboard')->name('orders');
         Route::post('/orders', [OrderController::class, 'store'])->middleware('can:place orders')->name('orders.store')->block();
         Route::prefix('orders/create')->name('buyer.orders.')->middleware(['can:place orders', 'can:browse marketplace', 'can:view dashboard'])
             ->controller(BuyerOrderComposerController::class)->group(function () {
@@ -106,8 +162,9 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
                 Route::post('/import', 'import')->middleware('throttle:10,1')->name('import');
                 Route::post('/', 'submit')->name('submit');
             });
-        Route::get('/orders/{order}', [OrderController::class, 'show'])->middleware('can:view dashboard')->name('orders.show');
         Route::patch('/orders/{order}', [OrderController::class, 'update'])->middleware('can:approve orders')->name('orders.update');
+        Route::get('/orders/{order}/proforma', [\App\Http\Controllers\BuyerOrderDocumentController::class, 'proforma'])
+            ->whereNumber('order')->middleware('can:view dashboard')->name('orders.proforma');
         Route::get('/team', [TeamController::class, 'index'])->middleware('can:manage team')->name('team');
         Route::post('/team', [TeamController::class, 'store'])->middleware('can:manage team')->name('team.store');
         Route::patch('/team/{member}', [TeamController::class, 'update'])->middleware('can:manage team')->name('team.update');

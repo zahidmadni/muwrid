@@ -8,7 +8,7 @@ final class AdminSidebarSections
         'warehouse' => 'box',
         'locations' => 'pin',
         'cities' => 'building',
-        '3pl-management' => 'transfer',
+        'shipping-companies' => 'truck',
         'sms-settings' => 'message',
         'whatsapp-settings' => 'phone',
         'mail-settings' => 'mail',

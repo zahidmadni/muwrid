@@ -41,7 +41,12 @@ class VendorController extends Controller
                 ->with('product')->latest('id')->limit(5)->get();
         }
 
-        return view('admin.vendors.show', compact('vendor', 'products', 'productCounts', 'recentRequests'));
+        $days = $request->integer('days');
+        $performance = app(\App\Services\VendorPerformance::class)->summary($vendor, in_array($days, [30, 90], true) ? $days : 0);
+        $historyTab = in_array($request->query('history'), \App\Services\VendorHistory::TABS, true) ? $request->query('history') : 'procurements';
+        $history = app(\App\Services\VendorHistory::class)->page($vendor, $historyTab);
+
+        return view('admin.vendors.show', compact('vendor', 'performance', 'products', 'productCounts', 'recentRequests', 'historyTab', 'history'));
     }
 
     public function create()

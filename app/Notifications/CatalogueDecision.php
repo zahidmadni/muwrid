@@ -12,6 +12,7 @@ class CatalogueDecision extends Notification
         private readonly string $event,
         private readonly ?string $reason,
         private readonly bool $vendor,
+        private readonly ?string $kind = null,
     ) {}
 
     public function via(object $recipient): array
@@ -23,7 +24,8 @@ class CatalogueDecision extends Notification
     {
         return [
             'product_id' => $this->product, 'sku' => $this->sku, 'event' => $this->event, 'reason' => $this->reason,
-            'route' => $this->vendor ? 'admin.catalogue.products' : 'admin.catalogue.approvals',
+            'route' => $this->vendor ? 'admin.catalogue.products' : ($this->kind === 'update' ? 'admin.catalogue.changes' : 'admin.catalogue.approvals'),
+            'kind' => $this->kind,
         ];
     }
 }

@@ -23,13 +23,18 @@ class Vendor extends Model
 
     protected function casts(): array
     {
-        return ['portal_setup_pending' => 'boolean'];
+        return ['portal_setup_pending' => 'boolean', 'performance_settings' => 'array'];
     }
 
     public function scopeEligibleForCatalogue(Builder $query): Builder
     {
         return $query->where('status', 'active')->where('portal_setup_pending', false)
             ->whereHas('account', fn ($account) => $account->where('is_active', true));
+    }
+
+    public function procurements(): HasMany
+    {
+        return $this->hasMany(Procurement::class);
     }
 
     public function members(): HasMany

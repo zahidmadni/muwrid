@@ -134,7 +134,7 @@ class WorkspaceTest extends TestCase
         $user = $this->owner();
         $this->seed();
         $order = $this->order($user);
-        foreach (['/en/dashboard', '/marketplace', '/marketplace?q=paper', '/marketplace?category=Technology', '/cart', '/orders', '/orders/'.$order->id, '/team', '/roles', '/settings', '/subscription'] as $url) {
+        foreach (['/en/dashboard', '/en/marketplace', '/en/marketplace?q=paper', '/en/marketplace?category=Technology', '/en/cart', '/en/orders', '/en/orders/'.$order->id, '/en/team', '/en/roles', '/en/settings', '/en/subscription'] as $url) {
             $this->actingAs($user)->get($url)->assertOk();
         }
     }
@@ -144,12 +144,12 @@ class WorkspaceTest extends TestCase
         $this->freezeTime();
         $user = $this->owner();
         $this->travel(14)->days();
-        $this->actingAs($user)->get('/en/dashboard')->assertRedirect('/subscription');
-        $this->get('/marketplace')->assertRedirect('/subscription');
-        $this->get('/team')->assertRedirect('/subscription');
-        $this->get('/subscription')->assertOk()->assertSee('has ended');
-        $this->get('/settings')->assertOk();
-        $this->post('/orders', [])->assertRedirect('/subscription');
+        $this->actingAs($user)->get('/en/dashboard')->assertRedirect('/en/subscription');
+        $this->get('/en/marketplace')->assertRedirect('/en/subscription');
+        $this->get('/en/team')->assertRedirect('/en/subscription');
+        $this->get('/en/subscription')->assertOk()->assertSee('has ended');
+        $this->get('/en/settings')->assertOk();
+        $this->post('/en/orders', [])->assertRedirect('/en/subscription');
     }
 
     public function test_paid_subscription_access_and_expired_or_failed_payment(): void
@@ -158,9 +158,9 @@ class WorkspaceTest extends TestCase
         $user->company->update(['trial_ends_at' => now()->subDay(), 'stripe_subscription_id' => 'sub_test', 'subscription_status' => 'active', 'subscription_ends_at' => now()->addMonth()]);
         $this->actingAs($user)->get('/en/dashboard')->assertOk();
         $user->company->update(['subscription_status' => 'past_due']);
-        $this->get('/en/dashboard')->assertRedirect('/subscription');
+        $this->get('/en/dashboard')->assertRedirect('/en/subscription');
         $user->company->update(['subscription_status' => 'active', 'subscription_ends_at' => now()->subSecond()]);
-        $this->get('/en/dashboard')->assertRedirect('/subscription');
+        $this->get('/en/dashboard')->assertRedirect('/en/subscription');
     }
 
     public function test_buyer_cannot_manage_team_roles_billing_or_approve_orders(): void
@@ -169,14 +169,14 @@ class WorkspaceTest extends TestCase
         $buyer = $this->member($owner);
         $order = $this->order($owner);
         $this->actingAs($buyer)->get('/en/dashboard')->assertOk();
-        $this->get('/marketplace')->assertOk();
-        foreach (['/team', '/roles'] as $url) {
+        $this->get('/en/marketplace')->assertOk();
+        foreach (['/en/team', '/en/roles'] as $url) {
             $this->get($url)->assertForbidden();
         }
-        $this->post('/team', ['name' => 'Bad'])->assertForbidden();
-        $this->post('/roles', [])->assertForbidden();
-        $this->post('/subscription/checkout', ['plan' => 'growth'])->assertForbidden();
-        $this->patch('/orders/'.$order->id, ['status' => 'approved'])->assertForbidden();
+        $this->post('/en/team', ['name' => 'Bad'])->assertForbidden();
+        $this->post('/en/roles', [])->assertForbidden();
+        $this->post('/en/subscription/checkout', ['plan' => 'growth'])->assertForbidden();
+        $this->patch('/en/orders/'.$order->id, ['status' => 'approved'])->assertForbidden();
     }
 
     public function test_viewer_cannot_change_cart_or_submit_orders(): void
@@ -184,9 +184,9 @@ class WorkspaceTest extends TestCase
         $owner = $this->owner();
         $viewer = $this->member($owner, 'Viewer');
         $this->seed();
-        $this->actingAs($viewer)->get('/marketplace')->assertOk();
-        $this->post('/cart/'.Product::first()->id, ['quantity' => 1])->assertForbidden();
-        $this->post('/orders', [])->assertForbidden();
+        $this->actingAs($viewer)->get('/en/marketplace')->assertOk();
+        $this->post('/en/cart/'.Product::first()->id, ['quantity' => 1])->assertForbidden();
+        $this->post('/en/orders', [])->assertForbidden();
     }
 
     public function test_cart_order_totals_use_database_prices_and_clear_after_submit(): void
@@ -194,9 +194,9 @@ class WorkspaceTest extends TestCase
         $user = $this->owner();
         $this->seed();
         $product = Product::first();
-        $this->actingAs($user)->post('/cart/'.$product->id, ['quantity' => 3, 'price' => 1])->assertSessionHas('cart', [$product->id => 3]);
-        $this->get('/cart')->assertOk()->assertSee($product->name);
-        $this->post('/orders', ['department' => 'Operations', 'delivery_address' => 'Riyadh', 'subtotal' => 1, 'total' => 1])->assertRedirect();
+        $this->actingAs($user)->post('/en/cart/'.$product->id, ['quantity' => 3, 'price' => 1])->assertSessionHas('cart', [$product->id => 3]);
+        $this->get('/en/cart')->assertOk()->assertSee($product->name);
+        $this->post('/en/orders', ['department' => 'Operations', 'delivery_address' => 'Riyadh', 'subtotal' => 1, 'total' => 1])->assertRedirect();
         $order = Order::firstOrFail();
         $this->assertSame($product->price * 3, $order->subtotal);
         $this->assertSame((int) round($order->subtotal * .15), $order->tax);
@@ -205,7 +205,7 @@ class WorkspaceTest extends TestCase
         $this->assertSame($user->company_id, $order->company_id);
         $this->assertDatabaseHas('order_items', ['order_id' => $order->id, 'quantity' => 3, 'price' => $product->price]);
         $this->assertEmpty(session('cart'));
-        $this->get('/orders/'.$order->id)->assertOk()->assertSee($product->name);
+        $this->get('/en/orders/'.$order->id)->assertOk()->assertSee($product->name);
     }
 
     public function test_cart_quantity_validation_and_empty_checkout(): void
@@ -213,9 +213,12 @@ class WorkspaceTest extends TestCase
         $user = $this->owner();
         $this->seed();
         $product = Product::first();
-        $this->actingAs($user)->post('/cart/'.$product->id, ['quantity' => 100])->assertSessionHasErrors('quantity');
-        $this->post('/cart/'.$product->id, ['quantity' => -1])->assertSessionHasErrors('quantity');
-        $this->post('/orders', ['department' => 'Test', 'delivery_address' => 'Riyadh'])->assertSessionHas('error');
+        // Stock limits on the cart are now an opt-in catalogue setting ("require stock"); seeded products carry no stock count.
+        \App\Models\ProductApprovalSetting::current()->fill(['require_stock' => true])->save();
+        $product->update(['stock_quantity' => 10]);
+        $this->actingAs($user)->post('/en/cart/'.$product->id, ['quantity' => 100])->assertSessionHasErrors('quantity');
+        $this->post('/en/cart/'.$product->id, ['quantity' => -1])->assertSessionHasErrors('quantity');
+        $this->post('/en/orders', ['department' => 'Test', 'delivery_address' => 'Riyadh'])->assertSessionHas('error');
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -223,9 +226,9 @@ class WorkspaceTest extends TestCase
     {
         $user = $this->owner();
         $order = $this->order($user);
-        $this->actingAs($user)->patch('/orders/'.$order->id, ['status' => 'approved'])->assertSessionHas('success');
+        $this->actingAs($user)->patch('/en/orders/'.$order->id, ['status' => 'approved'])->assertSessionHas('success');
         $this->assertSame('approved', $order->fresh()->status);
-        $this->patch('/orders/'.$order->id, ['status' => 'rejected'])->assertSessionHas('error');
+        $this->patch('/en/orders/'.$order->id, ['status' => 'rejected'])->assertSessionHas('error');
         $this->assertSame('approved', $order->fresh()->status);
     }
 
@@ -236,27 +239,27 @@ class WorkspaceTest extends TestCase
         $order = $this->order($second);
         $member = $this->member($second);
         $role = Role::where('company_id', $second->company_id)->where('name', 'Buyer')->firstOrFail();
-        $this->actingAs($first)->get('/orders/'.$order->id)->assertNotFound();
-        $this->patch('/orders/'.$order->id, ['status' => 'approved'])->assertNotFound();
-        $this->patch('/team/'.$member->id, ['role' => $role->id])->assertNotFound();
-        $this->delete('/roles/'.$role->id)->assertNotFound();
-        $this->get('/orders')->assertDontSee($order->number);
-        $this->get('/team')->assertDontSee($second->email);
+        $this->actingAs($first)->get('/en/orders/'.$order->id)->assertNotFound();
+        $this->patch('/en/orders/'.$order->id, ['status' => 'approved'])->assertNotFound();
+        $this->patch('/en/team/'.$member->id, ['role' => $role->id])->assertNotFound();
+        $this->delete('/en/roles/'.$role->id)->assertNotFound();
+        $this->get('/en/orders')->assertDontSee($order->number);
+        $this->get('/en/team')->assertDontSee($second->email);
     }
 
     public function test_custom_roles_can_be_created_assigned_edited_and_deleted_when_unused(): void
     {
         $owner = $this->owner();
-        $this->actingAs($owner)->post('/roles', ['name' => 'Procurement Lead', 'permissions' => ['view dashboard', 'browse marketplace', 'approve orders']])->assertSessionHas('success');
+        $this->actingAs($owner)->post('/en/roles', ['name' => 'Procurement Lead', 'permissions' => ['view dashboard', 'browse marketplace', 'approve orders']])->assertSessionHas('success');
         $role = Role::where('name', 'Procurement Lead')->firstOrFail();
         $this->assertSame($owner->company_id, $role->company_id);
-        $this->post('/team', ['name' => 'Lead', 'email' => 'lead@example.test', 'password' => 'StrongPass123', 'role' => $role->id])->assertSessionHas('success');
+        $this->post('/en/team', ['name' => 'Lead', 'email' => 'lead@example.test', 'password' => 'StrongPass123', 'role' => $role->id])->assertSessionHas('success');
         $lead = User::where('email', 'lead@example.test')->firstOrFail();
-        $this->put('/roles/'.$role->id, ['name' => 'Purchasing Lead', 'permissions' => ['view dashboard', 'approve orders']])->assertSessionHas('success');
-        $this->delete('/roles/'.$role->id)->assertSessionHas('error');
+        $this->put('/en/roles/'.$role->id, ['name' => 'Purchasing Lead', 'permissions' => ['view dashboard', 'approve orders']])->assertSessionHas('success');
+        $this->delete('/en/roles/'.$role->id)->assertSessionHas('error');
         $buyer = Role::where('company_id', $owner->company_id)->where('name', 'Buyer')->firstOrFail();
-        $this->patch('/team/'.$lead->id, ['role' => $buyer->id])->assertSessionHas('success');
-        $this->delete('/roles/'.$role->id)->assertSessionHas('success');
+        $this->patch('/en/team/'.$lead->id, ['role' => $buyer->id])->assertSessionHas('success');
+        $this->delete('/en/roles/'.$role->id)->assertSessionHas('success');
         $this->assertDatabaseMissing('roles', ['id' => $role->id]);
     }
 
@@ -267,10 +270,10 @@ class WorkspaceTest extends TestCase
         $member = $this->member($owner);
         $ownerRole = Role::where('company_id', $owner->company_id)->where('name', 'Owner')->firstOrFail();
         $foreign = Role::where('company_id', $other->company_id)->where('name', 'Buyer')->firstOrFail();
-        $this->actingAs($owner)->delete('/roles/'.$ownerRole->id)->assertForbidden();
-        $this->patch('/team/'.$owner->id, ['role' => $foreign->id])->assertForbidden();
-        $this->patch('/team/'.$member->id, ['role' => $foreign->id])->assertSessionHasErrors('role');
-        $this->patch('/team/'.$member->id, ['role' => $ownerRole->id])->assertSessionHasErrors('role');
+        $this->actingAs($owner)->delete('/en/roles/'.$ownerRole->id)->assertForbidden();
+        $this->patch('/en/team/'.$owner->id, ['role' => $foreign->id])->assertForbidden();
+        $this->patch('/en/team/'.$member->id, ['role' => $foreign->id])->assertSessionHasErrors('role');
+        $this->patch('/en/team/'.$member->id, ['role' => $ownerRole->id])->assertSessionHasErrors('role');
     }
 
     public function test_password_reset_notification_and_token_change_password(): void
@@ -289,10 +292,10 @@ class WorkspaceTest extends TestCase
     {
         $owner = $this->owner();
         $buyer = $this->member($owner);
-        $this->actingAs($buyer)->patch('/settings', ['name' => 'Updated Member', 'email' => $buyer->email, 'company' => 'Unauthorized rename'])->assertSessionHas('success');
+        $this->actingAs($buyer)->patch('/en/settings', ['name' => 'Updated Member', 'email' => $buyer->email, 'company' => 'Unauthorized rename'])->assertSessionHas('success');
         $this->assertSame('Test Company', $owner->company->fresh()->name);
-        $this->put('/settings/password', ['current_password' => 'wrong', 'password' => 'NewSecurePass123', 'password_confirmation' => 'NewSecurePass123'])->assertSessionHasErrors('current_password');
-        $this->put('/settings/password', ['current_password' => 'SecurePass123', 'password' => 'NewSecurePass123', 'password_confirmation' => 'NewSecurePass123'])->assertSessionHas('success');
+        $this->put('/en/settings/password', ['current_password' => 'wrong', 'password' => 'NewSecurePass123', 'password_confirmation' => 'NewSecurePass123'])->assertSessionHasErrors('current_password');
+        $this->put('/en/settings/password', ['current_password' => 'SecurePass123', 'password' => 'NewSecurePass123', 'password_confirmation' => 'NewSecurePass123'])->assertSessionHas('success');
         $this->assertTrue(Hash::check('NewSecurePass123', $buyer->fresh()->password));
     }
 
@@ -300,7 +303,7 @@ class WorkspaceTest extends TestCase
     {
         $owner = $this->owner();
         config(['subscriptions.secret' => null]);
-        $this->actingAs($owner)->post('/subscription/checkout', ['plan' => 'growth'])->assertSessionHas('error');
+        $this->actingAs($owner)->post('/en/subscription/checkout', ['plan' => 'growth'])->assertSessionHas('error');
         $this->assertNull($owner->company->fresh()->stripe_subscription_id);
     }
 }

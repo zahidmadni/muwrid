@@ -41,7 +41,8 @@ export default {
         const storedDisplay = ref(sanitizeDisplay(config.preferences?.display));
         const savedViews = ref(config.preferences?.views ?? []);
         const defaultView = ref(config.preferences?.defaultView ?? null);
-        const startingView = savedViews.value.find(view => view.id === defaultView.value);
+        const headerSearch = vendor ? new URLSearchParams(window.location.search).get('q') : null;
+        const startingView = headerSearch === null ? savedViews.value.find(view => view.id === defaultView.value) : null;
         const display = ref(sanitizeDisplay(startingView?.display ?? storedDisplay.value));
         const preferencesDraft = ref(clone(display.value));
         const preferenceOrder = computed(() => [...preferencesDraft.value.columns, ...baseColumns.filter(column => !preferencesDraft.value.columns.includes(column))]);
@@ -50,7 +51,7 @@ export default {
         const { q: startingQuery, ...rest } = initialFilters;
         const filters = ref(rest);
         const filterDraft = ref(clone(filters.value));
-        const query = ref(startingQuery ?? '');
+        const query = ref(headerSearch ?? startingQuery ?? '');
         const panel = ref('');
         const section = ref('basic');
         const options = ref(null);

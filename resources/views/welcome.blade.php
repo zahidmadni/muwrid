@@ -2,7 +2,7 @@
 
 @php
     $locale = app()->getLocale();
-    $buyUrl = auth()->check() ? route(auth()->user()->canAccessPlatform() ? 'dashboard' : 'marketplace') : route('register');
+    $buyUrl = auth()->check() ? route(auth()->user()->workspaceRouteName()) : route('register');
     $buyLabel = auth()->check() ? __('Your workspace') : __('Start Buying');
 @endphp
 

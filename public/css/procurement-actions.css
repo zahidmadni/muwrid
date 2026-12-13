@@ -1,0 +1,99 @@
+/* Vendor responses to procurement requests: vendor order page and admin "Vendor sourcing" panel. */
+.pa-panel { display:grid; gap:14px; padding:18px; font-size:13px; scroll-margin-block-start:90px; }
+.pa-panel h2, .pa-sourcing h2 { font-size:16px; display:flex; align-items:center; gap:8px; margin:0; color:var(--ink); }
+.pa-panel h3 { font-size:13px; display:flex; align-items:center; gap:7px; margin:0 0 8px; color:var(--ink); }
+.pa-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.pa-head h3 { margin:0; font-size:15px; }
+.pa-head-tags { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.pa-muted { color:var(--muted); font-size:12px; line-height:1.55; margin:0; }
+.pa-sr { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.pa-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; background:var(--surface); border:1px solid var(--line); font-size:11px; color:#40574b; }
+.pa-chip svg { inline-size:13px; block-size:13px; }
+
+.pa-disclosure { border:1px solid var(--line); border-radius:10px; background:#fff; }
+.pa-disclosure > summary { cursor:pointer; padding:11px 14px; font-weight:600; color:var(--green-dark); list-style:none; display:flex; align-items:center; gap:8px; }
+.pa-disclosure > summary::-webkit-details-marker { display:none; }
+.pa-disclosure > summary::before { content:'+'; display:inline-grid; place-items:center; inline-size:18px; block-size:18px; border-radius:5px; background:var(--mint); font-size:13px; }
+.pa-disclosure[open] > summary::before { content:'−'; }
+.pa-disclosure.pa-danger > summary { color:#b46950; }
+.pa-disclosure.pa-danger > summary::before { background:#fcf0ec; }
+.pa-form { display:grid; gap:12px; padding:0 14px 14px; }
+.pa-form label { display:grid; gap:6px; font-size:12px; font-weight:600; color:var(--ink); }
+.pa-form :is(input,select,textarea), .pa-input, .pa-review input, .pa-comment-form textarea {
+    min-width:0; width:100%; border:1px solid #dce6df; border-radius:8px; background:#fff; padding:8px 9px; color:#193a2e; font:inherit; font-size:12px; }
+.pa-form :is(input,select,textarea):focus-visible, .pa-review input:focus-visible, .pa-comment-form textarea:focus-visible { outline:2px solid #176b5340; border-color:var(--green); }
+.pa-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; align-items:end; }
+.pa-end { display:flex; justify-content:flex-end; }
+.pa-table .pa-input { max-inline-size:110px; }
+.pa-error { color:#b46950; font-size:12px; margin:0; }
+
+.pa-banner { border-radius:10px; padding:11px 13px; display:grid; gap:4px; font-size:12px; }
+.pa-banner p { margin:0; }
+.pa-banner time { color:var(--muted); font-size:11px; }
+.pa-banner-cancelled { background:#fcf0ec; border:1px solid #f5e2db; color:#8a4b37; }
+
+.pa-badge { display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:600; background:var(--surface); color:#40574b; border:1px solid var(--line); white-space:nowrap; }
+.pa-badge-pending, .pa-state-open { background:#fff7e6; color:#93661b; border-color:#f4e3bd; }
+.pa-badge-approved, .pa-state-acknowledged, .pa-state-ready_for_pickup { background:var(--mint); color:var(--green-dark); border-color:#d5e8d8; }
+.pa-badge-rejected, .pa-state-cancelled { background:#fcf0ec; color:#b46950; border-color:#f5e2db; }
+.pa-badge-withdrawn, .pa-state-reassigned, .pa-state-closed { color:var(--muted); }
+
+.pa-changes ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.pa-change { display:grid; grid-template-columns:1fr auto; gap:6px 12px; align-items:start; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#fff; }
+.pa-change-pending { border-color:#f4e3bd; background:#fffdf7; }
+.pa-change-withdrawn { opacity:.65; }
+.pa-change-main { display:grid; gap:4px; min-width:0; }
+.pa-values { display:flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums; }
+.pa-values bdi:first-child { color:var(--muted); text-decoration:line-through; }
+.pa-new { font-weight:700; color:var(--green-dark); }
+.pa-note { margin:0; font-size:12px; color:#526c60; }
+.pa-review { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.pa-review input { flex:1 1 220px; }
+
+.pa-thread { display:grid; gap:8px; }
+.pa-comment { border-radius:10px; padding:9px 12px; background:var(--surface); border:1px solid var(--line); display:grid; gap:4px; max-inline-size:min(100%,620px); }
+.pa-comment-admin { background:var(--mint); border-color:#d5e8d8; margin-inline-start:auto; }
+.pa-comment header { display:flex; flex-wrap:wrap; gap:6px; align-items:baseline; font-size:11px; color:var(--muted); }
+.pa-comment header strong { color:var(--ink); font-size:12px; }
+.pa-comment p { margin:0; white-space:pre-line; font-size:13px; color:#243b35; }
+.pa-file { display:inline-flex; gap:6px; align-items:center; font-size:12px; color:var(--green); font-weight:600; text-decoration:none; }
+.pa-file:hover { text-decoration:underline; }
+.pa-file svg { inline-size:14px; block-size:14px; }
+.pa-comment-form { display:grid; gap:8px; }
+.pa-comment-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.pa-comment-actions .btn { margin-inline-start:auto; }
+.pa-attach { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--green); cursor:pointer; }
+.pa-attach input { font-size:11px; max-inline-size:200px; color:var(--muted); }
+.pa-attach svg { inline-size:14px; block-size:14px; }
+
+.pa-sourcing { display:grid; gap:12px; margin-block-start:18px; }
+.pa-sourcing-head { display:grid; gap:4px; }
+.pa-vendor + .pa-vendor { margin-block-start:2px; }
+
+@media (max-width:640px) {
+    .pa-change { grid-template-columns:1fr; }
+    .pa-table .pa-input { max-inline-size:none; }
+}
+@media print { .pa-form, .pa-comment-form, .pa-review, .pa-disclosure { display:none !important; } }
+
+/* Procurement record (number, status, due date, vendor snapshot, line prices) */
+.pa-record > summary .pa-badge { margin-inline-start:auto; }
+.pa-record-number { color:var(--ink); font-weight:700; }
+.pa-record-body { padding:4px 14px 14px; display:grid; gap:12px; }
+.pa-record-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px 18px; margin:0; }
+.pa-record-grid dt { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+.pa-record-grid dd { margin:2px 0 0; font-size:13px; color:var(--ink); }
+.pa-record-wide { grid-column:1 / -1; }
+.pa-record-lines { width:100%; font-size:13px; }
+.pa-record-lines th { font-size:11px; color:var(--muted); text-align:start; font-weight:600; }
+.pa-record-lines td, .pa-record-lines th { padding:7px 8px; border-bottom:1px solid var(--line); }
+.pa-due { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; }
+.pa-due label { display:grid; gap:4px; font-size:12px; color:var(--muted); }
+.pa-due input { padding:7px 10px; border:1px solid var(--line); border-radius:8px; }
+.pa-status-requested, .pa-status-change_requested { background:#fff7e6; color:#93661b; border-color:#f4e3bd; }
+.pa-status-accepted, .pa-status-ready_for_pickup, .pa-status-partially_ready, .pa-status-delivered, .pa-status-received { background:var(--mint); color:var(--green-dark); border-color:#d5e8d8; }
+.pa-status-cancelled { background:#fcf0ec; color:#b46950; border-color:#f5e2db; }
+.pa-status-closed { color:var(--muted); }
+.ob-order { padding:4px 2px; }
+.ob-order dd form { display:inline; }
+.ob-order dd .btn { margin-top:4px; min-height:36px; }

@@ -49,6 +49,17 @@ class User extends Authenticatable
         return $this->morphToMany(Role::class, 'model', 'model_has_roles', 'model_id', 'role_id')->withPivot('company_id');
     }
 
+    public function isVendorAccount(): bool
+    {
+        return $this->vendor()->exists() || $this->vendorMembership()->exists();
+    }
+
+    /** Route name for the public site's "Your workspace" link. */
+    public function workspaceRouteName(): string
+    {
+        return $this->canAccessPlatform() || $this->isVendorAccount() || $this->isCourier() ? 'dashboard' : 'marketplace';
+    }
+
     public function isEligibleForPlatformRole(): bool
     {
         return $this->company_id === null
@@ -81,6 +92,33 @@ class User extends Authenticatable
             setPermissionsTeamId($previous);
             $this->unsetRelation('roles')->unsetRelation('permissions');
         }
+    }
+
+    /**
+     * Platform staff whose only job is collecting pickups: they get the courier sidebar and
+     * land on their pickup list instead of the admin overview.
+     */
+    public function isCourier(): bool
+    {
+        if ($this->company_id !== null || $this->isVendorAccount()) {
+            return false;
+        }
+        $previous = getPermissionsTeamId();
+        setPermissionsTeamId(PlatformAccess::TEAM_ID);
+        $this->unsetRelation('roles')->unsetRelation('permissions');
+
+        try {
+            return $this->can('pickups.collect') && ! $this->isPlatformAdmin()
+                && ! $this->canAny(['admin.view', 'admin.orders', 'admin.users', 'admin.products', 'homepage.manage', 'inquiries.manage', 'catalog.products.view', 'warehouse.receive', 'pickups.manage', ...PlatformAccess::ORDERS]);
+        } finally {
+            setPermissionsTeamId($previous);
+            $this->unsetRelation('roles')->unsetRelation('permissions');
+        }
+    }
+
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path ? \App\Services\UploadStorage::url($this->avatar_path) : null;
     }
 
     public function initials(): string

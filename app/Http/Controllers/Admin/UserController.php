@@ -14,6 +14,7 @@ use App\Services\PlatformAccess;
 use App\Services\WorkspaceService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -62,6 +63,41 @@ class UserController extends Controller
     public function create()
     {
         return $this->form(new User);
+    }
+
+    private function staffRoles()
+    {
+        return Role::where('company_id', PlatformAccess::TEAM_ID)->where('guard_name', 'web')
+            ->where('name', '!=', PlatformAccess::ROLE)->orderBy('name')->get();
+    }
+
+    public function createStaff()
+    {
+        return view('admin.users.staff-form', ['roles' => $this->staffRoles()]);
+    }
+
+    public function storeStaff(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:100', 'email' => 'required|email|max:255|unique:users',
+            'mobile' => 'nullable|string|max:32', 'address' => 'nullable|string|max:2000',
+            'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
+            'role' => ['required', 'integer', Rule::exists('roles', 'id')->where('company_id', PlatformAccess::TEAM_ID)
+                ->where('guard_name', 'web')->whereNot('name', PlatformAccess::ROLE)],
+        ]);
+        $role = Role::findOrFail($data['role']);
+        Gate::authorize('manage-platform-role', $role);
+        $user = DB::transaction(function () use ($data, $role) {
+            $user = User::create(collect($data)->only(['name', 'email', 'password', 'mobile', 'address'])->all());
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $user->assignRole($role);
+            AdminAction::record('user.created', $user, 'Created staff user '.$user->email.'.');
+            AdminAction::record('platform_role.assigned', $role, $role->name, ['user_id' => $user->id]);
+
+            return $user;
+        });
+
+        return redirect()->route('admin.users.index')->with('success', __('platform-access.staff_created', ['name' => $user->name]));
     }
 
     public function edit(Request $request, User $user)

@@ -69,4 +69,10 @@ return [
     'save' => 'Save',
     'saved' => 'Changes saved.',
     'deleted' => 'Record deleted.',
+    'empty_shipping-companies' => 'No shipping companies have been added.',
+    'edit_shipping-companies' => 'Edit Shipping Company',
+    'no_matches_shipping-companies' => 'No shipping companies match your search or filters.',
+    'table_tracking_url' => 'Tracking link',
+    'tracking_url_pattern' => 'Tracking link (use {number} for the tracking number)',
+    'shipping_company_in_use' => 'This shipping company has pickups assigned. Deactivate it instead.',
 ];

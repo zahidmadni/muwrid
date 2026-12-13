@@ -43,7 +43,7 @@ return [
         'warehouse' => 'المستودع',
         'locations' => 'المواقع',
         'cities' => 'المدن',
-        '3pl-management' => 'إدارة الخدمات اللوجستية الخارجية',
+        'shipping-companies' => 'شركات الشحن',
         'sms-settings' => 'إعدادات الرسائل النصية',
         'whatsapp-settings' => 'إعدادات واتساب',
         'mail-settings' => 'إعدادات البريد الإلكتروني',

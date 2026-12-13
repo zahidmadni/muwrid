@@ -36,7 +36,7 @@ class PricingPreviewController extends Controller
         $user = $request->user();
         [$actionRoute, $actionLabel] = match (true) {
             !$user => ['register', 'Start free trial'],
-            $user->canAccessPlatform() => ['dashboard', 'Your workspace'],
+            $user->canAccessPlatform(), $user->isVendorAccount() => ['dashboard', 'Your workspace'],
             (bool) $user->company_id => ['subscription', 'Manage subscription'],
             default => ['contact', 'Contact Us'],
         };

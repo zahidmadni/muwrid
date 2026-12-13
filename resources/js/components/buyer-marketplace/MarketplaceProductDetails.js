@@ -243,6 +243,7 @@ export default {
                     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
                     <p v-else-if="notice" class="sr-only" role="status">{{ notice.message }}</p>
                     <div class="bmp-actions" :class="{ 'can-add': product.add }">
+                        <a v-if="product.editUrl" class="btn btn-primary bmp-admin-edit" :href="product.editUrl">{{ labels.edit_product }}</a>
                         <form :action="product.quoteUrl" method="POST">
                             <input type="hidden" name="_token" :value="csrf">
                             <input type="hidden" name="purchase_list" :value="quoteMessage">

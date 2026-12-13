@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Procurement;
 use App\Models\User;
 use App\Policies\PlatformRolePolicy;
 use App\Policies\CatalogPolicy;
@@ -37,11 +38,34 @@ class AppServiceProvider extends ServiceProvider
             if (! $request->attributes->has('workspaceViewContext')) {
                 \App\Http\Middleware\WorkspaceContext::attachViewContext($request);
             }
-            $view->with($request->attributes->get('workspaceViewContext'));
+            $context = $request->attributes->get('workspaceViewContext');
+            $account = $context['account'];
+            $pending = match (true) {
+                $context['vendorArea'] => Procurement::where('vendor_id', $context['vendor']->id)->whereNull('closed_at')->count(),
+                $context['platformArea'] && $account->can('admin.orders') => Procurement::whereNull('closed_at')->whereNotNull('escalated_at')->count(),
+                default => 0,
+            };
+            $view->with($context + [
+                'pendingProcurements' => $pending,
+                'notificationCount' => $pending + $account->unreadNotifications()->count(),
+            ]);
         });
 
         Gate::define('catalog.lookup', [CatalogPolicy::class, 'lookup']);
         Gate::define('manage-platform-role', [PlatformRolePolicy::class, 'manage']);
+        // Warehouse receiving (GRN): operations staff or dedicated warehouse staff.
+        Gate::define('receive-goods', fn (User $user) => getPermissionsTeamId() === PlatformAccess::TEAM_ID
+            && $user->canAny(['admin.orders', 'warehouse.receive']));
+        Gate::define('view-orders', fn (User $user) => getPermissionsTeamId() === PlatformAccess::TEAM_ID
+            && $user->canAny(['admin.orders', ...PlatformAccess::ORDERS]));
+        Gate::define('deliver-orders', fn (User $user) => getPermissionsTeamId() === PlatformAccess::TEAM_ID
+            && $user->canAny(['admin.orders', 'orders.deliver']));
+        Gate::define('manage-pickups', fn (User $user) => getPermissionsTeamId() === PlatformAccess::TEAM_ID
+            && $user->canAny(['admin.orders', 'pickups.manage']));
+        Gate::define('pick-orders', fn (User $user) => getPermissionsTeamId() === PlatformAccess::TEAM_ID
+            && $user->canAny(['admin.orders', 'warehouse.receive']));
+        Gate::define('manage-deliveries', fn (User $user) => getPermissionsTeamId() === PlatformAccess::TEAM_ID
+            && $user->canAny(['admin.orders', 'orders.deliver']));
         Gate::define('view-platform-subscriptions', fn (User $user) => getPermissionsTeamId() === PlatformAccess::TEAM_ID
             && $user->canAny(['admin.subscriptions', ...PlatformAccess::SUBSCRIPTIONS]));
 

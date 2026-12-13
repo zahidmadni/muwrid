@@ -185,7 +185,7 @@ final class BuyerDirectoryController extends Controller
         $orders = Order::whereColumn('orders.user_id', 'users.id')->whereColumn('orders.company_id', 'users.company_id');
         $status = self::STATUS_SQL;
         $query = $this->buyers()->join('companies', 'companies.id', '=', 'users.company_id')
-            ->select(['users.id', 'users.name', 'users.email', 'users.mobile', 'users.address', 'users.company_id', 'users.created_at',
+            ->select(['users.id', 'users.name', 'users.email', 'users.mobile', 'users.address', 'users.company_id', 'users.created_at', 'users.avatar_path',
                 'users.is_active', 'users.email_verified_at', 'users.registration_verification_required', 'companies.name as company_name'])
             ->addSelect([
                 'orders_count' => (clone $orders)->selectRaw('COUNT(*)'),
@@ -226,7 +226,7 @@ final class BuyerDirectoryController extends Controller
         $managed = ! $buyer->protected_platform && $buyer->id !== $actor->id;
 
         return [
-            'id' => $buyer->id, 'name' => $buyer->name, 'email' => $buyer->email, 'initials' => $buyer->initials(),
+            'id' => $buyer->id, 'name' => $buyer->name, 'email' => $buyer->email, 'initials' => $buyer->initials(), 'avatar' => $buyer->avatarUrl(),
             'mobile' => $buyer->mobile, 'address' => $buyer->address, 'company' => $buyer->company_name,
             'status' => $this->status($buyer), 'registered' => $buyer->created_at?->toIso8601String(),
             'orders' => (int) $buyer->orders_count, 'spend' => (int) $buyer->total_spend,

@@ -78,7 +78,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-DVaEfzys.css",
+    "file": "assets/app-QkJsoqbk.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -87,7 +87,7 @@
     ]
   },
   "resources/js/admin-buyers.js": {
-    "file": "assets/admin-buyers-Bt96UcDi.js",
+    "file": "assets/admin-buyers-Dgl6XDT3.js",
     "name": "admin-buyers",
     "src": "resources/js/admin-buyers.js",
     "isEntry": true,
@@ -98,7 +98,7 @@
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
-      "assets/admin-buyers-Cx8ov3U_.css"
+      "assets/admin-buyers-BuPcYUrZ.css"
     ]
   },
   "resources/js/admin-catalog.js": {
@@ -113,7 +113,7 @@
     ]
   },
   "resources/js/admin-dashboard.js": {
-    "file": "assets/admin-dashboard-G6vlYLbZ.js",
+    "file": "assets/admin-dashboard-CfqwbEEd.js",
     "name": "admin-dashboard",
     "src": "resources/js/admin-dashboard.js",
     "isEntry": true,
@@ -182,7 +182,7 @@
     ]
   },
   "resources/js/buyer-marketplace.js": {
-    "file": "assets/buyer-marketplace-JNmmiSpr.js",
+    "file": "assets/buyer-marketplace-CpT2HdEa.js",
     "name": "buyer-marketplace",
     "src": "resources/js/buyer-marketplace.js",
     "isEntry": true,
@@ -285,7 +285,7 @@
     ]
   },
   "resources/js/product-catalogue.js": {
-    "file": "assets/product-catalogue-BP7Nrfpr.js",
+    "file": "assets/product-catalogue-BLx__98a.js",
     "name": "product-catalogue",
     "src": "resources/js/product-catalogue.js",
     "isEntry": true,

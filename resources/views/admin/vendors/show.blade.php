@@ -4,6 +4,8 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/admin-buyer.css') }}?v={{ filemtime(public_path('css/admin-buyer.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin-vendors.css') }}?v={{ filemtime(public_path('css/admin-vendors.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/vendor-performance.css') }}?v={{ filemtime(public_path('css/vendor-performance.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/procurement-actions.css') }}?v={{ filemtime(public_path('css/procurement-actions.css')) }}">
 @endpush
 
 @section('content')
@@ -73,7 +75,8 @@
         <div class="buyer-workspace" id="vendor-products">
             <section class="buyer-surface">
                 <header class="buyer-surface-header">
-                    <h2>{{ __('vendors.catalogue_products') }}</h2><span class="buyer-symbol"><x-icon name="box" size="19"/></span>
+                    <h2>{{ __('vendors.catalogue_products') }}</h2>
+                    <a class="text-link" href="{{ route('admin.products.index', ['vendor_id' => $vendor->id]) }}">{{ __('vendors.view_all') }}</a>
                 </header>
                 <div class="table-wrap">
                     <table>
@@ -81,7 +84,7 @@
                         <tbody>
                             @forelse($products as $product)
                                 <tr>
-                                    <td><a class="text-link" href="{{ route('admin.products.show', $product) }}">{{ $product->catalogText('name') ?: $product->sku }}</a></td>
+                                    <td><a class="text-link" href="{{ route('admin.products.details', $product) }}">{{ $product->catalogText('name') ?: $product->sku }}</a></td>
                                     <td><bdi>{{ $product->sku }}</bdi></td>
                                     <td>{{ $product->primaryCategory?->catalogText('name') ?? '—' }}</td>
                                     <td><span class="pill {{ $product->approval_status }}">{{ __('product-workflow.statuses.'.$product->approval_status) }}</span></td>
@@ -110,5 +113,8 @@
             </aside>
         </div>
     @endif
+
+    @include('admin.vendors.performance')
+    @include('admin.vendors.history')
 </div>
 @endsection

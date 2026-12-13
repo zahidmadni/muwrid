@@ -70,3 +70,9 @@ Artisan::command('catalogue:prune-imports', function () {
 })->purpose('Expire private catalogue workbook files and row previews while retaining import summaries');
 
 \Illuminate\Support\Facades\Schedule::command('catalogue:prune-imports')->daily()->withoutOverlapping();
+
+Artisan::command('procurement:tick', function (\App\Services\ProcurementReminders $reminders) {
+    $reminders->tick();
+})->purpose('Process vendor notifications and pending WhatsApp retries');
+
+\Illuminate\Support\Facades\Schedule::command('procurement:tick')->everyMinute()->withoutOverlapping(15);

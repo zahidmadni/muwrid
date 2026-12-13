@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(StartSession::class, SetLocale::class);
         $middleware->appendToGroup('web', [EnsureActiveUser::class, EnsureBuyerRegistrationVerified::class]);
         $middleware->redirectUsersTo(fn () => route('dashboard'));
-        $middleware->validateCsrfTokens(except: ['stripe/webhook']);
+        $middleware->validateCsrfTokens(except: ['stripe/webhook', 'whatsapp/webhook']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['package_code', 'otp']);

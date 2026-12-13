@@ -1,7 +1,7 @@
 @php
     $headingTag = $standalone ? 'h1' : 'h2';
     $locale = app()->getLocale();
-    $buyUrl = auth()->check() ? route(auth()->user()->canAccessPlatform() ? 'dashboard' : 'marketplace') : route('register');
+    $buyUrl = auth()->check() ? route(auth()->user()->workspaceRouteName()) : route('register');
     $buyLabel = auth()->check() ? __('site.your_workspace') : __('site.start_buying');
 @endphp
 

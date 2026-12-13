@@ -17,38 +17,42 @@
     </div>
 
 
-<nav class="side-nav" aria-label="Operations">
-    @foreach (['All Requests', 'Pending Response', 'Preparing Orders', 'Change Requests', 'Ready for Pickup', 'Order History'] as $label)
-        <span class="nav-link buyer-nav-disabled" aria-disabled="true">
-            <x-icon name="box" />
-            <span>{{ $label }}</span>
-        </span>
-    @endforeach
+    <div>
+        @php($ordersOpen = request()->routeIs('orders', 'orders.show', 'pickups.*'))
+        <button type="button" @class(['nav-link', 'admin-nav-toggle', 'active' => $ordersOpen]) data-nav-disclosure aria-controls="vendor-orders-subnav" aria-expanded="{{ $ordersOpen ? 'true' : 'false' }}">
+            <x-icon name="box"/>
+            <span>{{ __('dashboard.orders') }}</span>
+            <x-icon class="admin-nav-chevron" name="chevron" size="15"/>
+        </button>
+        <div class="admin-subnav-panel" id="vendor-orders-subnav" @unless($ordersOpen) inert @endunless>
+            <div class="admin-subnav-clip">
+                <div class="admin-subnav" aria-label="{{ __('dashboard.orders') }}">
+                    @foreach (['all' => 'layers', 'pending' => 'clock', 'preparing' => 'box', 'changes' => 'pencil', 'ready' => 'check', 'history' => 'calendar'] as $key => $icon)
+                        @php($activeOrderQueue = $ordersOpen && ! request()->routeIs('pickups.*') && request()->query('queue', 'all') === $key)
+                        <a href="{{ route('orders', ['queue' => $key === 'all' ? null : $key]) }}" @class(['admin-subnav-link', 'active' => $activeOrderQueue]) @if($activeOrderQueue) aria-current="page" @endif>
+                            <x-icon :name="$icon" size="15"/>
+                            <span>{{ __('vendors.order_menu.'.$key) }}</span>
+                        </a>
+                    @endforeach
+                    <a href="{{ route('pickups.index') }}" @class(['admin-subnav-link', 'active' => request()->routeIs('pickups.*')]) @if(request()->routeIs('pickups.*')) aria-current="page" @endif>
+                        <x-icon name="truck" size="15"/>
+                        <span>{{ __('pickups.title') }}</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
 
-    <span class="nav-link buyer-nav-disabled" aria-disabled="true">
-        <x-icon name="truck" />
-        <span>Pickups</span>
-    </span>
-    <span class="nav-link buyer-nav-disabled" aria-disabled="true">
+    <a href="{{ route('vendor-returns.index') }}" @class(['nav-link', 'active' => request()->routeIs('vendor-returns.*')]) @if(request()->routeIs('vendor-returns.*')) aria-current="page" @endif>
         <x-icon name="transfer" />
-        <span>Returns &amp; Replacements</span>
-    </span>
-</nav>
+        <span>{{ __('vendors.order_menu.returns') }}</span>
+    </a>
 
-
-<nav class="side-nav" aria-label="Insights">
-    <span class="nav-link buyer-nav-disabled" aria-disabled="true">
-        <x-icon name="chart" />
-        <span>Performance</span>
-    </span>
     <span class="nav-link buyer-nav-disabled" aria-disabled="true">
         <x-icon name="file" />
         <span>Reports</span>
     </span>
-</nav>
 
-
-<nav class="side-nav" aria-label="Management">
     @if ($vendorRole === 'admin')
         <span class="nav-link buyer-nav-disabled" aria-disabled="true">
             <x-icon name="users" />
@@ -56,12 +60,12 @@
         </span>
     @endif
 
-    <a href="{{ route('admin.catalogue.notifications') }}" @class(['nav-link', 'active' => request()->routeIs('admin.catalogue.notifications')])>
-        <x-icon name="message" />
-        <span>Notifications</span>
+    <a href="{{ route('notifications') }}" @class(['nav-link', 'active' => request()->routeIs('notifications')])>
+        <x-icon name="message"/>
+        <span>{{ __('inbox.title') }}
+        @if($pendingProcurements) ({{ $pendingProcurements }}) @endif</span>
     </a>
     <a href="{{ route('settings') }}" @class(['nav-link', 'active' => request()->routeIs('settings*')])>
         <x-icon name="settings" />
         <span>{{ __('dashboard.settings') }}</span>
     </a>
-</nav>

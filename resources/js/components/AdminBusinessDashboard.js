@@ -22,6 +22,7 @@ function icon(name, size = 18) {
 export default defineComponent({
     name: 'AdminBusinessDashboard',
     props: {
+        bestSellersOnly: Boolean,
         initialData: { type: Object, required: true },
         dataUrl: { type: String, required: true },
         riyalSymbol: { type: String, required: true },
@@ -42,6 +43,24 @@ export default defineComponent({
             h('img', { class: 'mawrid-riyal-symbol', src: props.riyalSymbol, alt: props.currencyLabel, width: 18, height: 20 }),
             h('bdi', money(minor)),
         ]);
+        function fulfillmentRow() {
+            return h('div', { class: 'bd-fulfillment-row' }, [
+                dailyChart('orderChart', ['received', 'delivered'], true),
+                operationsSection('orders', [
+                    ['monthSales', 'green', 'wallet', 'salesNote', true],
+                    ['monthOrders', 'mint', 'receipt'],
+                    ['monthBackOrders', 'gold', 'receipt', 'backOrderNote'],
+                    ['totalOrders', 'mint', 'chart'],
+                    ['over24', 'gold', 'trial'],
+                    ['over48', 'rose', 'alert'],
+                ], data.value.operations.month),
+            ]);
+        }
+
+        if (data.value.vendorDashboard) {
+            return props.bestSellersOnly ? bestSellingProductsSection : fulfillmentRow;
+        }
+
         const periodTotal = computed(() => data.value.chart.reduce((sum, slot) => sum + slot.orders, 0));
         const animatedTotal = ref(0);
         const isAnimatingTotal = ref(false);
@@ -430,17 +449,7 @@ export default defineComponent({
                 ]),
             ]),
             h('div', { class: 'bd-performance-grid' }, [recentOrdersSection(), bestSellingProductsSection()]),
-            h('div', { class: 'bd-fulfillment-row' }, [
-                dailyChart('orderChart', ['received', 'delivered'], true),
-                operationsSection('orders', [
-                    ['monthSales', 'green', 'wallet', 'salesNote', true],
-                    ['monthOrders', 'mint', 'receipt'],
-                    ['monthBackOrders', 'gold', 'receipt', 'backOrderNote'],
-                    ['totalOrders', 'mint', 'chart'],
-                    ['over24', 'gold', 'trial'],
-                    ['over48', 'rose', 'alert'],
-                ], data.value.operations.month),
-            ]),
+            fulfillmentRow(),
             operationsSection('inventory', [
                 ['activeProducts', 'green', 'receipt'],
                 ['zeroStock', 'rose', 'alert'],

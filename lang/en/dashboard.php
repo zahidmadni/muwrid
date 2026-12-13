@@ -645,4 +645,10 @@ return [
     'banner_order_updated' => 'Banner order updated.',
     'banner_order_save_failed' => 'Could not save the banner order. Reload and try again.',
     'banner_order_changed_reload_and_try_again' => 'Banner list changed. Reload before reordering.',
+    'profile_photo' => 'Profile photo',
+    'profile_photo_hint' => 'JPG, PNG or WebP, up to 2 MB.',
+    'upload_photo' => 'Upload photo',
+    'remove_photo' => 'Remove photo',
+    'profile_photo_updated' => 'Your profile photo has been updated.',
+    'profile_photo_removed' => 'Your profile photo has been removed.',
 ];

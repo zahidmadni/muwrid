@@ -22,7 +22,7 @@
     $footerLinks = ['categories' => 'Product categories', 'industries' => 'Industries', 'features' => 'Features', 'how-it-works' => 'How It Works', 'faq' => 'FAQ', 'contact' => 'Contact Us'];
     $supplierUrl = route('register-as-supplier');
     $demoUrl = route('request-demo');
-    $buyUrl = auth()->check() ? route(auth()->user()->canAccessPlatform() ? 'dashboard' : 'marketplace') : route('register');
+    $buyUrl = auth()->check() ? route(auth()->user()->workspaceRouteName()) : route('register');
     $buyLabel = auth()->check() ? __('site.your_workspace') : __('site.start_buying');
 @endphp
 <body class="mawrid-home">

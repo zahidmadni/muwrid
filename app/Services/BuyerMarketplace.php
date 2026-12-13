@@ -148,9 +148,9 @@ final class BuyerMarketplace
         ])->render(), $types));
     }
 
-    public function details(int $id, bool $canBuy, ?User $buyer = null): array
+    public function details(int $id, bool $canBuy, ?User $buyer = null, bool $includeUnpublished = false): array
     {
-        $product = Product::visibleToCustomers()
+        $product = ($includeUnpublished ? Product::query() : Product::visibleToCustomers())
             ->with([...self::CARD_RELATIONS, 'primaryCategory:id,translations', 'subcategory:id,translations'])
             ->findOrFail($id);
         $requiresStock = CatalogueTotals::requiresStock();

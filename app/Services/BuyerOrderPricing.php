@@ -102,6 +102,8 @@ final class BuyerOrderPricing
             'promotion_snapshot' => $line['promotion']['offers'] ?: null,
         ], $lines));
         $this->promotions->redeem($buyer, $lines);
+        app(StockRouting::class)->route($order);
+        app(ProcurementReminders::class)->start($order);
     }
 
     public function import(array $rows): array

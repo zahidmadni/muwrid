@@ -101,4 +101,9 @@ class Product extends Model
     {
         return $this->hasMany(OrderItem::class);
     }
+
+    public function reservations()
+    {
+        return $this->hasMany(StockReservation::class);
+    }
 }

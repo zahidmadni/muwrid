@@ -47,7 +47,17 @@ class OrderController extends Controller
             return view('admin.orders.print', compact('order'));
         }
         if (! $request->expectsJson()) {
-            return view('admin.orders.show', compact('order'));
+            $sourcing = $order->procurements()->with([
+                'vendor', 'pickups:id,procurement_id', 'changes' => fn ($changes) => $changes->latest('id'), 'changes.item:id,name,quantity',
+                'changes.proposer:id,name', 'changes.reviewer:id,name', 'comments.author:id,name',
+            ])->get();
+            foreach ($sourcing as $task) {
+                $task->setRelation('lines', $order->items()->forVendor($task->vendor)->with('product:id,sku')->orderBy('id')->get());
+            }
+            $vendorOptions = $sourcing->isEmpty() ? collect() : \App\Models\Vendor::eligibleForCatalogue()
+                ->orderBy(app()->isLocale('ar') ? 'name_ar' : 'name_en')->get(['id', 'name_en', 'name_ar']);
+
+            return view('admin.orders.show', compact('order', 'sourcing', 'vendorOptions'));
         }
 
         $products = Product::whereKey($order->items->pluck('product_id')->filter()->unique()->values()->all())
@@ -56,11 +66,12 @@ class OrderController extends Controller
         return response()->json($this->row($order) + [
             'subtotal' => $order->subtotal, 'tax' => $order->tax, 'notes' => $order->notes,
             'delivery_address' => $order->delivery_address, 'department' => $order->department,
-            'timeline' => $this->timeline($order),
+            'timeline' => $order->fulfillmentTimeline(),
             'items' => $order->items->map(function ($item) use ($products) {
                 $product = $products->get($item->product_id);
 
                 return ['id' => $item->id, 'name' => $item->name, 'quantity' => $item->quantity, 'price' => $item->price,
+                    'warehouse_quantity' => (int) $item->warehouse_quantity, 'vendor_quantity' => $item->requestedQuantity(),
                     'total' => $item->lineTotal(), 'sku' => $product?->sku, 'image' => $product?->catalogueThumbnailUrl()];
             }),
         ]);
@@ -110,47 +121,6 @@ class OrderController extends Controller
             }
             fclose($output);
         }, 'orders.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    private function timeline(Order $order): array
-    {
-        $milestones = ['approved', 'processing', 'shipped', 'delivered'];
-        $events = AdminAction::whereMorphedTo('subject', $order)->where('action', 'order.status_updated')->oldest('id')->get();
-        $timestamps = [];
-        $evidence = [$order->status];
-        foreach ($events as $event) {
-            $before = $event->changes['before'] ?? null;
-            $after = $event->changes['after'] ?? null;
-            if ($before !== null) {
-                $evidence[] = $before;
-            }
-            if ($after !== null) {
-                $evidence[] = $after;
-                $timestamps[$after] = $event->created_at?->toIso8601String();
-            }
-        }
-
-        $lastReached = -1;
-        foreach ($milestones as $position => $status) {
-            if (in_array($status, $evidence, true)) {
-                $lastReached = $position;
-            }
-        }
-        $endedEarly = in_array($order->status, ['cancelled', 'rejected'], true);
-        $exceptional = array_values(array_intersect($evidence, ['backorder', 'on_hold', 'rejected', 'cancelled']));
-        $future = array_slice($milestones, $lastReached + 1);
-        $statuses = [...array_slice($milestones, 0, $lastReached + 1), ...array_unique($exceptional), ...$future];
-
-        return array_map(fn ($status) => [
-            'status' => $status,
-            'at' => $timestamps[$status] ?? null,
-            'state' => match (true) {
-                $status === $order->status => 'current',
-                ! in_array($status, $future, true) => 'completed',
-                $endedEarly => 'skipped',
-                default => 'upcoming',
-            },
-        ], $statuses);
     }
 
     private function filters(Request $request): array
@@ -204,13 +174,25 @@ class OrderController extends Controller
         return [
             'id' => $order->id, 'number' => $order->number, 'company' => $order->company?->name,
             'buyer' => $order->user?->name, 'item_count' => $order->items_count ?? $order->items->count(),
-            'total' => (int) $order->total, 'status' => $order->status, 'next_statuses' => $order->nextStatuses(),
+            'total' => (int) $order->total, 'status' => $order->status, 'next_statuses' => self::allowed($order->nextStatuses()),
             'created_at' => $order->created_at?->toIso8601String(), 'url' => route('admin.orders.show', $order),
         ];
     }
 
+    /** Delivery staff (orders.deliver without admin.orders) may only ship and deliver; read-only staff change nothing. */
+    private static function allowed(array $statuses): array
+    {
+        $user = auth()->user();
+        if ($user?->can('admin.orders')) {
+            return $statuses;
+        }
+
+        return $user?->can('orders.deliver') ? array_values(array_intersect($statuses, ['shipped', 'delivered'])) : [];
+    }
+
     private function transition(array $ids, string $status): void
     {
+        abort_unless(in_array($status, self::allowed(array_keys(Order::TRANSITIONS)), true), 403);
         DB::transaction(function () use ($ids, $status) {
             $orders = Order::whereKey($ids)->orderBy('id')->lockForUpdate()->get();
             if ($orders->count() !== count($ids) || $orders->contains(fn (Order $order) => ! in_array($status, $order->nextStatuses(), true))) {

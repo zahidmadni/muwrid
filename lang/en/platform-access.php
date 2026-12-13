@@ -17,6 +17,7 @@ return [
     'staff' => 'Admin Staff',
     'staff_description' => 'Manage accounts with platform roles.',
     'no_assigned_roles' => 'No platform roles assigned.',
+    'orders_group' => 'Orders',
     'intro' => 'Manage platform staff permissions and assign roles by email.',
     'no_roles' => 'No matching roles found.',
     'actions' => [
@@ -26,10 +27,13 @@ return [
         'delete' => 'Delete',
     ],
     'permissions' => [
+        'warehouse' => ['receive' => 'Receive goods into the warehouse (GRN)'],
+        'pickups' => ['collect' => 'Collect assigned pickups', 'manage' => 'Assign and follow up vendor pickups'],
+        'orders' => ['view' => 'View orders (read only)', 'deliver' => 'Mark orders shipped and delivered'],
         'subscriptions' => ['renew' => 'Renew subscription access', 'change-plan' => 'Change package'],
         'homepage' => ['manage' => 'Manage homepage content'],
         'inquiries' => ['manage' => 'Manage website inquiries'],
-        'admin' => ['products' => 'Manage products'],
+        'admin' => ['products' => 'Manage products', 'orders' => 'Manage orders, procurement and returns'],
     ],
     'activity' => [
         'platform_role' => [
@@ -40,4 +44,10 @@ return [
         ],
         'admin' => ['granted' => 'Protected administrator access granted'],
     ],
+    'add_staff' => 'Add employee',
+    'add_staff_description' => 'Create an internal staff account, such as a courier, and give it a permission set.',
+    'staff_role' => 'Permission set',
+    'staff_role_hint' => 'For couriers, choose a set that includes “Collect assigned pickups”.',
+    'no_staff_roles' => 'Create a permission set first.',
+    'staff_created' => ':name was added. Share their sign-in details securely.',
 ];

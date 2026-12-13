@@ -191,3 +191,24 @@ Spatie uses the `web` guard and reserves team `0` for platform access. Positive 
 Platform administrators can create and edit delegable roles, assign or revoke them by email, and review recorded changes under **Platform roles**. Homepage content, website inquiries, and catalog management each have a separate permission. Platform-role management and user administration are privileged capabilities outside the delegation list. Seed optional **Content Manager** and **Product Manager** defaults with `php artisan db:seed --class=PlatformRoleSeeder`. Re-running the seeder preserves edited roles and assigns no users.
 
 Use permission middleware and Blade `@can` together for new modules. Register platform permissions centrally and add only explicitly approved permissions to the delegation list. Use Spatie role and permission APIs for writes, and invalidate permission caches after committed changes. Record sensitive changes with the actor and affected resource in `admin_actions`.
+
+## Vendor procurement reminders
+
+Both checkout flows create a procurement task and inbox notice per eligible vendor inside the purchase transaction. Existing orders are not backfilled. Vendors can acknowledge receipt from Orders or Procurement notifications. This closes only that vendor's reminders. Leaving the pending order state closes all open reminder tasks for the order. When a vendor no longer owns any line on a pending order, the dispatcher closes that task and starts tasks for newly assigned vendors. The admin stop control records a reason and closes a notification task without modifying order ownership or status.
+
+Run migrations on deployment. Keep the Laravel scheduler running every minute and a queue worker running for immediate WhatsApp dispatch. For local development use separate terminals.
+
+```sh
+php artisan schedule:work
+php artisan queue:work
+```
+
+The scheduled command is `php artisan procurement:tick`. It also processes queued notices if a worker missed dispatch. In-app notices are stored independently of WhatsApp delivery. Admins with order access can manage defaults under Orders → Procurement reminders. The initial notice is immediate. Subsequent reminders default to six hours apart, limited to four, with an admin sidebar alert and priority placement after the third. Tasks expire after 48 hours. Expiry and escalation apply to reminders only. A daily window uses Asia/Riyadh time by default, includes the start and excludes the end. Matching times allow all day. Overnight windows are supported. Missed intervals do not cause catch-up bursts.
+
+### WhatsApp setup
+
+Sending defaults to off. Set the procurement variables listed in `.env.example` using your Meta WhatsApp Cloud API credentials. Supply a supported Graph version including the v prefix, a sender phone number ID, a token, and two approved templates in the configured language. Each template must accept one body text parameter for the order number. Use the vendor's designated WhatsApp field. Store international numbers with country code or Saudi mobile numbers starting with 05.
+
+Register the public HTTPS path `/whatsapp/webhook` for delivery status updates. Configure the verification token and app secret. Set `PROCUREMENT_WHATSAPP_ENABLED=true` after setup, refresh cached configuration and restart workers. Provider acceptance is logged separately from confirmed delivery. Transient failures retry after 5, 10 and 20 minutes by default, capped at six hours per interval. Missing configuration, invalid recipients and permanent failures remain visible in the delivery log. A newer reminder supersedes pending retries for an older notice. An already submitted message cannot be recalled.
+
+Run `php artisan test --filter=ProcurementRemindersTest` to exercise the flow with fake provider responses.

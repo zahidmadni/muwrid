@@ -22,7 +22,7 @@
         <section class="buyer-contact-card" aria-label="{{ __('buyers.contact_details') }}">
             <div class="buyer-contact-topline">
                 <div class="buyer-contact-identity">
-                    <span class="buyer-mark" aria-hidden="true">{{ $member->initials() }}</span>
+                    <span class="buyer-mark" aria-hidden="true"><x-user-avatar :user="$member"/></span>
                     <span class="buyer-name">
                         <strong>{{ $member->name }}</strong>
                         <small>{{ __('buyers.member_since', ['date' => $member->created_at?->translatedFormat('F Y') ?? '—']) }}</small>
@@ -56,7 +56,7 @@
                     <span class="buyer-plan-icon"><x-icon name="layers" size="22"/></span>
                     <div><p>{{ __('buyers.current_membership') }}</p><h2 id="buyer-plan-title">{{ $plan ? __('buyers.plan_name', ['plan' => __($plan)]) : '—' }}</h2></div>
                 </div>
-                <div class="buyer-membership-expiry"><span>{{ __('buyers.expiration_date') }}</span><strong>@if($accessEnds)<time datetime="{{ $accessEnds[1]->toDateString() }}">{{ $accessEnds[1]->translatedFormat('d M Y') }}</time>@else — @endif</strong></div>
+                <div class="buyer-membership-expiry"><span>{{ $accessEnds[0] ?? __('buyers.expiration_date') }}</span><strong>@if($accessEnds)<time datetime="{{ $accessEnds[1]->toDateString() }}">{{ $accessEnds[1]->translatedFormat('d M Y') }}</time>@else — @endif</strong></div>
             </div>
             <div class="buyer-membership-bottom">
                 <div class="buyer-plan-actions">

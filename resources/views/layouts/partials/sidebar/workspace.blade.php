@@ -39,7 +39,7 @@
         <x-sidebar-account :$account :$roleLabel :settings-url="route('settings')" />
     @else
         <div class="sidebar-profile">
-            <span class="avatar">{{ auth()->user()->initials() }}</span>
+            <span class="avatar"><x-user-avatar :user="auth()->user()"/></span>
             <div><strong>{{ auth()->user()->name }}</strong><small>{{ $roleLabel }}</small></div>
             <form method="POST" action="{{ route('logout') }}">@csrf<button class="icon-button" title="{{ __('dashboard.sign_out') }}" aria-label="{{ __('dashboard.sign_out') }}"><x-icon name="logout" size="18" /></button></form>
         </div>

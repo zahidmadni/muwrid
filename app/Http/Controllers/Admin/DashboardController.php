@@ -6,10 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AdminAction;
 use App\Models\Company;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
-use App\Services\UploadStorage;
 use App\Services\DashboardOperations;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -26,6 +24,14 @@ class DashboardController extends Controller
                 return redirect()->route('admin.homepage.index', ['section' => 'business']);
             }
 
+            // Operations staff land on their own work queue.
+            foreach (['admin.orders' => 'orders', 'warehouse.receive' => 'admin.inbound.receiving-notes', 'pickups.manage' => 'pickups.index',
+                'orders.view' => 'orders', 'orders.deliver' => 'orders'] as $permission => $route) {
+                if ($request->user()->can($permission)) {
+                    return to_route($route);
+                }
+            }
+
             foreach (['catalog.products.view' => 'admin.products.index', 'catalog.categories.view' => 'admin.categories.index', 'catalog.brands.view' => 'admin.brands.index', 'catalog.units.view' => 'admin.units.index', 'inquiries.manage' => 'admin.homepage.inquiries'] as $permission => $route) {
                 if ($request->user()->can($permission)) {
                     return redirect()->route($route);
@@ -34,6 +40,10 @@ class DashboardController extends Controller
 
             if ($request->user()->can('view-platform-subscriptions')) {
                 return to_route('admin.subscriptions.index');
+            }
+
+            if ($request->user()->can('pickups.collect')) {
+                return to_route('pickups.index');
             }
 
             abort(403);
@@ -119,26 +129,7 @@ class DashboardController extends Controller
             unset($slot);
         }
 
-        $bestSellingProducts = OrderItem::query()
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->join('products', 'products.id', '=', 'order_items.product_id')
-            ->whereBetween('orders.created_at', [$date->startOfMonth(), $date->endOfMonth()])
-            ->whereNotIn('orders.status', ['rejected', 'cancelled'])
-            ->selectRaw('products.id, products.name, products.sku, products.image_path, products.illustration, products.color, SUM(order_items.quantity) as units_sold, COUNT(DISTINCT orders.id) as order_count')
-            ->groupBy('products.id', 'products.name', 'products.sku', 'products.image_path', 'products.illustration', 'products.color')
-            ->orderByDesc('units_sold')
-            ->limit(5)
-            ->get()
-            ->map(fn ($product) => [
-                'id' => (int) $product->id,
-                'name' => $product->name,
-                'sku' => $product->sku,
-                'image' => $product->image_path ? UploadStorage::url($product->image_path) : null,
-                'illustration' => $product->illustration,
-                'color' => $product->color,
-                'unitsSold' => (int) $product->units_sold,
-                'orderCount' => (int) $product->order_count,
-            ])->all();
+        $bestSellingProducts = app(DashboardOperations::class)->bestSellingProducts($date);
         $bestSellingProductsIsDemo = false;
         if (!$bestSellingProducts && app()->environment('local')) {
             $bestSellingProductsIsDemo = true;
@@ -211,6 +202,7 @@ class DashboardController extends Controller
                 'newWorkspaces' => $newWorkspaces,
             ],
             'labels' => [
+                ...DashboardOperations::productLabels(),
                 'adminWorkspace' => __('ADMIN WORKSPACE'), 'heading' => __('Platform overview'),
                 'subtitle' => __('Sales, workspaces and order momentum, drawn from your database.'),
                 'bigPicture' => __('THE BIG PICTURE'), 'liveSnapshot' => __('LIVE SNAPSHOT'),
@@ -234,15 +226,10 @@ class DashboardController extends Controller
                 'chartOrdersSample' => __('Orders · sample'), 'chartSubscriptions' => __('Subscriptions'),
                 'chartSubscriptionsSample' => __('Subscriptions · sample'),
                 'sampleChartData' => __('Local preview values are shown when a series has no counts above 1K.'),
-                'productPerformance' => __('PRODUCT PERFORMANCE'),
                 'recentOrders' => __('Recent orders'), 'recentOrderActivityLabel' => __('ORDER ACTIVITY'),
                 'recentOrderActivity' => __('The latest purchasing activity across your workspaces.'),
                 'orderNumber' => __('Order'), 'company' => __('Company'), 'status' => __('Status'),
                 'amount' => __('Amount'), 'sampleOrders' => __('Sample data'),
-                'bestSellingProducts' => __('Best-selling products'),
-                'rankedByUnitsSold' => __('Ranked by units sold in orders; rejected and cancelled requests are excluded.'),
-                'unitsSold' => __('units'), 'productOrders' => __('orders'), 'sampleProducts' => __('Sample data'),
-                'noBestSellingProducts' => __('Product sales will appear here once orders include products.'),
                 'orderValue' => __('Order value'),
                 'orderCount' => __('Order count'), 'total' => __('Total'), 'orders' => __('orders'),
                 'noOrders' => __('No orders to show.'), 'notRevenue' => __('Order values are purchasing requests, not collected payments.'),

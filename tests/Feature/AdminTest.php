@@ -207,7 +207,7 @@ class AdminTest extends TestCase
         $order = $this->order($owner);
         $role = $this->roleFor($owner, 'Buyer');
         $this->assertNull($admin->company_id);
-        foreach (['/en/dashboard', '/en/users', '/en/users/create', '/en/users/'.$admin->id.'/edit', '/en/buyers/'.$owner->id, '/en/products', '/en/products/create', '/en/products/'.$product->id.'/edit', '/en/access-roles', '/en/access-roles/create', '/en/access-roles/'.$role->id.'/edit', '/en/order-fulfillment', '/en/order-fulfillment/'.$order->id, '/en/subscriptions', '/en/subscriptions/'.$owner->company_id.'/edit'] as $url) {
+        foreach (['/en/dashboard', '/en/users', '/en/users/create', '/en/users/'.$admin->id.'/edit', '/en/buyers/'.$owner->id, '/en/products', '/en/catalogue/products/create', '/en/catalogue/products/'.$product->id.'/edit', '/en/access-roles', '/en/access-roles/create', '/en/access-roles/'.$role->id.'/edit', '/en/order-fulfillment', '/en/order-fulfillment/'.$order->id, '/en/subscriptions', '/en/subscriptions/'.$owner->company_id.'/edit'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
             $this->assertNull(getPermissionsTeamId());
         }
@@ -258,7 +258,7 @@ class AdminTest extends TestCase
         setPermissionsTeamId(null);
         $owner->company->update(['trial_ends_at' => now()->subDay()]);
         $this->actingAs($owner)->get('/en/dashboard')->assertOk();
-        $this->get('/en/workspace-overview')->assertRedirect('/subscription');
+        $this->get('/en/workspace-overview')->assertRedirect('/en/subscription');
     }
 
     public function test_admin_creates_updates_and_hides_products_from_customer_catalog(): void
@@ -268,11 +268,11 @@ class AdminTest extends TestCase
         $this->actingAs($admin)->post('/en/products', $this->productData())->assertRedirect('/en/products');
         $product = Product::where('sku', 'ADMIN-001')->firstOrFail();
         $this->assertSame(1235, $product->price);
-        $this->actingAs($owner)->get('/marketplace')->assertSee('Admin Product');
+        $this->actingAs($owner)->get('/en/marketplace')->assertSee('Admin Product');
         $this->actingAs($admin)->put('/en/products/'.$product->id, $this->productData(['name' => 'Hidden Product', 'active' => '0', 'price' => '23.99']))->assertSessionHas('success');
         $this->assertSame(2399, $product->fresh()->price);
-        $this->actingAs($owner)->get('/marketplace')->assertDontSee('Hidden Product');
-        $this->post('/cart/'.$product->id, ['quantity' => 1])->assertNotFound();
+        $this->actingAs($owner)->get('/en/marketplace')->assertDontSee('Hidden Product');
+        $this->post('/en/cart/'.$product->id, ['quantity' => 1])->assertNotFound();
         $this->assertDatabaseHas('admin_actions', ['action' => 'product.updated', 'subject_id' => $product->id]);
     }
 
@@ -459,7 +459,7 @@ class AdminTest extends TestCase
         $this->patch('/en/order-fulfillment/'.$order->id, ['status' => 'approved'])->assertSessionHasErrors('status');
         $this->assertDatabaseCount('admin_actions', 4);
         $this->assertSame(11500, $order->fresh()->total);
-        $this->actingAs($owner)->get('/orders?status=delivered')->assertOk()->assertSee($order->number);
+        $this->actingAs($owner)->get('/en/orders?status=delivered')->assertOk()->assertSee($order->number);
     }
 
     public function test_admin_can_grant_access_suspend_and_restore_without_faking_billing(): void
@@ -537,16 +537,16 @@ class AdminTest extends TestCase
         $summary = route('admin.buyers.show', $buyer);
         $this->actingAs($buyer)->get($summary)->assertForbidden();
         $this->actingAs($admin)->get($summary)->assertOk()
-            ->assertViewHas('buyerSummary', ['orders' => 1, 'rfqs' => 1])
+            ->assertViewHas('history', fn ($history) => $history->pluck('id')->all() === [$order->id])
             ->assertViewHas('recentRfqs', fn ($rfqs) => $rfqs->pluck('status')->all() === ['new'])
             ->assertSee($order->number)->assertDontSee($otherOrder->number)
             ->assertSee('images/saudi-riyal.svg')->assertSee('Buyer summary')->assertSee('Subscription history')->assertSee('Plan changed from Starter to Growth')
             ->assertSee('Buyer plan reviewed')->assertDontSee('Older buyer subscription entry')
             ->assertSee('Latest three changes')->assertDontSee('Other company subscription')
             ->assertSeeInOrder([
-                'id="buyer-plan"', 'Joined', 'data-dialog-open="subscription-manage"',
-                'data-dialog-open="buyer-subscription-history"', '</header>', 'id="buyer-financials"',
-            ], false)->assertSee('Wallet balance')->assertSee('Outstanding credit')->assertSee('Unavailable')
+                'Member since', 'Wallet balance', 'Outstanding credit', 'id="buyer-plan"',
+                'data-dialog-open="buyer-subscription-history"', 'data-dialog-open="subscription-manage"', '</header>', 'id="buyer-orders"',
+            ], false)->assertSee('Wallet balance')->assertSee('Outstanding credit')->assertSee(__('buyers.wallet_definition'))
             ->assertDontSee(route('admin.users.update', $buyer))
             ->assertDontSee('Update password')->assertDontSee('Save user');
         $this->get($summary.'/edit')->assertRedirect($summary);
@@ -573,8 +573,8 @@ class AdminTest extends TestCase
         $url = route('admin.buyers.show', $buyer);
         $this->actingAs($buyer)->get($url, ['X-Buyer-Orders' => '1'])->assertForbidden();
         $this->actingAs($admin)->get($url)->assertOk()
-            ->assertViewHas('purchasingValue', 11500)
-            ->assertViewHas('buyerSummary', ['orders' => 11, 'rfqs' => 0])
+            ->assertViewHas('buyerPurchases', null)
+            ->assertViewHas('recentRfqs', fn ($rfqs) => $rfqs->isEmpty())
             ->assertViewHas('history', fn ($history) => $history->count() === 10 && $history->hasMorePages());
         $this->get($url.'?page=2', ['X-Buyer-Orders' => '1'])->assertOk()
             ->assertViewIs('admin.users.buyer-orders')->assertSee($approved->number)->assertDontSee($other->number);
@@ -672,7 +672,7 @@ class AdminTest extends TestCase
         $this->actingAs($admin)->get($summary)->assertOk()
             ->assertSee($sendCode)
             ->assertSeeInOrder(['id="subscription-manage"', 'name="package"', 'name="renew_until"', '</dialog>'], false)
-            ->assertSee('Expired at')->assertDontSee('Complimentary access')
+            ->assertSee(__('buyers.access_ends'))->assertDontSee('Expired at')->assertDontSee('Complimentary access')
             ->assertSee('Changed by Renewal Specialist')->assertSee('Plan changed from Starter to Growth');
         $this->from($summary)->post($sendCode, [
             'package' => 'starter', 'renew_until' => now()->addMonths(2)->toDateString(), 'package_reason' => 'Updated from Buyer 360',

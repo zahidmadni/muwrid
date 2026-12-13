@@ -1,7 +1,7 @@
 @props(['account', 'roleLabel', 'settingsUrl'])
   <div class="platform-sidebar-account">
    <a class="platform-sidebar-profile" href="{{ $settingsUrl }}" aria-label="{{ __('dashboard.settings') }} · {{ $account->name }}" title="{{ $account->name }}">
-    <span class="platform-sidebar-avatar" aria-hidden="true">{{ $account->initials() }}</span>
+    <span class="platform-sidebar-avatar" aria-hidden="true"><x-user-avatar :user="$account"/></span>
     <span class="platform-sidebar-identity">
      <strong>{{ $account->name }}</strong>
      <small>{{ $roleLabel }}</small>

@@ -31,14 +31,16 @@ class PlatformRoleTest extends TestCase
 
         $this->get(route('admin.users.index'))->assertOk()
             ->assertSee($admin->email)->assertDontSee($staff->email)->assertDontSee($buyer->email);
-        $this->get(route('admin.buyers.index'))->assertOk()
+        // The buyer directory page loads its rows as JSON.
+        $this->get(route('admin.buyers.index'))->assertOk();
+        $this->getJson(route('admin.buyers.index'))->assertOk()
             ->assertSee($buyer->email)->assertDontSee($staff->email)->assertDontSee($admin->email);
         $buyerSummary = route('admin.buyers.show', $buyer);
         $this->get(route('admin.users.edit', $buyer))->assertRedirect($buyerSummary);
         $this->get($buyerSummary)->assertOk()->assertSee('Buyer summary')
-            ->assertSee('href="'.route('admin.buyers.index').'">Back to Buyers', false)
-            ->assertSee('href="'.route('admin.buyers.index').'" class="nav-link active"', false)
-            ->assertDontSee('href="'.route('admin.users.index').'" class="nav-link active"', false)
+            ->assertSee('<div class="buyer-360-breadcrumb">', false)
+            ->assertSee('href="'.route('admin.buyers.index').'" class="admin-subnav-link active" aria-current="page"', false)
+            ->assertDontSee('href="'.route('admin.users.index').'" class="admin-subnav-link active"', false)
             ->assertDontSee(route('admin.platform-roles.assign', $role));
         $this->put(route('admin.platform-roles.assign', $role), [
             'email' => $buyer->email, 'assigned' => true,
@@ -120,6 +122,7 @@ class PlatformRoleTest extends TestCase
         $this->seed(PlatformRoleSeeder::class);
 
         $this->assertSame(['admin.access', 'inquiries.manage'], $role->fresh()->permissions->pluck('name')->sort()->values()->all());
-        $this->assertSame(2, Role::where('company_id', PlatformAccess::TEAM_ID)->count());
+        // Courier (migration), Content Manager and Product Manager, plus the operations staff sets.
+        $this->assertSame(3 + count(PlatformAccess::STAFF_ROLES), Role::where('company_id', PlatformAccess::TEAM_ID)->count());
     }
 }

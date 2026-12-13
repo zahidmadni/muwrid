@@ -797,10 +797,6 @@ a.admin-subnav-link.active:hover {
 :is(.admin-body,.buyer-body).sidebar-collapsed .platform-sidebar-identity,
 :is(.admin-body,.buyer-body).sidebar-collapsed .platform-sidebar-account form { display: none; }
 
-@media (min-width: 801px) {
-    .admin-body:not(.sidebar-collapsed) .admin-account-copy { display: none; }
-}
-
 .mawrid-riyal-amount {
     display: inline-flex;
     align-items: baseline;
@@ -1140,3 +1136,71 @@ a.admin-subnav-link.active:hover {
     display: grid; place-items: center; flex: none; width: 38px; height: 38px;
     border-radius: 8px; color: #176448; background: #dcefe2;
 }
+
+.admin-topbar .topbar-notifications {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #e5ebe4;
+    border-radius: 11px;
+    background: white;
+    color: #385e4d;
+}
+.admin-topbar .topbar-notifications:is(:hover, :focus-visible, [aria-current]) {
+    color: #116348;
+    background: #edf7f0;
+    border-color: #c9e4d3;
+}
+.topbar-notifications span {
+    position: absolute;
+    inset-block-start: -6px;
+    inset-inline-end: -5px;
+    border: 2px solid white;
+    border-radius: 20px;
+    padding: 0 4px;
+    min-width: 18px;
+    background: #bd3c35;
+    color: white;
+    font: 700 10px/15px system-ui, sans-serif;
+    text-align: center;
+    direction: ltr;
+}
+@media (max-width: 800px) {
+    .admin-topbar .topbar-notifications,
+    body:not(.admin-body) .workspace-topbar :is(.workspace-cart-link, .buyer-credit-toggle) {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+    }
+}
+@media (max-width: 480px) {
+    body:not(.admin-body) .workspace-topbar:has(.workspace-global-search) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        height: auto;
+        gap: 8px;
+        padding-block: 9px;
+    }
+    .workspace-topbar:has(.workspace-global-search) .admin-topbar-search-area {
+        display: contents !important;
+    }
+    .workspace-topbar .workspace-global-search {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+    .workspace-topbar .admin-topbar-controls {
+        justify-self: end;
+    }
+}
+
+.user-avatar-image{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}.avatar:has(.user-avatar-image),.platform-sidebar-avatar:has(.user-avatar-image),.admin-account-avatar:has(.user-avatar-image),.admin-dropdown-avatar:has(.user-avatar-image){padding:0;background:#fff}.buyer-mark:has(.user-avatar-image){padding:0;background:#fff;overflow:hidden}.avatar-upload{display:flex;align-items:center;gap:16px;margin-bottom:22px}.avatar-upload-body{display:flex;flex-direction:column;gap:4px}.avatar-upload-body small{color:var(--muted)}.avatar-upload-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.avatar-upload-pick{display:inline-flex;flex-direction:row;cursor:pointer}.avatar-upload .form-error{color:#b42318}
+
+/* Buyer order: delivery status and documents */
+.ob-buyer { margin-top:16px; padding:16px 18px; }
+.ob-buyer h2 { display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:15px; }
+.ob-buyer dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px 18px; margin:0; }
+.ob-buyer dt { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+.ob-buyer dd { margin:2px 0 0; font-size:13.5px; color:var(--ink); }

@@ -376,12 +376,12 @@ final class ProductWorkflow
             'kind' => $kind, 'existing_values' => $before, 'proposed_values' => $after,
         ]);
         ProductAudit::record($product, $before, $after, $actor, $type, 'proposed', $source, $request->id, $import);
-        $this->notify($product, 'submitted', null, false);
+        $this->notify($product, 'submitted', null, false, $kind);
     }
 
-    private function notify(Product $product, string $event, ?string $reason, bool $vendor): void
+    private function notify(Product $product, string $event, ?string $reason, bool $vendor, ?string $kind = null): void
     {
-        DB::afterCommit(function () use ($product, $event, $reason, $vendor) {
+        DB::afterCommit(function () use ($product, $event, $reason, $vendor, $kind) {
             $recipients = $vendor
                 ? User::where('is_active', true)->where(fn ($query) => $query
                     ->whereHas('vendor', fn ($query) => $query->whereKey($product->vendor_id))
@@ -390,7 +390,7 @@ final class ProductWorkflow
                     ->where('roles.name', 'Admin')->orWhereHas('permissions', fn ($permissions) => $permissions->where('name', 'catalogue.approve'))));
 
             try {
-                $recipients->chunkById(100, fn ($users) => Notification::send($users, new CatalogueDecision($product->id, $product->sku, $event, $reason, $vendor)));
+                $recipients->chunkById(100, fn ($users) => Notification::send($users, new CatalogueDecision($product->id, $product->sku, $event, $reason, $vendor, $kind)));
             } catch (\Throwable $error) {
                 report($error);
             }

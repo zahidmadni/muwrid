@@ -1,5 +1,10 @@
 @props(['name'=>'grid','size'=>20])
 @php($paths=[
+'truck'=>'<path d="M3 17H2V5h12v12H8m6-9h4l4 5v4h-2m-6 0h2M14 13h8"/><circle cx="6" cy="17" r="2.3"/><circle cx="18" cy="17" r="2.3"/>',
+'camera'=>'<path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/><circle cx="12" cy="13" r="3.5"/>',
+'download'=>'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+'refresh'=>'<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
+'bell'=>'<path d="M18 9a6 6 0 0 0-12 0c0 5-2.5 6-2.5 7.5a1 1 0 0 0 1 1h15a1 1 0 0 0 1-1C20.5 15 18 14 18 9ZM10 20.5a2.5 2.5 0 0 0 4 0M12 2v1"/>',
 'grid'=>'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
 'bag'=>'<path d="M5 7h14l2 14H3L5 7Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/>',
 'box'=>'<path d="m12 3 9 5v9l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v9M7.5 5.5l9 5"/>',

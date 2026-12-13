@@ -44,6 +44,16 @@
                 ['key' => 'region_ar', 'label' => 'region_ar', 'max' => 255, 'dir' => 'rtl'],
             ],
         ],
+        'shipping-companies' => [
+            'columns' => ['name' => 'name', 'name_ar' => 'name_ar', 'code' => 'code', 'tracking_url' => 'tracking_url'],
+            'filterFields' => [],
+            'formFields' => [
+                ['key' => 'name_en', 'label' => 'name_en', 'max' => 255, 'dir' => 'ltr', 'required' => true],
+                ['key' => 'name_ar', 'label' => 'name_ar', 'max' => 255, 'dir' => 'rtl', 'required' => true],
+                ['key' => 'code', 'label' => 'code', 'max' => 32, 'dir' => 'ltr', 'required' => true],
+                ['key' => 'tracking_url', 'label' => 'tracking_url_pattern', 'max' => 500, 'dir' => 'ltr'],
+            ],
+        ],
         default => [
             'columns' => [
                 'name' => 'name', 'code' => 'code', 'contact_person' => 'contact_person', 'email' => 'email',
@@ -75,7 +85,7 @@
             'table_name' => __(
                 match ($section) {
                     'locations' => 'warehousing.location_name',
-                    'cities' => 'warehousing.name_en',
+                    'cities', 'shipping-companies' => 'warehousing.name_en',
                     default => 'warehousing.table_name',
                 }
             ),

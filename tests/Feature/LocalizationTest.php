@@ -90,10 +90,10 @@ class LocalizationTest extends TestCase
         $this->seed();
         $order = $owner->company->orders()->create(['user_id' => $owner->id, 'number' => 'LOCALIZED-001', 'department' => 'المشتريات', 'delivery_address' => 'الرياض', 'subtotal' => 1000, 'tax' => 150, 'total' => 1150]);
         $this->actingAs($owner);
-        foreach (['/ar/dashboard', '/marketplace', '/cart', '/orders', '/orders/'.$order->id, '/team', '/roles', '/subscription', '/settings'] as $url) {
+        foreach (['/ar/dashboard', '/ar/marketplace', '/ar/cart', '/ar/orders', '/ar/orders/'.$order->id, '/ar/team', '/ar/roles', '/ar/subscription', '/ar/settings'] as $url) {
             $this->get($url)->assertOk()->assertSee('lang="ar" dir="rtl"', false)->assertSee('css/rtl.css')->assertSee('English')->assertDontSee('ZZTOK');
         }
-        $this->get('/orders/'.$order->id)->assertSee('بانتظار الموافقة')->assertSee('تفاصيل التوصيل');
+        $this->get('/ar/orders/'.$order->id)->assertSee('بانتظار الموافقة')->assertSee('تفاصيل التوصيل');
         $this->get('/ar/users')->assertForbidden();
     }
 
@@ -107,7 +107,7 @@ class LocalizationTest extends TestCase
         $role = Role::where('company_id', $owner->company_id)->where('name', 'Buyer')->firstOrFail();
         $order = $owner->company->orders()->create(['user_id' => $owner->id, 'number' => 'LOCALIZED-ADMIN', 'department' => 'Operations', 'delivery_address' => 'Riyadh', 'subtotal' => 1000, 'tax' => 150, 'total' => 1150]);
         $this->actingAs($admin)->withSession(['locale' => 'ar']);
-        foreach (['/ar/dashboard', '/ar/users', '/ar/users/create', '/ar/users/'.$owner->id.'/edit', '/ar/products', '/ar/products/create', '/ar/products/'.$product->id.'/edit', '/ar/access-roles', '/ar/access-roles/create', '/ar/access-roles/'.$role->id.'/edit', '/ar/order-fulfillment', '/ar/order-fulfillment/'.$order->id, '/ar/subscriptions', '/ar/subscriptions/'.$owner->company_id.'/edit'] as $url) {
+        foreach (['/ar/dashboard', '/ar/users', '/ar/users/create', '/ar/buyers/'.$owner->id, '/ar/products', '/ar/catalogue/products/create', '/ar/catalogue/products/'.$product->id.'/edit', '/ar/access-roles', '/ar/access-roles/create', '/ar/access-roles/'.$role->id.'/edit', '/ar/order-fulfillment', '/ar/order-fulfillment/'.$order->id, '/ar/subscriptions', '/ar/subscriptions/'.$owner->company_id.'/edit'] as $url) {
             $this->get($url)->assertOk()->assertSee('lang="ar" dir="rtl"', false)->assertSee('مسؤول المنصة')->assertSee('English')->assertDontSee('ZZTOK');
         }
         $this->post('/language/en', ['return_to' => '/ar/order-fulfillment/'.$order->id])
@@ -115,7 +115,11 @@ class LocalizationTest extends TestCase
         $this->patch('/ar/order-fulfillment/'.$order->id, ['status' => 'approved'])->assertSessionHas('success', 'تم تحديث حالة الطلب.');
         $this->assertSame('approved', $order->fresh()->status);
         $this->get('/ar/order-fulfillment/'.$order->id)->assertSee('تمت الموافقة');
-        $this->get('/ar/dashboard')->assertOk()->assertSee('تحديث حالة الطلب')->assertSee('LOCALIZED-ADMIN');
+        // The redesigned admin dashboard shows business charts rather than an activity feed; the logged action keeps its key and is labelled in Arabic.
+        $this->get('/ar/dashboard')->assertOk()->assertSee('lang="ar" dir="rtl"', false);
+        $this->assertDatabaseHas('admin_actions', ['action' => 'order.status_updated', 'subject_id' => $order->id]);
+        app()->setLocale('ar');
+        $this->assertSame('تحديث حالة الطلب', \App\Support\UiText::action('order.status_updated'));
     }
 
     public function test_customer_content_is_not_translated_as_interface_labels(): void
@@ -124,7 +128,7 @@ class LocalizationTest extends TestCase
         $this->seed();
         $product = Product::first();
         $product->update(['name' => 'Save', 'description' => 'User-provided description']);
-        $this->actingAs($owner)->withSession(['locale' => 'ar'])->get('/marketplace')->assertOk()->assertSee('<h3>Save</h3>', false)->assertSee('User-provided description')->assertSee('عرض السلة');
+        $this->actingAs($owner)->withSession(['locale' => 'ar'])->get('/ar/marketplace')->assertOk()->assertSee('<h3>Save</h3>', false)->assertSee('User-provided description')->assertSee('عرض السلة');
     }
 
     public function test_language_cookie_survives_logout(): void

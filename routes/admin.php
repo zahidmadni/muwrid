@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\PromotionalOfferController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SearchController;
+use App\Http\Controllers\Admin\ShippingCompanyController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\SkuBarcodeController;
 use App\Http\Controllers\Admin\UserController;
@@ -29,6 +30,8 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
     Route::view('/account-settings', 'admin.account-settings')->name('account-settings');
     Route::patch('/account-settings', [SettingsController::class, 'updateProfile'])->name('account-settings.update');
     Route::put('/account-settings/password', [SettingsController::class, 'password'])->name('account-settings.password');
+    Route::post('/account-settings/avatar', [SettingsController::class, 'avatar'])->name('account-settings.avatar');
+    Route::delete('/account-settings/avatar', [SettingsController::class, 'removeAvatar'])->name('account-settings.avatar.remove');
     Route::get('/admin-search', SearchController::class)->name('search');
     Route::get('/admin-dashboard/data', [DashboardController::class, 'data'])->middleware('can:admin.view')->name('dashboard.data');
     Route::middleware('can:permissions.manage')->group(function () {
@@ -42,6 +45,10 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
     Route::get('/website-inquiries', [HomepageController::class, 'inquiries'])->middleware('can:inquiries.manage')->name('homepage.inquiries');
     Route::patch('/website-inquiries/{inquiry}', [HomepageController::class, 'updateInquiry'])->whereNumber('inquiry')->middleware('can:inquiries.manage')->name('homepage.inquiries.update');
     Route::middleware('can:admin.users')->group(function () {
+        Route::get('/vendor-performance', [\App\Http\Controllers\Admin\VendorRankingController::class, 'index'])->name('vendor-rankings.index');
+        Route::put('/vendor-performance/settings', [\App\Http\Controllers\Admin\VendorRankingController::class, 'settings'])->name('vendor-rankings.settings');
+        Route::put('/vendors/{vendor}/performance', [\App\Http\Controllers\Admin\VendorPerformanceController::class, 'settings'])->name('vendors.performance');
+        Route::put('/vendors/{vendor}/performance/review', [\App\Http\Controllers\Admin\VendorPerformanceController::class, 'review'])->name('vendors.performance.review');
         Route::post('/vendors/export', [VendorDirectoryController::class, 'export'])->name('vendors.export');
         Route::patch('/vendors/status', [VendorDirectoryController::class, 'status'])->name('vendors.status');
         Route::get('/vendor-locations', [VendorController::class, 'locations'])->name('vendors.locations');
@@ -60,6 +67,10 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
     });
     Route::get('/buyers/{user}', [UserController::class, 'showBuyer'])->middleware('can:admin.users')->name('buyers.show');
     Route::get('/buyers/{user}/edit', fn (\App\Models\User $user) => to_route('admin.buyers.show', $user))->middleware('can:admin.users');
+    Route::middleware(['can:admin.users', 'can:permissions.manage'])->group(function () {
+        Route::get('/users/staff/create', [UserController::class, 'createStaff'])->name('users.create-staff');
+        Route::post('/users/staff', [UserController::class, 'storeStaff'])->name('users.store-staff');
+    });
     Route::resource('users', UserController::class)->except('show')->middleware('can:admin.users');
     Route::patch('/products/bulk-status', CatalogStatusController::class)->defaults('kind', 'products')->middleware('can:catalog.products.edit')->name('products.bulk-status');
     Route::get('/catalog/brands/export', [BrandTransferController::class, 'export'])->middleware('can:catalog.brands.view')->name('brands.export');
@@ -91,6 +102,7 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
         Route::get('/', 'index')->middleware('can:catalog.products.view')->name('index');
         Route::get('/create', 'create')->middleware('can:catalog.products.create')->name('create');
         Route::post('/', 'store')->middleware('can:catalog.products.create')->name('store');
+        Route::get('/{product}/details', 'detailsPage')->whereNumber('product')->middleware('can:catalog.products.view')->name('details');
         Route::get('/{product}', 'show')->whereNumber('product')->middleware('can:catalog.products.view')->name('show');
         Route::get('/{product}/edit', 'edit')->whereNumber('product')->middleware('can:catalog.products.edit')->name('edit');
         Route::match(['put', 'patch'], '/{product}', 'update')->whereNumber('product')->middleware('can:catalog.products.edit')->name('update');
@@ -109,15 +121,34 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
         });
     }
     Route::resource('access-roles', RoleController::class)->parameters(['access-roles' => 'role'])->names('roles')->except('show')->middleware('can:admin.roles');
+    Route::prefix('inbound/receiving-notes')->name('inbound.receiving-notes')->middleware('can:receive-goods')
+        ->controller(\App\Http\Controllers\Admin\ReceivingNoteController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/pickups/{pickup}', 'start')->whereNumber('pickup')->name('.start');
+            Route::get('/{id}', 'show')->whereNumber('id')->name('.show');
+            Route::put('/{id}', 'update')->whereNumber('id')->middleware('throttle:60,1')->name('.update');
+            Route::get('/{id}/lines/{line}/photo', 'photo')->whereNumber(['id', 'line'])->name('.photo');
+        });
+    Route::prefix('inbound/vendor-returns')->name('returns.')->middleware('can:receive-goods')
+        ->controller(\App\Http\Controllers\Admin\VendorReturnController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+            Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+            Route::post('/{id}/files', 'upload')->whereNumber('id')->middleware('throttle:30,1')->name('files.store');
+            Route::get('/{id}/files/{file}', 'file')->whereNumber(['id', 'file'])->name('files.show');
+            Route::post('/{id}/{action}', 'act')->whereNumber('id')
+                ->whereIn('action', ['send', 'approve', 'pickup', 'replacement', 'replacement-received', 'close'])
+                ->middleware('throttle:30,1')->name('act');
+        });
+    Route::get('/inbound/reverse-pickup', fn () => to_route('admin.returns.index'))->middleware('can:receive-goods')->name('inbound.reverse-pickup');
     Route::prefix('inbound')->name('inbound.')->middleware('can:admin.orders')->group(function () {
-        Route::view('/receiving-notes', 'admin.inbound.index', ['section' => 'receiving_notes'])->name('receiving-notes');
         Route::view('/put-away-batches', 'admin.inbound.index', ['section' => 'put_away_batches'])->name('put-away-batches');
-        Route::view('/reverse-pickup', 'admin.inbound.index', ['section' => 'reverse_pickup'])->name('reverse-pickup');
     });
     Route::prefix('inventory')->name('inventory.')->middleware('can:catalog.products.view')->group(function () {
         Route::get('/', [ProductController::class, 'inventory'])->name('index');
         Route::view('/stock-adjustment', 'admin.inventory.index', ['section' => 'stock_adjustment'])->name('stock-adjustment');
-        Route::view('/stock-movement', 'admin.inventory.index', ['section' => 'stock_movement'])->name('stock-movement');
+        Route::get('/stock-movement', [\App\Http\Controllers\Admin\StockMovementController::class, 'index'])->name('stock-movement');
         Route::view('/expiry-date', 'admin.inventory.index', ['section' => 'expiry_date'])->name('expiry-date');
     });
     foreach (AdminSidebarSections::MODULES as $section => [, $pages]) {
@@ -152,15 +183,53 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
         Route::resource('cities', CityController::class)->except('show')
             ->middlewareFor(['create', 'store', 'edit', 'update', 'destroy'], 'can:permissions.manage');
 
-        foreach (array_diff(array_keys(AdminSidebarSections::SETTINGS), ['warehouse', 'locations', 'cities']) as $page) {
+        Route::get('/shipping-companies/options', [ShippingCompanyController::class, 'options'])->name('shipping-companies.options');
+        Route::patch('/shipping-companies/{company}/status', [ShippingCompanyController::class, 'updateStatus'])
+            ->middleware('can:permissions.manage')->name('shipping-companies.status');
+        Route::resource('shipping-companies', ShippingCompanyController::class)->except('show')->parameters(['shipping-companies' => 'company'])
+            ->middlewareFor(['create', 'store', 'edit', 'update', 'destroy'], 'can:permissions.manage');
+
+        foreach (array_diff(array_keys(AdminSidebarSections::SETTINGS), ['warehouse', 'locations', 'cities', 'shipping-companies']) as $page) {
             Route::view('/'.$page, 'admin.module-page', ['section' => 'settings', 'page' => $page])->name($page);
         }
     });
-    Route::get('/order-fulfillment', [OrderController::class, 'index'])->middleware('can:admin.orders')->name('orders.index');
-    Route::get('/order-fulfillment/export', [OrderController::class, 'export'])->middleware('can:admin.orders')->name('orders.export');
-    Route::patch('/order-fulfillment/bulk', [OrderController::class, 'bulk'])->middleware('can:admin.orders')->name('orders.bulk');
-    Route::get('/order-fulfillment/{order}', [OrderController::class, 'show'])->middleware('can:admin.orders')->name('orders.show');
-    Route::patch('/order-fulfillment/{order}', [OrderController::class, 'update'])->middleware('can:admin.orders')->name('orders.update');
+    Route::middleware('can:admin.orders')->controller(\App\Http\Controllers\ProcurementController::class)->group(function () {
+        Route::get('/procurement-reminders', 'admin')->name('orders.reminders');
+        Route::post('/procurement-reminders', 'settings')->name('orders.reminders.save');
+        Route::post('/procurement-reminders/{id}/close', 'close')->whereNumber('id')->name('orders.reminders.close');
+    });
+    Route::middleware('can:admin.orders')->controller(\App\Http\Controllers\ProcurementActionController::class)->name('procurements.')->group(function () {
+        Route::post('/order-fulfillment/sourcing-changes/{change}/decision', 'review')->whereNumber('change')->name('review');
+        Route::post('/order-fulfillment/sourcing/{id}/reassign', 'reassign')->whereNumber('id')->name('reassign');
+        Route::patch('/order-fulfillment/sourcing/{id}/due-date', 'dueDate')->whereNumber('id')->name('due-date');
+        Route::post('/order-fulfillment/sourcing/{id}/comments', 'adminComment')->whereNumber('id')->middleware('throttle:30,1')->name('comment');
+        Route::get('/order-fulfillment/sourcing/{id}/comments/{comment}/file', 'adminFile')->whereNumber(['id', 'comment'])->name('file');
+    });
+    Route::prefix('outbound')->name('outbound.')->controller(\App\Http\Controllers\Admin\FulfilmentController::class)->group(function () {
+        Route::middleware('can:pick-orders')->group(function () {
+            Route::get('/picking', 'picking')->name('picking');
+            Route::post('/orders/{order}/picking', 'createPicking')->whereNumber('order')->name('picking.create');
+            Route::get('/picking/{id}', 'showPicking')->whereNumber('id')->name('picking.show');
+            Route::put('/picking/{id}', 'savePicking')->whereNumber('id')->name('picking.save');
+            Route::get('/packing', 'packing')->name('packing');
+            Route::get('/orders/{order}/packing', 'packForm')->whereNumber('order')->name('packing.create');
+            Route::post('/orders/{order}/packing', 'pack')->whereNumber('order')->name('packing.store');
+            Route::get('/packing/{id}/photo', 'packingPhoto')->whereNumber('id')->name('packing.photo');
+        });
+        Route::post('/picking/{id}/shortage', 'acceptShortage')->whereNumber('id')->middleware('can:admin.orders')->name('picking.shortage');
+        Route::middleware('can:manage-deliveries')->group(function () {
+            Route::get('/deliveries', 'deliveries')->name('deliveries');
+            Route::post('/orders/{order}/delivery', 'createDelivery')->whereNumber('order')->name('deliveries.create');
+            Route::post('/deliveries/{id}/{step}', 'carrierStep')->whereNumber('id')->whereIn('step', ['picked_up', 'delivered'])->name('deliveries.carrier');
+        });
+        Route::get('/orders/{order}/proforma', 'proforma')->whereNumber('order')->middleware('can:view-orders')->name('proforma');
+        Route::get('/orders/{order}/delivery-note', 'deliveryNote')->whereNumber('order')->middleware('can:view-orders')->name('delivery-note');
+    });
+    Route::get('/order-fulfillment', [OrderController::class, 'index'])->middleware('can:view-orders')->name('orders.index');
+    Route::get('/order-fulfillment/export', [OrderController::class, 'export'])->middleware('can:view-orders')->name('orders.export');
+    Route::patch('/order-fulfillment/bulk', [OrderController::class, 'bulk'])->middleware('can:deliver-orders')->name('orders.bulk');
+    Route::get('/order-fulfillment/{order}', [OrderController::class, 'show'])->middleware('can:view-orders')->name('orders.show');
+    Route::patch('/order-fulfillment/{order}', [OrderController::class, 'update'])->middleware('can:deliver-orders')->name('orders.update');
     Route::prefix('pricing-editor')->name('pricing.')->middleware('can:admin.subscriptions')->group(function () {
         Route::get('/', [PricingController::class, 'index'])->name('index');
         Route::get('/plans/create', [PricingController::class, 'planForm'])->name('plans.create');

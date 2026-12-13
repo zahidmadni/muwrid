@@ -7,7 +7,9 @@
         </button>
     </div>
 
-    @if ($platformArea)
+    @if ($courierArea ?? false)
+        @include('layouts.partials.sidebar.courier')
+    @elseif ($platformArea)
         <nav class="side-nav">
             <a href="{{ route('dashboard') }}" title="{{ __('dashboard.overview') }}" aria-label="{{ __('dashboard.overview') }}" @class(['nav-link', 'active' => request()->routeIs('dashboard')])>
                 <x-icon name="grid"/><span>{{ __('dashboard.overview') }}</span>
@@ -28,5 +30,7 @@
     @endif
 
 
-    <div class="sidebar-bottom"><x-sidebar-account :$account :$roleLabel :settings-url="route('admin.account-settings')"/></div>
+    @if ($platformArea || $vendorArea)
+        <div class="sidebar-bottom"><x-sidebar-account :$account :$roleLabel :settings-url="route('admin.account-settings')"/></div>
+    @endif
 </aside>

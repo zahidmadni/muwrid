@@ -43,7 +43,7 @@ return [
         'warehouse' => 'Warehouse',
         'locations' => 'Locations',
         'cities' => 'Cities',
-        '3pl-management' => '3PL Management',
+        'shipping-companies' => 'Shipping Companies',
         'sms-settings' => 'SMS Settings',
         'whatsapp-settings' => 'WhatsApp Settings',
         'mail-settings' => 'Mail Settings',

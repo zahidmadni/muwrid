@@ -1,6 +1,9 @@
 @extends('layouts.admin')
 @section('title', __('dashboard.order_details'))
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/procurement-actions.css') }}?v={{ filemtime(public_path('css/procurement-actions.css')) }}">
+@endpush
 @push('scripts')
     @vite('resources/js/admin-order-details.js')
 @endpush
@@ -9,7 +12,7 @@
 <div id="admin-order-details">
     <div class="page-heading">
         <div>
-            <a class="text-link" href="{{ route('admin.orders.index') }}">{{ __('order-workspace.all_orders') }}</a>
+            <a class="text-link" href="{{ route('orders') }}">{{ __('order-workspace.all_orders') }}</a>
             <h1><bdi>{{ $order->number }}</bdi></h1>
         </div>
         <span class="pill {{ $order->status }}">{{ __(ucfirst($order->status)) }}</span>
@@ -17,6 +20,11 @@
     <p role="status">{{ __('buyer-order-details.loading') }}</p>
     <noscript>{{ __('catalog.javascript_required') }}</noscript>
 </div>
+@include('admin.orders.stock-split')
+@include('admin.orders.outbound')
+@can('admin.orders')
+    @include('admin.orders.sourcing')
+@endcan
 <script type="application/json" id="admin-order-details-config">{!! \Illuminate\Support\Js::encode([
     'labels' => array_replace(__('buyer-order-details'), [
         'vat' => __('dashboard.vat_15'),
@@ -30,9 +38,9 @@
     'csrf' => csrf_token(),
     'currency' => asset('images/saudi-riyal.svg'),
     'currencyLabel' => __('SAR'),
-    'canUpdate' => auth()->user()->can('admin.orders'),
+    'canUpdate' => auth()->user()->can('deliver-orders'),
     'urls' => [
-        'index' => route('admin.orders.index'),
+        'index' => route('orders'),
         'show' => route('admin.orders.show', $order),
         'update' => route('admin.orders.update', $order),
         'print' => route('admin.orders.show', [$order, 'print' => 1, 'dialog' => 1]),

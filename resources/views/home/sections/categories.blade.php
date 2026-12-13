@@ -1,6 +1,6 @@
 @php
     $locale = app()->getLocale();
-    $buyUrl = auth()->check() ? route(auth()->user()->canAccessPlatform() ? 'dashboard' : 'marketplace') : route('register');
+    $buyUrl = auth()->check() ? route(auth()->user()->workspaceRouteName()) : route('register');
     $photographedCategories = ['water', 'tissue', 'box', 'pens', 'cleaner', 'shield', 'grid', 'building', 'coffee'];
     $categoryExamples = [
         'Plastic Products' => 'Storage totes, plastic containers, bins, and lids.',

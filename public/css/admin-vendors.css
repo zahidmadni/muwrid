@@ -79,3 +79,19 @@
 .vendor-list-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .vendor-summary .buyer-dossier { margin-block-end: 16px; }
 .vendor-summary .buyer-membership-bottom { flex-direction: column; align-items: start; gap: 6px; }
+
+/* Vendor history tabs */
+.vh { margin-top:24px; }
+.vh-tabs { display:flex; flex-wrap:wrap; gap:6px; padding:0 16px 12px; border-bottom:1px solid var(--line); }
+.vh-tab { padding:7px 13px; border-radius:999px; font-size:13px; font-weight:600; color:var(--muted); border:1px solid var(--line); background:#fff; text-decoration:none; }
+.vh-tab:hover { color:var(--green); border-color:var(--green); }
+.vh-tab.is-active { background:var(--mint); color:var(--green-dark, var(--green)); border-color:#d5e8d8; }
+.vh-table { width:100%; font-size:13px; }
+.vh-table th { font-size:11px; color:var(--muted); text-align:start; font-weight:600; white-space:nowrap; }
+.vh-table td, .vh-table th { padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+.vh-note { max-inline-size:280px; overflow-wrap:anywhere; }
+.vh-diff { display:flex; flex-wrap:wrap; gap:4px 10px; padding:2px 0; }
+.vh-diff strong { font-weight:600; color:var(--ink); }
+.vh-diff span { color:var(--muted); overflow-wrap:anywhere; }
+.vh-attempt { display:block; font-size:12px; color:var(--muted); }
+.vh-attempt.is-failed { color:#b46950; }

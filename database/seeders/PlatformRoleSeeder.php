@@ -10,6 +10,17 @@ use Spatie\Permission\PermissionRegistrar;
 
 class PlatformRoleSeeder extends Seeder
 {
+    /** Operations permission sets. Created once; later edits on the permission-sets screen are kept. */
+    public static function staffRoles(): void
+    {
+        foreach (PlatformAccess::STAFF_ROLES as $name => [$description, $permissions]) {
+            $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web', 'company_id' => PlatformAccess::TEAM_ID], ['description' => $description]);
+            if ($role->wasRecentlyCreated) {
+                $role->syncPermissions(['admin.access', ...$permissions]);
+            }
+        }
+    }
+
     public function run(PlatformAccess $access): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -24,6 +35,7 @@ class PlatformRoleSeeder extends Seeder
                     $role->syncPermissions(['admin.access', ...$permissions]);
                 }
             }
+            self::staffRoles();
         });
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

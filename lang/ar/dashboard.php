@@ -645,4 +645,10 @@ return [
     'banner_order_updated' => 'تم تحديث ترتيب اللافتات.',
     'banner_order_save_failed' => 'تعذر حفظ ترتيب اللافتات. أعد تحميل الصفحة وحاول مرة أخرى.',
     'banner_order_changed_reload_and_try_again' => 'تغيرت قائمة اللافتات. أعد تحميل الصفحة قبل إعادة الترتيب.',
+    'profile_photo' => 'الصورة الشخصية',
+    'profile_photo_hint' => 'JPG أو PNG أو WebP، بحد أقصى 2 ميغابايت.',
+    'upload_photo' => 'رفع صورة',
+    'remove_photo' => 'إزالة الصورة',
+    'profile_photo_updated' => 'تم تحديث صورتك الشخصية.',
+    'profile_photo_removed' => 'تمت إزالة صورتك الشخصية.',
 ];

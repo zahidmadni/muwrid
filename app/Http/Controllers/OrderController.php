@@ -90,6 +90,7 @@ class OrderController extends Controller
         $changed = DB::transaction(function () use ($order, $data) {
             $changed = Order::whereKey($order->id)->where('status', 'pending')->update(['status' => $data['status']]);
             if ($changed) {
+                app(\App\Services\ProcurementReminders::class)->closeOrder($order->fresh());
                 AdminAction::record('order.status_updated', $order, 'Order '.$order->number.' changed from pending to '.$data['status'].'.', [
                     'before' => 'pending', 'after' => $data['status'],
                 ]);

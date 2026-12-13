@@ -35,7 +35,7 @@
                 <tbody>
                     @forelse($roles as $role)
                         <tr>
-                            <td><strong>{{ $role->name }}</strong></td>
+                            <td><strong>{{ \App\Support\UiText::role($role->name) }}</strong></td>
                             <td>{{ $role->description ?: '—' }}</td>
                             <td>{{ $role->users_count }}</td>
                             <td>

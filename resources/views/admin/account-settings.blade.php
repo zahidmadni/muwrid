@@ -6,6 +6,7 @@
 <div class="admin-form-grid">
     <section class="panel panel-body">
         <h2 class="admin-form-title">{{ __('dashboard.account_information') }}</h2>
+        <x-avatar-upload :upload-url="route('admin.account-settings.avatar')" :remove-url="route('admin.account-settings.avatar.remove')"/>
         <form method="POST" action="{{ route('admin.account-settings.update') }}" class="form-stack">
             @csrf
             @method('PATCH')

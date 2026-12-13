@@ -69,4 +69,10 @@ return [
     'save' => 'حفظ',
     'saved' => 'تم حفظ التغييرات.',
     'deleted' => 'تم حذف السجل.',
+    'empty_shipping-companies' => 'لم تتم إضافة أي شركات شحن.',
+    'edit_shipping-companies' => 'تعديل شركة الشحن',
+    'no_matches_shipping-companies' => 'لا توجد شركات شحن تطابق البحث أو عوامل التصفية.',
+    'table_tracking_url' => 'رابط التتبع',
+    'tracking_url_pattern' => 'رابط التتبع (استخدم {number} مكان رقم الشحنة)',
+    'shipping_company_in_use' => 'لدى شركة الشحن هذه عمليات استلام مسندة. قم بإيقافها بدلاً من حذفها.',
 ];

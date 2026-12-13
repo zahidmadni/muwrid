@@ -27,7 +27,8 @@ class ProductController extends Controller
 
     public function inventory()
     {
-        $products = Product::query()->orderBy('name')->orderBy('id')->paginate(20);
+        $products = Product::query()->withSum(['reservations as reserved_quantity' => fn ($reserved) => $reserved->where('status', 'reserved')], 'quantity')
+            ->orderBy('name')->orderBy('id')->paginate(20);
 
         return view('admin.inventory.index', ['section' => 'inventory_list', 'products' => $products]);
     }
@@ -81,6 +82,26 @@ class ProductController extends Controller
         return $request->expectsJson()
             ? new CatalogProductResource($product)
             : view('admin.catalog.product-details', compact('product'));
+    }
+
+    public function detailsPage(Request $request, Product $product)
+    {
+        $page = app(\App\Services\BuyerMarketplace::class)->details($product->id, false, $request->user(), true);
+        $page['labels'] = __('buyer-marketplace');
+        $page['art'] = app(\App\Services\BuyerMarketplace::class)->fallbackArt();
+        $page['cart'] = null;
+        $page['canBuy'] = false;
+        $page['url'] = route('admin.products.index');
+        $page['cartUrl'] = null;
+        $page['cartRemoveUrl'] = null;
+        $page['csrf'] = csrf_token();
+        $page['currency'] = asset('images/saudi-riyal.svg');
+        $page['locale'] = app()->isLocale('ar') ? 'ar-SA' : 'en-SA';
+        $page['product']['editUrl'] = $request->user()->can('catalog.products.edit')
+            ? route('admin.products.edit', $product)
+            : null;
+
+        return view('dashboard.buyer-marketplace', ['config' => $page]);
     }
 
     public function store(SaveCatalogProduct $request)

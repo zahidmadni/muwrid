@@ -10,7 +10,10 @@
     @if($buyers)
         <a href="{{ route('admin.users.create') }}" class="btn btn-primary"><x-icon name="plus" size="17"/> {{ __('platform-access.add_buyer') }}</a>
     @elseif(auth()->user()->can('permissions.manage'))
-        <a href="{{ route('admin.platform-roles.index') }}" class="btn btn-secondary">{{ __('dashboard.platform_roles') }}</a>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <a href="{{ route('admin.platform-roles.index') }}" class="btn btn-secondary">{{ __('dashboard.platform_roles') }}</a>
+            <a href="{{ route('admin.users.create-staff') }}" class="btn btn-primary"><x-icon name="plus" size="17"/> {{ __('platform-access.add_staff') }}</a>
+        </div>
     @endif
 </div>
 <form method="GET" class="market-filters admin-filters">
@@ -45,7 +48,7 @@
                 <tr>
                     <td>
                         <a href="{{ route($buyers ? 'admin.buyers.show' : 'admin.users.edit', $member) }}" class="table-person admin-user-cell">
-                            <span class="avatar">{{ $member->initials() }}</span>
+                            <span class="avatar"><x-user-avatar :user="$member"/></span>
                             <span><strong>{{ $member->name }}</strong><small>{{ $member->email }}</small></span>
                         </a>
                     </td>

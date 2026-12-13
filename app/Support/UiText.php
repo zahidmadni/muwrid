@@ -14,7 +14,7 @@ class UiText
     {
         $name ??= 'Member';
 
-        return in_array($name, ['Admin', 'Owner', 'Manager', 'Buyer', 'Viewer', 'Member', 'Platform Admin'], true) ? __($name) : $name;
+        return in_array($name, ['Admin', 'Owner', 'Manager', 'Buyer', 'Viewer', 'Member', 'Platform Admin', 'Courier'], true) ? __($name) : $name;
     }
 
     public static function action(string $action): string

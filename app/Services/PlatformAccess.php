@@ -34,16 +34,34 @@ class PlatformAccess
 
     public const SUBSCRIPTIONS = ['subscriptions.renew', 'subscriptions.change-plan'];
 
+    /** Read-only order access, and moving approved orders through shipping and delivery only. */
+    public const ORDERS = ['orders.view', 'orders.deliver'];
+
+    /** Permission sets seeded for operations staff (vendor requirements §2). admin.access is added to each. */
+    public const STAFF_ROLES = [
+        'Product Admin' => ['Manages the catalogue and approves vendor products.', [...self::CATALOG, ...self::PRODUCT_WORKFLOW]],
+        'Procurement Admin' => ['Handles orders, vendor procurement requests, changes and reassignment.', ['admin.orders']],
+        'Pickup Admin' => ['Assigns vendor pickups to couriers and follows them up.', ['pickups.manage']],
+        'Warehouse Manager' => ['Receives goods, manages quarantine and vendor returns, and sees stock.', ['warehouse.receive', 'catalog.products.view']],
+        'Warehouse Staff' => ['Receives goods at the warehouse (GRN).', ['warehouse.receive']],
+        'Delivery Admin' => ['Sees orders and marks them shipped and delivered.', ['orders.view', 'orders.deliver']],
+        'Finance' => ['Read-only access to orders and their amounts.', ['orders.view']],
+        'Customer Service' => ['Read-only access to order status for customer questions.', ['orders.view']],
+    ];
+
     public const PERMISSIONS = [
         'admin.access', 'admin.view', 'admin.users', 'admin.products', 'admin.roles',
         'admin.orders', 'admin.subscriptions', 'permissions.manage', 'homepage.manage',
-        'inquiries.manage', ...self::CATALOG, ...self::SUBSCRIPTIONS, ...self::PRODUCT_WORKFLOW,
+        'inquiries.manage', 'pickups.collect', 'pickups.manage', 'warehouse.receive', ...self::ORDERS, ...self::CATALOG, ...self::SUBSCRIPTIONS, ...self::PRODUCT_WORKFLOW,
     ];
 
     public const DELEGABLE = [
         'Website' => ['homepage.manage', 'inquiries.manage'],
         'Catalog' => [...self::CATALOG, ...self::PRODUCT_WORKFLOW],
         'Subscriptions' => self::SUBSCRIPTIONS,
+        'platform-access.orders_group' => ['admin.orders', ...self::ORDERS],
+        'pickups.title' => ['pickups.collect', 'pickups.manage'],
+        'receiving.title' => ['warehouse.receive'],
     ];
 
     public function registerPermissions(array $permissions = self::PERMISSIONS): void

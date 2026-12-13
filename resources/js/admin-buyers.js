@@ -36,7 +36,7 @@ const Icon = {
 
 const Person = {
     props: ['row'],
-    template: `<a :href="row.summary" class="ba-person"><span class="ba-avatar">{{ row.initials }}</span>
+    template: `<a :href="row.summary" class="ba-person"><span class="ba-avatar"><img v-if="row.avatar" :src="row.avatar" alt=""><template v-else>{{ row.initials }}</template></span>
         <span><strong><bdi>{{ row.name }}</bdi></strong><small><bdi>{{ row.email }}</bdi></small></span></a>`,
 };
 
