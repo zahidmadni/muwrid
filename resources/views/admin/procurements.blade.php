@@ -4,7 +4,7 @@
     <link rel="stylesheet" href="{{ asset('css/procurements.css') }}?v={{ filemtime(public_path('css/procurements.css')) }}">
 @endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
+@php($zone = config('app.timezone'))
 @php($locale = app()->getLocale())
 @php($whatsapp = (bool) config('procurement.whatsapp.enabled'))
 @php($groups = [
@@ -179,7 +179,7 @@
                                     <span class="proc-badge is-pending">{{ __('order-workspace.statuses.pending') }}</span>
                                 @endif
                                 @if($at = $task->closed_at ?? $task->escalated_at)
-                                    <small class="proc-time"><x-icon name="calendar" size="12"/><bdi>{{ $at->timezone($zone)->format('Y-m-d H:i') }}</bdi></small>
+                                    <small class="proc-time"><x-icon name="calendar" size="12"/><bdi>{{ $at->format('Y-m-d H:i') }}</bdi></small>
                                 @endif
                             </td>
                             <td data-label="{{ __('procurement.activity') }}">
@@ -196,16 +196,16 @@
                                                     <strong>{{ $notice->sequence ? __('procurement.reminder',['count'=>$notice->sequence]) : __('procurement.new') }}</strong>
                                                     <span class="proc-state is-{{ $notice->state }}">{{ \Illuminate\Support\Facades\Lang::has('procurement.states.'.$notice->state) ? __('procurement.states.'.$notice->state) : $notice->state }}</span>
                                                 </div>
-                                                <small class="proc-time"><bdi>{{ $notice->created_at->timezone($zone)->format('Y-m-d H:i') }}</bdi></small>
+                                                <small class="proc-time"><bdi>{{ $notice->created_at->format('Y-m-d H:i') }}</bdi></small>
                                                 @foreach($notice->attemptsLog as $attempt)
                                                     <div class="proc-attempt">
                                                         <x-icon name="phone" size="12"/>
-                                                        <bdi>{{ $attempt->created_at->timezone($zone)->format('Y-m-d H:i') }}</bdi> · WhatsApp ·
+                                                        <bdi>{{ $attempt->created_at->format('Y-m-d H:i') }}</bdi> · WhatsApp ·
                                                         <span class="proc-state is-{{ $attempt->state }}">{{ \Illuminate\Support\Facades\Lang::has('procurement.states.'.$attempt->state) ? __('procurement.states.'.$attempt->state) : $attempt->state }}</span>
                                                         @if($attempt->error)<span class="proc-attempt-error">{{ $attempt->error }}</span>@endif
                                                     </div>
                                                 @endforeach
-                                                @if($notice->retry_at)<small class="proc-next"><x-icon name="refresh" size="12"/>{{ __('procurement.next') }} <bdi>{{ $notice->retry_at->timezone($zone)->format('Y-m-d H:i') }}</bdi></small>@endif
+                                                @if($notice->retry_at)<small class="proc-next"><x-icon name="refresh" size="12"/>{{ __('procurement.next') }} <bdi>{{ $notice->retry_at->format('Y-m-d H:i') }}</bdi></small>@endif
                                             </li>
                                         @endforeach
                                     </ol>

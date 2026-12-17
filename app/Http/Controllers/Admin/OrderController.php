@@ -255,10 +255,10 @@ class OrderController extends Controller
         }
         if (isset($filters['date_from'])) {
             // Dates are picked as days in the business time zone; created_at is stored in UTC.
-            $query->where('created_at', '>=', CarbonImmutable::parse($filters['date_from'], config('app.default_timezone'))->startOfDay()->utc());
+            $query->where('created_at', '>=', CarbonImmutable::parse($filters['date_from'])->startOfDay());
         }
         if (isset($filters['date_to'])) {
-            $query->where('created_at', '<', CarbonImmutable::parse($filters['date_to'], config('app.default_timezone'))->addDay()->startOfDay()->utc());
+            $query->where('created_at', '<', CarbonImmutable::parse($filters['date_to'])->addDay()->startOfDay());
         }
         foreach (['amount_min' => '>=', 'amount_max' => '<='] as $field => $operator) {
             if (isset($filters[$field])) {

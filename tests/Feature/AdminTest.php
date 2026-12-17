@@ -405,15 +405,15 @@ class AdminTest extends TestCase
     {
         $admin = $this->admin();
         $buyer = $this->owner();
-        // Riyadh is UTC+3: 22:30 UTC on the 14th is 01:30 on the 15th in Riyadh.
+        // Stored times are wall times in the app's time zone: a day runs from 00:00 to 23:59.
         $early = $this->order($buyer);
-        $early->forceFill(['created_at' => '2026-12-14 22:30:00'])->save();
+        $early->forceFill(['created_at' => '2026-12-15 01:30:00'])->save();
         $before = $this->order($buyer);
-        $before->forceFill(['created_at' => '2026-12-14 20:59:00'])->save();
+        $before->forceFill(['created_at' => '2026-12-14 23:59:00'])->save();
         $late = $this->order($buyer);
-        $late->forceFill(['created_at' => '2026-12-15 20:59:00'])->save();
+        $late->forceFill(['created_at' => '2026-12-15 23:59:00'])->save();
         $next = $this->order($buyer);
-        $next->forceFill(['created_at' => '2026-12-15 21:00:00'])->save();
+        $next->forceFill(['created_at' => '2026-12-16 00:00:00'])->save();
 
         $ids = fn (string $query) => collect($this->actingAs($admin)->getJson('/en/order-fulfillment?'.$query)->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
         $this->assertSame([$early->id, $late->id], $ids('date_from=2026-12-15&date_to=2026-12-15'));

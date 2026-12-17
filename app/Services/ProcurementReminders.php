@@ -75,7 +75,7 @@ class ProcurementReminders
 
     private function insideWindow(object $settings): bool
     {
-        $time = now(config('procurement.timezone'))->format('H:i');
+        $time = now()->format('H:i');
         $start = $settings->window_start;
         $end = $settings->window_end;
 

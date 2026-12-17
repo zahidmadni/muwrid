@@ -5,7 +5,6 @@
 @endpush
 @section('content')
 @php($origin = $pickup->origin)
-@php($zone = config('procurement.timezone'))
 <div class="pickup-page">
     <a class="text-link" href="{{ route('pickups.index') }}">{{ __('pickups.title') }}</a>
     <header class="pickup-id">
@@ -35,7 +34,7 @@
     @if($manage && $pickup->reassign_requested_at)
         @php($ask = $pickup->events->where('type', 'reassign_requested')->last())
         <div class="pickup-alert" role="alert">
-            <strong>{{ __('pickups.alert.reassign', ['name' => $pickup->courier?->name ?? '—', 'time' => $pickup->reassign_requested_at->timezone($zone)->translatedFormat('d M Y · H:i')]) }}</strong>
+            <strong>{{ __('pickups.alert.reassign', ['name' => $pickup->courier?->name ?? '—', 'time' => $pickup->reassign_requested_at->translatedFormat('d M Y · H:i')]) }}</strong>
             @if($ask?->note)<p dir="auto">{{ $ask->note }}</p>@endif
             <small>{{ __('pickups.alert.fix') }}</small>
         </div>
@@ -60,7 +59,7 @@
                         @if($manage)<a class="text-link" href="{{ route('admin.orders.show', $pickup->order_id) }}"><bdi>{{ $pickup->order->number }}</bdi></a>@else<bdi>{{ $pickup->order->number }}</bdi>@endif
                     </dd></div>
                     @if($pickup->receiver_name)
-                    <div><dt>{{ __('fulfilment.received_by_label') }}</dt><dd>{{ $pickup->receiver_name }}@if($pickup->delivered_at) · {{ $pickup->delivered_at->timezone($zone)->translatedFormat('d M Y · H:i') }}@endif</dd></div>
+                    <div><dt>{{ __('fulfilment.received_by_label') }}</dt><dd>{{ $pickup->receiver_name }}@if($pickup->delivered_at) · {{ $pickup->delivered_at->translatedFormat('d M Y · H:i') }}@endif</dd></div>
                     @endif
                     @endif
                     @if($pickup->vendorReturn)
@@ -75,7 +74,7 @@
                     </dd></div>
                     @endif
                     <div><dt>{{ __('pickups.sla') }}</dt><dd>{{ $pickup->sla_minutes ?? '—' }}</dd></div>
-                    <div><dt>{{ __('pickups.target') }}</dt><dd>{{ $pickup->due_at?->timezone($zone)->translatedFormat('d M Y · H:i T') ?? __('pickups.no_sla') }}</dd></div>
+                    <div><dt>{{ __('pickups.target') }}</dt><dd>{{ $pickup->due_at?->translatedFormat('d M Y · H:i T') ?? __('pickups.no_sla') }}</dd></div>
                 </dl>
                 @if($pickup->instructions)
                     <h3 style="margin-top:16px">{{ __('pickups.instructions') }}</h3>
@@ -178,7 +177,7 @@
                         <div><dt>{{ __('pickups.driver') }}</dt><dd>{{ $pickup->courier?->name ?? '—' }}</dd></div>
                     @endif
                     @if($pickup->assigned_at)
-                        <div><dt>{{ __('pickups.assigned_at') }}</dt><dd>{{ $pickup->assigned_at->timezone($zone)->translatedFormat('d M Y · H:i T') }}</dd></div>
+                        <div><dt>{{ __('pickups.assigned_at') }}</dt><dd>{{ $pickup->assigned_at->translatedFormat('d M Y · H:i T') }}</dd></div>
                     @endif
                 </dl>
                 @if($manage && in_array($pickup->status, ['unassigned', 'assigned', 'accepted', 'exception'], true))

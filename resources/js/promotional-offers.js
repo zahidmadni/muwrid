@@ -23,6 +23,14 @@ const currency = new Intl.NumberFormat(config.locale, { style: 'currency', curre
 const numbers = new Intl.NumberFormat(config.locale);
 const timeZone = config.timezone;
 const dates = new Intl.DateTimeFormat(config.locale, { dateStyle: 'medium', timeStyle: 'short', timeZone });
+const zoneParts = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+// A datetime-local value ("2026-12-20T10:00") read as wall time in config.timezone.
+function zonedInstant(value) {
+    const guess = new Date(value + 'Z');
+    const p = Object.fromEntries(zoneParts.formatToParts(guess).map(part => [part.type, part.value]));
+    const offset = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - guess.getTime();
+    return new Date(guess.getTime() - offset);
+}
 function localDate(value) {
     return value ? new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
         .format(new Date(value)).replace(' ', 'T') : '';
@@ -136,7 +144,7 @@ const Workspace = {
             delete data.id;
             delete data.status;
             for (const key of ['starts_at', 'ends_at']) {
-                data[key] = data[key] ? new Date(data[key] + '+03:00').toISOString() : null;
+                data[key] = data[key] ? zonedInstant(data[key]).toISOString() : null;
             }
             for (const key of Object.keys(data.rules)) {
                 if (typeof data.rules[key] === 'boolean') continue;

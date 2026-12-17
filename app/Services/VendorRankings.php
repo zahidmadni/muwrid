@@ -59,7 +59,7 @@ class VendorRankings
         $passed = 0;
         $total = 0;
         foreach ($tasks as $task) {
-            $due = CarbonImmutable::parse($task->requested_fulfillment_date->toDateString(), config('procurement.timezone'))->endOfDay();
+            $due = CarbonImmutable::parse($task->requested_fulfillment_date->toDateString())->endOfDay();
             $ready = $task->pickups_min_created_at ? CarbonImmutable::parse($task->pickups_min_created_at) : null;
             if (! $ready && $due->isFuture()) {
                 continue;

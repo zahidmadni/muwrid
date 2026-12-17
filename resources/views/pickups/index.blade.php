@@ -4,7 +4,6 @@
     @include('pickups.styles')
 @endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 @php($locale = app()->getLocale())
 <div class="pickup-page pk-index">
     <header class="pk-hero">
@@ -51,7 +50,7 @@
                                     @if($pickup->due_at)
                                         <span @class(['pk-due', 'is-overdue' => $overdue])>
                                             <x-icon name="clock"/>
-                                            <span>{{ $pickup->due_at->timezone($zone)->translatedFormat('d M Y · H:i') }}</span>
+                                            <span>{{ $pickup->due_at->translatedFormat('d M Y · H:i') }}</span>
                                         </span>
                                     @else
                                         <span class="pk-muted">{{ __('pickups.no_sla') }}</span>

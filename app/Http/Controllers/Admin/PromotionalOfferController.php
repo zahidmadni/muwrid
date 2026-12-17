@@ -30,7 +30,7 @@ final class PromotionalOfferController extends Controller
         if (! $request->expectsJson()) {
             return view('admin.catalog.promotional-offers', ['config' => [
                 'url' => route('admin.promotional-offers.index'),
-                'csrf' => csrf_token(), 'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA', 'timezone' => config('app.default_timezone'),
+                'csrf' => csrf_token(), 'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA', 'timezone' => config('app.timezone'),
                 'labels' => __('promotional-offers'), 'marketLabels' => __('buyer-marketplace'),
                 'currency' => asset('images/saudi-riyal.svg'),
                 'types' => PromotionalOffer::TYPES, 'statuses' => self::STATUSES,
@@ -54,8 +54,8 @@ final class PromotionalOfferController extends Controller
             ->when($filters['q'] ?? null, fn ($query, $term) => $query->matchingCatalogText($term))
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->withStatus($status))
-            ->when($filters['from'] ?? null, fn ($query, $date) => $query->where('ends_at', '>=', \Illuminate\Support\Carbon::parse($date, config('app.default_timezone'))->startOfDay()->utc()))
-            ->when($filters['to'] ?? null, fn ($query, $date) => $query->where('starts_at', '<=', \Illuminate\Support\Carbon::parse($date, config('app.default_timezone'))->endOfDay()->utc()));
+            ->when($filters['from'] ?? null, fn ($query, $date) => $query->where('ends_at', '>=', \Illuminate\Support\Carbon::parse($date)->startOfDay()))
+            ->when($filters['to'] ?? null, fn ($query, $date) => $query->where('starts_at', '<=', \Illuminate\Support\Carbon::parse($date)->endOfDay()));
 
         return response()->json([
             'offers' => $query->latest('id')->paginate(15)->through($this->row(...)),
@@ -329,7 +329,7 @@ final class PromotionalOfferController extends Controller
             }
         }
         foreach (['starts_at', 'ends_at'] as $date) {
-            $fields[$date] = isset($fields[$date]) ? \Illuminate\Support\Carbon::parse($fields[$date])->utc() : null;
+            $fields[$date] = isset($fields[$date]) ? \Illuminate\Support\Carbon::parse($fields[$date])->setTimezone(config('app.timezone')) : null;
         }
 
         return $fields;

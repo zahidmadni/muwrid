@@ -1,7 +1,6 @@
 <?php
 
 return [
-    'timezone' => env('DEFAULT_TIMEZONE', env('PROCUREMENT_TIMEZONE', 'Asia/Riyadh')),
     'whatsapp' => [
         'enabled' => env('PROCUREMENT_WHATSAPP_ENABLED', false),
         'version' => env('WHATSAPP_GRAPH_VERSION'),

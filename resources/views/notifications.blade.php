@@ -69,7 +69,7 @@
                         </div>
                         <div class="inbox-meta">
                             <span>{{ $admin ? (app()->getLocale() === 'ar' ? $task->vendor->name_ar : $task->vendor->name_en) : ($task->reminders ? __('procurement.reminder',['count'=>$task->reminders]) : __('procurement.new')) }}</span>
-                            <time datetime="{{ $stamp->toAtomString() }}" title="{{ $stamp->copy()->timezone(config('procurement.timezone'))->translatedFormat('d M Y H:i') }}">{{ $stamp->diffForHumans() }}</time>
+                            <time datetime="{{ $stamp->toAtomString() }}" title="{{ $stamp->copy()->translatedFormat('d M Y H:i') }}">{{ $stamp->diffForHumans() }}</time>
                         </div>
                         @unless($admin)
                             @php
@@ -83,7 +83,7 @@
                                 <summary>{{ __('inbox.history') }} ({{ $task->notices->count() }})</summary>
                                 @foreach($task->notices as $notice)
                                     <div>{{ $notice->sequence ? __('procurement.reminder',['count'=>$notice->sequence]) : __('procurement.new') }}
-                                        <time>{{ $notice->created_at->timezone(config('procurement.timezone'))->translatedFormat('d M · H:i') }}</time>
+                                        <time>{{ $notice->created_at->translatedFormat('d M · H:i') }}</time>
                                     </div>
                                 @endforeach
                             </details>

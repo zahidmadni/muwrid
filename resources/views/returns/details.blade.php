@@ -1,5 +1,4 @@
 {{-- Lines, evidence and history, shared by the admin and vendor pages. $fileRoute names the file download route. --}}
-@php($zone = config('procurement.timezone'))
 <section class="panel">
     <h2><x-icon name="box"/>{{ __('returns.lines') }}</h2>
     <div class="table-wrap">
@@ -64,7 +63,7 @@
             <li @class(['is-rejected' => $event->to_status === 'rejected'])>
                 <div class="pickup-timeline-head">
                     <strong>{{ __('returns.status.'.$event->to_status) }}</strong>
-                    <time datetime="{{ $event->created_at->toAtomString() }}">{{ $event->created_at->timezone($zone)->translatedFormat('d M Y · H:i') }}</time>
+                    <time datetime="{{ $event->created_at->toAtomString() }}">{{ $event->created_at->translatedFormat('d M Y · H:i') }}</time>
                 </div>
                 <small>{{ $event->user?->name ?? '—' }}@if($event->from_status) · {{ __('returns.status.'.$event->from_status) }} → {{ __('returns.status.'.$event->to_status) }}@endif</small>
                 @if($event->note)<p class="pickup-notes" dir="auto">{{ $event->note }}</p>@endif

@@ -74,7 +74,8 @@ class ProcurementRemindersTest extends TestCase
     public function test_window_escalation_limit_expiry_and_admin_controls(): void
     {
         config(['procurement.whatsapp.enabled' => false]);
-        $this->travelTo(now()->setTime(0, 0));
+        // now() is in the app time zone: the 06:00 window opens three hours later.
+        $this->travelTo(now()->setTime(3, 0));
         $task = $this->purchase()->procurements()->firstOrFail();
         $this->actingAs($task->vendor->account)->get('/en/procurement-reminders')->assertForbidden();
         $admin = User::factory()->create();
@@ -179,7 +180,7 @@ class ProcurementRemindersTest extends TestCase
     {
         $this->whatsapp();
         Http::fake();
-        $this->travelTo(now()->setTime(12, 0));
+        $this->travelTo(now()->setTime(15, 0));
         DB::table('procurement_settings')->update(['window_start' => '22:00', 'window_end' => '06:00']);
         $task = $this->purchase()->procurements()->firstOrFail();
         $task->vendor->update(['whatsapp' => null]);

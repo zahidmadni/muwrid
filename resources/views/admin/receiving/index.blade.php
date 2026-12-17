@@ -5,7 +5,6 @@
     <link rel="stylesheet" href="{{ asset('css/receiving.css') }}?v={{ filemtime(public_path('css/receiving.css')) }}">
 @endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 @php($locale = app()->getLocale())
 <div class="pickup-page pk-index grn-page">
     <header class="pk-hero">
@@ -25,7 +24,7 @@
                         <span>
                             <strong><bdi>{{ $pickup->number }}</bdi></strong>
                             <small>{{ $pickup->origin['name_'.$locale] ?? '—' }} · <bdi>{{ $pickup->procurement?->order?->number }}</bdi>
-                                @if($pickup->delivered_at) · {{ $pickup->delivered_at->timezone($zone)->translatedFormat('d M · H:i') }}@endif</small>
+                                @if($pickup->delivered_at) · {{ $pickup->delivered_at->translatedFormat('d M · H:i') }}@endif</small>
                         </span>
                         <form method="post" action="{{ route('admin.inbound.receiving-notes.start', $pickup->id) }}">
                             @csrf
@@ -88,7 +87,7 @@
                             <td data-label="{{ __('procurement.vendor') }}">{{ $note->vendor ? ($locale === 'ar' ? $note->vendor->name_ar : $note->vendor->name_en) : '—' }}</td>
                             <td data-label="{{ __('dashboard.status') }}"><span class="pickup-state pk-state grn-{{ $note->status }}">{{ __('receiving.status.'.$note->status) }}</span></td>
                             <td data-label="{{ __('receiving.received_by') }}">{{ $note->receiver?->name ?? '—' }}</td>
-                            <td data-label="{{ __('receiving.date') }}">{{ ($note->completed_at ?? $note->created_at)->timezone($zone)->translatedFormat('d M Y · H:i') }}</td>
+                            <td data-label="{{ __('receiving.date') }}">{{ ($note->completed_at ?? $note->created_at)->translatedFormat('d M Y · H:i') }}</td>
                             <td class="pk-go" aria-hidden="true"><x-icon name="chevron"/></td>
                         </tr>
                     @endforeach

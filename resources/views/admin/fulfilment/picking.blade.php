@@ -2,7 +2,6 @@
 @section('title', __('fulfilment.picking'))
 @push('styles')@include('admin.fulfilment._styles')@endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 <div class="pickup-page pk-index grn-page ob-page">
     @include('admin.fulfilment._head', ['icon' => 'box', 'title' => __('fulfilment.picking'), 'subtitle' => __('fulfilment.picking_sub'), 'count' => $tasks->total()])
     @include('admin.fulfilment._ready', ['orders' => $ready, 'icon' => 'check', 'heading' => __('fulfilment.ready_to_pick'),
@@ -37,7 +36,7 @@
                             <td data-label="{{ __('dashboard.order') }}"><span class="pk-chip"><bdi>{{ $task->order?->number }}</bdi></span></td>
                             <td data-label="{{ __('dashboard.status') }}"><span class="pickup-state pk-state ob-{{ $task->status }}">{{ __('fulfilment.status.'.$task->status) }}</span></td>
                             <td data-label="{{ __('fulfilment.progress') }}"><bdi>{{ (int) $task->lines_sum_picked }} / {{ (int) $task->lines_sum_quantity }}</bdi></td>
-                            <td data-label="{{ __('receiving.date') }}">{{ $task->created_at->timezone($zone)->translatedFormat('d M Y · H:i') }}</td>
+                            <td data-label="{{ __('receiving.date') }}">{{ $task->created_at->translatedFormat('d M Y · H:i') }}</td>
                             <td class="pk-go" aria-hidden="true"><x-icon name="chevron"/></td>
                         </tr>
                     @endforeach

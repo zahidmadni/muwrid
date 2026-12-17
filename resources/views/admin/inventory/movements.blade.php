@@ -5,7 +5,6 @@
     <link rel="stylesheet" href="{{ asset('css/receiving.css') }}?v={{ filemtime(public_path('css/receiving.css')) }}">
 @endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 <div class="pickup-page pk-index grn-page">
     <header class="pk-hero">
         <span class="pk-hero-icon"><x-icon name="transfer"/></span>
@@ -44,7 +43,7 @@
                     <tbody>
                     @foreach($movements as $movement)
                         <tr class="pk-row">
-                            <td data-label="{{ __('receiving.date') }}">{{ $movement->created_at?->timezone($zone)->translatedFormat('d M Y · H:i') }}</td>
+                            <td data-label="{{ __('receiving.date') }}">{{ $movement->created_at?->translatedFormat('d M Y · H:i') }}</td>
                             <td data-label="{{ __('buyer-order-details.product') }}">{{ $movement->product?->name ?? '—' }}</td>
                             <td data-label="{{ __('buyer-order-details.sku') }}"><bdi>{{ $movement->product?->sku ?? '—' }}</bdi></td>
                             <td data-label="{{ __('receiving.location') }}"><bdi>{{ $movement->location ? trim(($movement->location->warehouse?->code ? $movement->location->warehouse->code.' / ' : '').$movement->location->code) : '—' }}</bdi></td>

@@ -10,7 +10,7 @@
         if ($end > $offset) $stops[] = "$colors[$i] $offset% ".($end - .35)."%, transparent ".($end - .35)."% $end%";
         $offset = $end;
     }
-    $zone = config('procurement.timezone');
+    $zone = config('app.timezone');
     $fields = ['accepted_at','ready_at','accepted','fulfilled','received','correct','rejected','issues','resolved'];
 @endphp
 <section id="vendor-performance" class="vp">

@@ -5,7 +5,6 @@
     <link rel="stylesheet" href="{{ asset('css/receiving.css') }}?v={{ filemtime(public_path('css/receiving.css')) }}">
 @endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 @php($locale = app()->getLocale())
 @php($done = $note->isCompleted())
 <div class="pickup-page grn-page grn-show">
@@ -36,7 +35,7 @@
             <div><dt>{{ __('procurement.vendor') }}</dt><dd>{{ $note->vendor ? ($locale === 'ar' ? $note->vendor->name_ar : $note->vendor->name_en) : '—' }}</dd></div>
             <div><dt>{{ __('receiving.warehouse') }}</dt><dd>{{ $note->warehouse ? $note->warehouse->name.' · '.$note->warehouse->code : '—' }}</dd></div>
             <div><dt>{{ __('receiving.received_by') }}</dt><dd>{{ $note->receiver?->name ?? '—' }}</dd></div>
-            <div><dt>{{ __('receiving.date') }}</dt><dd>{{ ($note->completed_at ?? $note->created_at)->timezone($zone)->translatedFormat('d M Y · H:i T') }}</dd></div>
+            <div><dt>{{ __('receiving.date') }}</dt><dd>{{ ($note->completed_at ?? $note->created_at)->translatedFormat('d M Y · H:i T') }}</dd></div>
         </dl>
     </section>
 

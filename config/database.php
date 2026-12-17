@@ -59,6 +59,8 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // The DB session uses the app's time zone, as a fixed offset (named zones need MySQL's tz tables).
+            'timezone' => \Carbon\CarbonImmutable::now(env('DEFAULT_TIMEZONE', 'Asia/Riyadh'))->format('P'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
@@ -79,6 +81,8 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // The DB session uses the app's time zone, as a fixed offset (named zones need MySQL's tz tables).
+            'timezone' => \Carbon\CarbonImmutable::now(env('DEFAULT_TIMEZONE', 'Asia/Riyadh'))->format('P'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

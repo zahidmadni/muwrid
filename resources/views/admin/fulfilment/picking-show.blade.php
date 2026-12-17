@@ -3,7 +3,6 @@
 @push('styles')@include('admin.fulfilment._styles')@endpush
 @push('scripts')<script src="{{ asset('js/picking.js') }}?v={{ filemtime(public_path('js/picking.js')) }}" defer></script>@endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 @php($editable = in_array($task->status, ['open', 'short'], true) && in_array($task->order->status, \App\Services\OutboundFulfilment::OPEN, true))
 <div class="pickup-page grn-page grn-show ob-page">
     <a class="text-link" href="{{ route('admin.outbound.picking') }}">{{ __('fulfilment.picking') }}</a>
@@ -67,8 +66,8 @@
     </form>
     <section class="panel">
         <dl class="grn-meta pickup-meta">
-            <div><dt>{{ __('fulfilment.created_by') }}</dt><dd>{{ $task->creator?->name ?? '—' }} · {{ $task->created_at->timezone($zone)->translatedFormat('d M Y · H:i') }}</dd></div>
-            @if($task->completed_at)<div><dt>{{ __('fulfilment.completed_by') }}</dt><dd>{{ $task->completer?->name ?? '—' }} · {{ $task->completed_at->timezone($zone)->translatedFormat('d M Y · H:i') }}</dd></div>@endif
+            <div><dt>{{ __('fulfilment.created_by') }}</dt><dd>{{ $task->creator?->name ?? '—' }} · {{ $task->created_at->translatedFormat('d M Y · H:i') }}</dd></div>
+            @if($task->completed_at)<div><dt>{{ __('fulfilment.completed_by') }}</dt><dd>{{ $task->completer?->name ?? '—' }} · {{ $task->completed_at->translatedFormat('d M Y · H:i') }}</dd></div>@endif
         </dl>
     </section>
 </div>

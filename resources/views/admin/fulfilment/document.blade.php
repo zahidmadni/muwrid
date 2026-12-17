@@ -1,6 +1,5 @@
 {{-- Proforma invoice (PI-) or delivery note (DN-): print-friendly, in the current locale; Print saves as PDF. --}}
 @php($ar = app()->isLocale('ar'))
-@php($zone = config('procurement.timezone'))
 @php($proforma = $type === 'proforma')
 @php($address = $settings['address_'.app()->getLocale()] ?? $settings['address_en'] ?? null)
 @php($money = fn (int $cents) => number_format($cents / 100, 2))
@@ -45,14 +44,14 @@
         <div>
             <h1>{{ __('fulfilment.doc.'.$type) }}</h1>
             <div><bdi>{{ $number }}</bdi></div>
-            <div class="muted">{{ now()->timezone($zone)->translatedFormat('d M Y') }}</div>
+            <div class="muted">{{ now()->translatedFormat('d M Y') }}</div>
         </div>
     </header>
     <dl class="meta">
         <div><dt>{{ __('dashboard.order') }}</dt><dd><bdi>{{ $order->number }}</bdi></dd></div>
         <div><dt>{{ __('fulfilment.doc.customer') }}</dt><dd>{{ $order->company?->name ?? '—' }}</dd></div>
         <div><dt>{{ __('fulfilment.doc.contact') }}</dt><dd>{{ $order->user?->name ?? '—' }} @if($order->user?->mobile)· <bdi>{{ $order->user->mobile }}</bdi>@endif</dd></div>
-        <div><dt>{{ __('fulfilment.doc.order_date') }}</dt><dd>{{ $order->created_at?->timezone($zone)->translatedFormat('d M Y') }}</dd></div>
+        <div><dt>{{ __('fulfilment.doc.order_date') }}</dt><dd>{{ $order->created_at?->translatedFormat('d M Y') }}</dd></div>
         @if($order->department)<div><dt>{{ __('fulfilment.doc.department') }}</dt><dd>{{ $order->department }}</dd></div>@endif
         @if(! $proforma && $order->packing)
             <div><dt>{{ __('fulfilment.cartons') }}</dt><dd>{{ $order->packing->cartons }}@if($order->packing->weight_kg !== null) · {{ rtrim(rtrim((string) $order->packing->weight_kg, '0'), '.') }} kg @endif</dd></div>

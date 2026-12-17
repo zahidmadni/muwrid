@@ -6,7 +6,7 @@
     <p class="pickup-hint">{{ __('pickups.courier.hint_'.$status) }}</p>
 
     @if($pickup->reassign_requested_at)
-        <p class="pickup-alert is-info" role="status">{{ __('pickups.courier.reassign_pending', ['time' => $pickup->reassign_requested_at->timezone($zone)->translatedFormat('d M Y · H:i')]) }}</p>
+        <p class="pickup-alert is-info" role="status">{{ __('pickups.courier.reassign_pending', ['time' => $pickup->reassign_requested_at->translatedFormat('d M Y · H:i')]) }}</p>
     @endif
 
     <div class="pickup-courier-actions">

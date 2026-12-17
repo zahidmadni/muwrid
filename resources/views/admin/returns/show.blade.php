@@ -4,7 +4,6 @@
     @include('returns.styles')
 @endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 @php($locale = app()->getLocale())
 @php($status = $return->status)
 @php($act = fn (string $action) => route('admin.returns.act', [$return->id, $action]))
@@ -108,7 +107,7 @@
                     @can('catalog.products.view')
                     <div><dt>{{ __('returns.stock_moves') }}</dt><dd><a href="{{ route('admin.inventory.stock-movement', ['q' => $return->lines->first()?->product?->sku]) }}">{{ __('dashboard.stock_movement') }}</a></dd></div>
                     @endcan
-                    <div><dt>{{ __('returns.created_by') }}</dt><dd>{{ $return->creator?->name ?? '—' }} · {{ $return->created_at->timezone($zone)->translatedFormat('d M Y') }}</dd></div>
+                    <div><dt>{{ __('returns.created_by') }}</dt><dd>{{ $return->creator?->name ?? '—' }} · {{ $return->created_at->translatedFormat('d M Y') }}</dd></div>
                 </dl>
             </section>
         </div>

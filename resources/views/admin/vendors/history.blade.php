@@ -1,5 +1,5 @@
 {{-- Vendor history tabs. Needs $vendor, $historyTab, $history (paginator from VendorHistory). --}}
-@php($fmt = fn ($date) => $date?->timezone(config('procurement.timezone'))->translatedFormat('d M Y · H:i') ?? '—')
+@php($fmt = fn ($date) => $date?->translatedFormat('d M Y · H:i') ?? '—')
 <section class="buyer-surface vh" id="vendor-history" aria-labelledby="vendor-history-title">
     <header class="buyer-surface-header">
         <h2 id="vendor-history-title">{{ __('vendors.log.title') }}</h2><span class="buyer-symbol"><x-icon name="clock" size="19"/></span>
@@ -63,7 +63,7 @@
                             <td>{{ $notice->sequence ? __('procurement.reminder', ['count' => $notice->sequence]) : __('procurement.new') }}</td>
                             <td>{{ __('vendors.log.states.'.$notice->state) }}</td>
                             <td>@forelse($notice->attemptsLog as $attempt)
-                                    <span @class(['vh-attempt', 'is-failed' => $attempt->state === 'failed'])>{{ __('vendors.log.states.'.$attempt->state) }}@if($attempt->error) · <bdi>{{ $attempt->error }}</bdi>@endif · {{ $attempt->created_at->timezone(config('procurement.timezone'))->format('d/m H:i') }}</span>
+                                    <span @class(['vh-attempt', 'is-failed' => $attempt->state === 'failed'])>{{ __('vendors.log.states.'.$attempt->state) }}@if($attempt->error) · <bdi>{{ $attempt->error }}</bdi>@endif · {{ $attempt->created_at->format('d/m H:i') }}</span>
                                 @empty — @endforelse</td>
                             <td>{{ $fmt($notice->created_at) }}</td></tr>
                     @endforeach</tbody>

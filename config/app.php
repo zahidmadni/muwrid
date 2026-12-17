@@ -65,10 +65,8 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
-
-    // Time zone used to show dates and to read date filters. Data is stored in UTC. Set DEFAULT_TIMEZONE in .env.
-    'default_timezone' => env('DEFAULT_TIMEZONE', env('PROCUREMENT_TIMEZONE', 'Asia/Riyadh')),
+    // The one time zone setting: dates are stored, shown and filtered in it. Set DEFAULT_TIMEZONE in .env.
+    'timezone' => env('DEFAULT_TIMEZONE', 'Asia/Riyadh'),
 
     /*
     |--------------------------------------------------------------------------

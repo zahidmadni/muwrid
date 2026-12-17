@@ -4,7 +4,6 @@
     @include('returns.styles')
 @endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 @php($locale = app()->getLocale())
 <div class="pickup-page pk-index grn-page">
     <header class="pk-hero">
@@ -62,7 +61,7 @@
                             <td data-label="{{ __('returns.reason') }}">{{ __('returns.reasons.'.$return->reason) }}</td>
                             <td data-label="{{ __('returns.quantity') }}">{{ (int) $return->lines_sum_quantity }}</td>
                             <td data-label="{{ __('dashboard.status') }}">@include('returns.status', ['status' => $return->status])</td>
-                            <td data-label="{{ __('returns.created') }}">{{ $return->created_at->timezone($zone)->translatedFormat('d M Y · H:i') }}</td>
+                            <td data-label="{{ __('returns.created') }}">{{ $return->created_at->translatedFormat('d M Y · H:i') }}</td>
                             <td class="pk-go" aria-hidden="true"><x-icon name="chevron"/></td>
                         </tr>
                     @endforeach

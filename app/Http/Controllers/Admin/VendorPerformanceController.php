@@ -62,7 +62,7 @@ class VendorPerformanceController extends Controller
                 if (! isset($data[$field])) {
                     continue;
                 }
-                $at = CarbonImmutable::parse($data[$field], config('procurement.timezone'))->utc();
+                $at = CarbonImmutable::parse($data[$field]);
                 if ($at->lt($task->created_at->copy()->startOfMinute()) || $at->isFuture()) {
                     throw ValidationException::withMessages([$field => __('performance.time_error')]);
                 }

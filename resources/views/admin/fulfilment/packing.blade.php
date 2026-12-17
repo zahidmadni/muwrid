@@ -2,7 +2,6 @@
 @section('title', __('fulfilment.packing'))
 @push('styles')@include('admin.fulfilment._styles')@endpush
 @section('content')
-@php($zone = config('procurement.timezone'))
 <div class="pickup-page pk-index grn-page ob-page">
     @include('admin.fulfilment._head', ['icon' => 'layers', 'title' => __('fulfilment.packing'), 'subtitle' => __('fulfilment.packing_sub'), 'count' => $records->total()])
     @include('admin.fulfilment._ready', ['orders' => $waiting, 'icon' => 'box', 'heading' => __('fulfilment.ready_to_pack'),
@@ -27,7 +26,7 @@
                             <td data-label="{{ __('fulfilment.cartons') }}">{{ $record->cartons }}</td>
                             <td data-label="{{ __('fulfilment.weight') }}">{{ $record->weight_kg !== null ? rtrim(rtrim((string) $record->weight_kg, '0'), '.').' kg' : '—' }}</td>
                             <td data-label="{{ __('fulfilment.packed_by') }}">{{ $record->packer?->name ?? '—' }}</td>
-                            <td data-label="{{ __('fulfilment.packed_at') }}">{{ $record->packed_at?->timezone($zone)->translatedFormat('d M Y · H:i') }}</td>
+                            <td data-label="{{ __('fulfilment.packed_at') }}">{{ $record->packed_at?->translatedFormat('d M Y · H:i') }}</td>
                         </tr>
                     @endforeach
                     </tbody>

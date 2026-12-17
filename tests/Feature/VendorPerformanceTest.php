@@ -45,7 +45,7 @@ class VendorPerformanceTest extends TestCase
         $task->update(['created_at' => now()->subHours(36)]);
         $url = '/en/vendors/'.$owner->vendor->id;
         $this->actingAs($admin)->get($url)->assertOk()->assertViewHas('performance', fn ($p) => $p['score'] === null && $p['count'] === 1);
-        $review = ['procurement_id' => $task->id, 'accepted_at' => now(config('procurement.timezone'))->subHours(34)->format('Y-m-d\TH:i'), 'ready_at' => now(config('procurement.timezone'))->subHours(14)->format('Y-m-d\TH:i'), 'accepted' => 4, 'fulfilled' => 3, 'received' => 4, 'correct' => 3, 'rejected' => 1, 'issues' => 1, 'resolved' => 0];
+        $review = ['procurement_id' => $task->id, 'accepted_at' => now()->subHours(34)->format('Y-m-d\TH:i'), 'ready_at' => now()->subHours(14)->format('Y-m-d\TH:i'), 'accepted' => 4, 'fulfilled' => 3, 'received' => 4, 'correct' => 3, 'rejected' => 1, 'issues' => 1, 'resolved' => 0];
         $this->put('/en/vendors/'.$other->vendor->id.'/performance/review', $review)->assertNotFound();
         $this->put($url.'/performance/review', ['accepted' => 5] + $review)->assertSessionHasErrors('accepted');
         $this->put($url.'/performance/review', $review)->assertSessionHasNoErrors();

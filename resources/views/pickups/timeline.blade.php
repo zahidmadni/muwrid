@@ -8,7 +8,7 @@
                 <li @class(['is-'.$event->type])>
                     <div class="pickup-timeline-head">
                         <strong>{{ __('pickups.events.'.$event->type) }}</strong>
-                        <time datetime="{{ $event->created_at->toAtomString() }}">{{ $event->created_at->timezone($zone)->translatedFormat('d M Y · H:i') }}</time>
+                        <time datetime="{{ $event->created_at->toAtomString() }}">{{ $event->created_at->translatedFormat('d M Y · H:i') }}</time>
                     </div>
                     <small>{{ $event->user?->name ?? '—' }}@if($event->to_status && $event->to_status !== $event->from_status) · {{ __('pickups.'.$event->to_status) }}@endif</small>
                     @if($event->reason)

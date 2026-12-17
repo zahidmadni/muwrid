@@ -83,7 +83,7 @@ class SubscriptionController extends Controller
 
     private function renewalDate(Company $company, string $date): CarbonImmutable
     {
-        $until = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'UTC')->setTime(23, 59, 59);
+        $until = CarbonImmutable::createFromFormat('!Y-m-d', $date)->setTime(23, 59, 59);
         if ($company->is_suspended) {
             throw ValidationException::withMessages(['renew_until' => __('subscriptions.restore_before_renewing')]);
         }

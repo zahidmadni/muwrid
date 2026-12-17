@@ -38,7 +38,7 @@ class VendorRankingsTest extends TestCase
         $beta = $order->procurements()->create(['vendor_id' => $vendors['Beta']->id, 'reason' => 'approved', 'closed_at' => now()]);
         $beta->update(['created_at' => now()->subHours(36), 'requested_fulfillment_date' => now()->subDay()->toDateString()]);
         $this->actingAs($admin)->put('/en/vendors/'.$vendors['Beta']->id.'/performance/review', ['procurement_id' => $beta->id,
-            'accepted_at' => now(config('procurement.timezone'))->subHours(34)->format('Y-m-d\TH:i'), 'ready_at' => now(config('procurement.timezone'))->subHours(14)->format('Y-m-d\TH:i'),
+            'accepted_at' => now()->subHours(34)->format('Y-m-d\TH:i'), 'ready_at' => now()->subHours(14)->format('Y-m-d\TH:i'),
             'accepted' => 4, 'fulfilled' => 3, 'received' => 4, 'correct' => 3, 'rejected' => 1, 'issues' => 1, 'resolved' => 0])->assertSessionHasNoErrors();
         $order->procurements()->create(['vendor_id' => $vendors['Gamma']->id, 'cancelled_at' => now(), 'reason' => 'cancelled', 'cancel_reason' => 'delay']);
 

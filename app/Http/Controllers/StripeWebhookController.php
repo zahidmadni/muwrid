@@ -30,7 +30,7 @@ class StripeWebhookController extends Controller
                     $price = $sub->items->data[0]->price->id ?? null;
                     $plan = collect(config('subscriptions.plans'))->search(fn ($p) => ! empty($p['stripe_price']) && $p['stripe_price'] === $price);
                     if ($plan !== false) {
-                        $company->update(['stripe_subscription_id' => $sub->id, 'subscription_status' => $event->type === 'customer.subscription.deleted' ? 'canceled' : $sub->status, 'subscription_ends_at' => isset($sub->current_period_end) ? Carbon::createFromTimestamp($sub->current_period_end) : null, 'cancel_at_period_end' => $sub->cancel_at_period_end ?? false, 'plan' => $plan, 'stripe_event_created' => $event->created]);
+                        $company->update(['stripe_subscription_id' => $sub->id, 'subscription_status' => $event->type === 'customer.subscription.deleted' ? 'canceled' : $sub->status, 'subscription_ends_at' => isset($sub->current_period_end) ? Carbon::createFromTimestamp($sub->current_period_end, config('app.timezone')) : null, 'cancel_at_period_end' => $sub->cancel_at_period_end ?? false, 'plan' => $plan, 'stripe_event_created' => $event->created]);
                     }
                 }
             }
