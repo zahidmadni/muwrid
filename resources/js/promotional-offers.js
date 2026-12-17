@@ -21,7 +21,7 @@ const blank = () => ({
 const steps = ['details', 'select_products', 'discount_rules', 'review'];
 const currency = new Intl.NumberFormat(config.locale, { style: 'currency', currency: 'SAR', currencyDisplay: 'code' });
 const numbers = new Intl.NumberFormat(config.locale);
-const timeZone = 'Asia/Riyadh';
+const timeZone = config.timezone;
 const dates = new Intl.DateTimeFormat(config.locale, { dateStyle: 'medium', timeStyle: 'short', timeZone });
 function localDate(value) {
     return value ? new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })

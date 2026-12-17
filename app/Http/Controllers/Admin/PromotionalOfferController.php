@@ -30,7 +30,7 @@ final class PromotionalOfferController extends Controller
         if (! $request->expectsJson()) {
             return view('admin.catalog.promotional-offers', ['config' => [
                 'url' => route('admin.promotional-offers.index'),
-                'csrf' => csrf_token(), 'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA',
+                'csrf' => csrf_token(), 'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA', 'timezone' => config('app.default_timezone'),
                 'labels' => __('promotional-offers'), 'marketLabels' => __('buyer-marketplace'),
                 'currency' => asset('images/saudi-riyal.svg'),
                 'types' => PromotionalOffer::TYPES, 'statuses' => self::STATUSES,
@@ -54,8 +54,8 @@ final class PromotionalOfferController extends Controller
             ->when($filters['q'] ?? null, fn ($query, $term) => $query->matchingCatalogText($term))
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->withStatus($status))
-            ->when($filters['from'] ?? null, fn ($query, $date) => $query->where('ends_at', '>=', \Illuminate\Support\Carbon::parse($date, 'Asia/Riyadh')->startOfDay()->utc()))
-            ->when($filters['to'] ?? null, fn ($query, $date) => $query->where('starts_at', '<=', \Illuminate\Support\Carbon::parse($date, 'Asia/Riyadh')->endOfDay()->utc()));
+            ->when($filters['from'] ?? null, fn ($query, $date) => $query->where('ends_at', '>=', \Illuminate\Support\Carbon::parse($date, config('app.default_timezone'))->startOfDay()->utc()))
+            ->when($filters['to'] ?? null, fn ($query, $date) => $query->where('starts_at', '<=', \Illuminate\Support\Carbon::parse($date, config('app.default_timezone'))->endOfDay()->utc()));
 
         return response()->json([
             'offers' => $query->latest('id')->paginate(15)->through($this->row(...)),

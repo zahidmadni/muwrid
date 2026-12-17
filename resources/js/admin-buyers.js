@@ -15,7 +15,7 @@ const changeFor = row => config.vendor ? (row.businessStatus === 'active' ? 'ina
 const columns = ['buyer','company','status','registered','orders','spend'];
 const numbers = new Intl.NumberFormat(config.locale);
 const money = new Intl.NumberFormat(config.locale, { style: 'currency', currency: 'SAR', currencyDisplay: 'code' });
-const dates = new Intl.DateTimeFormat(config.locale, { dateStyle: 'medium', timeZone: 'Asia/Riyadh' });
+const dates = new Intl.DateTimeFormat(config.locale, { dateStyle: 'medium', timeZone: config.timezone });
 const iconPaths = {
     users: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-3.9M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm3-4a4 4 0 0 1 0 8',
     pause: 'M9 8v8m6-8v8m7-4a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',

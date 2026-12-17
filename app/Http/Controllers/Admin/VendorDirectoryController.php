@@ -26,7 +26,7 @@ final class VendorDirectoryController extends Controller
                 'url' => route('admin.vendors.index'), 'csrf' => csrf_token(), 'filters' => $filters,
                 'labels' => array_replace(__('buyer-directory'), __('vendor-directory'), ['add' => __('vendors.add')]),
                 'createUrl' => route('admin.vendors.create'),
-                'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA', 'vendor' => true, 'companies' => [],
+                'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA', 'timezone' => config('app.default_timezone'), 'vendor' => true, 'companies' => [],
             ]])->header('Cache-Control', 'private, no-store');
         }
 
@@ -68,7 +68,7 @@ final class VendorDirectoryController extends Controller
             foreach ($query->lazy(250) as $vendor) {
                 $fields = [
                     $vendor->display_name, $vendor->account_email, $vendor->contact_name, $vendor->mobile,
-                    __('vendor-directory.'.$vendor->listing_status), $vendor->created_at?->timezone('Asia/Riyadh')->toDateString(),
+                    __('vendor-directory.'.$vendor->listing_status), $vendor->created_at?->timezone(config('app.default_timezone'))->toDateString(),
                     $vendor->products_count, __('vendor-directory.'.$vendor->portal_access),
                 ];
                 fputcsv($stream, array_map(fn ($value) => preg_match('/^\s*[=+@-]|^[\t\r\n]/', (string) $value) ? "'".$value : (string) $value, $fields), escape: '');
@@ -129,8 +129,8 @@ final class VendorDirectoryController extends Controller
             });
         }
         $query->when($filters['status'] ?? null, fn ($query, $status) => $query->whereRaw('('.self::STATUS_SQL.') = ?', [$status]))
-            ->when($filters['from'] ?? null, fn ($query, $date) => $query->where('vendors.created_at', '>=', Carbon::parse($date, 'Asia/Riyadh')->startOfDay()->utc()))
-            ->when($filters['to'] ?? null, fn ($query, $date) => $query->where('vendors.created_at', '<=', Carbon::parse($date, 'Asia/Riyadh')->endOfDay()->utc()));
+            ->when($filters['from'] ?? null, fn ($query, $date) => $query->where('vendors.created_at', '>=', Carbon::parse($date, config('app.default_timezone'))->startOfDay()->utc()))
+            ->when($filters['to'] ?? null, fn ($query, $date) => $query->where('vendors.created_at', '<=', Carbon::parse($date, config('app.default_timezone'))->endOfDay()->utc()));
 
         $column = match ($filters['sort'] ?? 'registered') {
             'buyer' => 'display_name', 'company' => 'users.name', 'status' => 'listing_status',

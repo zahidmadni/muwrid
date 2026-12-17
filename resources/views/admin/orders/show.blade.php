@@ -45,7 +45,7 @@
     'itemCount' => trans_choice('admin-order-details.item_count', $order->items->count()),
     'buyer' => ['email' => $order->user?->email, 'mobile' => $order->user?->mobile],
     'locale' => app()->getLocale(),
-    'timezone' => config('procurement.timezone'),
+    'timezone' => config('app.default_timezone'),
     'csrf' => csrf_token(),
     'currency' => asset('images/saudi-riyal.svg'),
     'currencyLabel' => __('SAR'),

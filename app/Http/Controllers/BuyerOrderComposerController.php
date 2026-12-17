@@ -149,7 +149,7 @@ class BuyerOrderComposerController extends Controller
             $details = $data['details'];
             $order = $buyer->company->orders()->create([
                 ...$quote['totals'], 'user_id' => $buyer->id, 'buyer_submission_token' => $token,
-                'number' => 'LW-'.now(config('procurement.timezone'))->format('ymd').'-'.strtoupper(Str::random(6)),
+                'number' => 'LW-'.now(config('app.default_timezone'))->format('ymd').'-'.strtoupper(Str::random(6)),
                 'status' => 'pending', 'department' => $details['department'], 'delivery_address' => $details['address'],
                 'priority' => $details['priority'], 'required_delivery_date' => $details['required_date'] ?? null,
                 'notes' => $details['notes'] ?? null,

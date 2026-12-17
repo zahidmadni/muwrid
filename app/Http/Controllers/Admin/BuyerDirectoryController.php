@@ -34,7 +34,7 @@ final class BuyerDirectoryController extends Controller
         if (! $request->expectsJson()) {
             return response()->view('admin.users.buyer-directory', ['config' => [
                 'url' => route('admin.buyers.index'), 'csrf' => csrf_token(), 'filters' => $filters,
-                'labels' => __('buyer-directory'), 'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA',
+                'labels' => __('buyer-directory'), 'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA', 'timezone' => config('app.default_timezone'),
                 'companies' => Company::whereIn('id', $this->buyers()->select('company_id'))->orderBy('name')->orderBy('id')->get(['id', 'name']),
             ]])->header('Cache-Control', 'private, no-store');
         }
@@ -65,7 +65,7 @@ final class BuyerDirectoryController extends Controller
             fputcsv($file, array_map(fn ($key) => __('buyer-directory.'.$key), ['buyer', 'email', 'mobile', 'company', 'status', 'registered', 'orders', 'spend']), escape: '');
             foreach ($query->lazy(250) as $buyer) {
                 $row = [$buyer->name, $buyer->email, $buyer->mobile, $buyer->company_name,
-                    __('buyer-directory.'.$this->status($buyer)), $buyer->created_at?->timezone('Asia/Riyadh')->toDateString(),
+                    __('buyer-directory.'.$this->status($buyer)), $buyer->created_at?->timezone(config('app.default_timezone'))->toDateString(),
                     (int) $buyer->orders_count, number_format((int) $buyer->total_spend / 100, 2, '.', '')];
                 fputcsv($file, array_map($this->csvCell(...), $row), escape: '');
             }
@@ -208,8 +208,8 @@ final class BuyerDirectoryController extends Controller
             $query->whereRaw("($status) = ?", [array_search($filters['status'], ['active', 'pending', 'inactive'], true)]);
         }
         $query->when($filters['company_id'] ?? null, fn ($query, $id) => $query->where('users.company_id', $id))
-            ->when($filters['from'] ?? null, fn ($query, $date) => $query->where('users.created_at', '>=', Carbon::parse($date, 'Asia/Riyadh')->startOfDay()->utc()))
-            ->when($filters['to'] ?? null, fn ($query, $date) => $query->where('users.created_at', '<=', Carbon::parse($date, 'Asia/Riyadh')->endOfDay()->utc()));
+            ->when($filters['from'] ?? null, fn ($query, $date) => $query->where('users.created_at', '>=', Carbon::parse($date, config('app.default_timezone'))->startOfDay()->utc()))
+            ->when($filters['to'] ?? null, fn ($query, $date) => $query->where('users.created_at', '<=', Carbon::parse($date, config('app.default_timezone'))->endOfDay()->utc()));
         $sort = $filters['sort'] ?? 'registered';
         $direction = $filters['direction'] ?? 'desc';
         if ($sort === 'status') {

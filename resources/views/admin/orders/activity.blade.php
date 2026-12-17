@@ -71,7 +71,7 @@
                     @forelse ($entries as $entry)
                         @php($changes = $entry->changes ?? [])
                         <tr>
-                            <td><time datetime="{{ $entry->created_at?->toIso8601String() }}">{{ $entry->created_at?->timezone(config('procurement.timezone'))->translatedFormat('M j, Y g:i A') }}</time></td>
+                            <td><time datetime="{{ $entry->created_at?->toIso8601String() }}">{{ $entry->created_at?->timezone(config('app.default_timezone'))->translatedFormat('M j, Y g:i A') }}</time></td>
                             <td>{{ $entry->actor?->name ?? __('order-activity.system') }}</td>
                             <td><span class="oa-tag oa-tag-{{ $tag($entry->action) }}">{{ __('order-activity.actions.'.\Illuminate\Support\Str::after($entry->action, 'order.')) }}</span></td>
                             <td>
