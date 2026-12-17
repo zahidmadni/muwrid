@@ -1,4 +1,4 @@
-import{O as p}from"./OrderAmount-B5ljwQJN.js";import{O as b}from"./OrderIcon-D5NFyBJY.js";import{P as v}from"./ProductThumb-cU52atuM.js";import{a as o,w as l,b as n}from"./runtime-dom.esm-bundler-CR9juz1X.js";const f={props:["value","minimum","maximum","disabled","labels","name","live"],emits:["update"],template:`
+import{O as p}from"./OrderAmount-B5ljwQJN.js";import{O as b}from"./OrderIcon-CPVEZr7w.js";import{P as v}from"./ProductThumb-xoe2kOPc.js";import{a as o,w as l,b as n}from"./runtime-dom.esm-bundler-CR9juz1X.js";const f={props:["value","minimum","maximum","disabled","labels","name","live"],emits:["update"],template:`
         <div class="bm-quantity">
             <button type="button" :aria-label="labels.decrease" :disabled="disabled || Number(value) <= minimum"
                 @click="$emit('update', Math.max(minimum, Number(value) - 1))">−</button>

@@ -1,0 +1,41 @@
+<?php
+
+return [
+    'title' => 'Order activity log',
+    'intro' => 'Orders created or imported by admins, and every status change, newest first.',
+    'button' => 'Activity log',
+    'back' => 'All orders',
+    'all' => 'All activity',
+    'imported' => 'Imported',
+    'created' => 'Created manually',
+    'status' => 'Status changes',
+    'search' => 'Order number or reference',
+    'filter' => 'Filter',
+    'clear' => 'Clear',
+    'batch' => 'Import batch',
+    'when' => 'When',
+    'who' => 'Admin',
+    'what' => 'Activity',
+    'order' => 'Order',
+    'details' => 'Details',
+    'file' => 'File',
+    'lines' => '{1} :count line|[2,*] :count lines',
+    'empty' => 'No activity matches.',
+    'status_change' => ':from → :to',
+    'system' => 'System',
+    'actions' => [
+        'imported' => 'Imported',
+        'created' => 'Created manually',
+        'status_updated' => 'Status changed',
+    ],
+    // Order details
+    'origin' => 'Created',
+    'source' => [
+        'admin_import' => 'Imported from Excel',
+        'admin_manual' => 'Created manually by admin',
+        'buyer' => 'Placed by the buyer',
+    ],
+    'by' => 'by :name',
+    'from_file' => 'from :file',
+    'view_activity' => 'View in activity log',
+];

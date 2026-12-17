@@ -165,3 +165,5 @@
 }
 .ow-timeline .ow-timeline-upcoming::before, .ow-timeline .ow-timeline-skipped::before { background: #d9e2dc; }
 .ow-timeline .ow-timeline-current > span { color: #fff; background: #29664e; }
+
+.ow-reference { display: block; margin-top: 2px; color: var(--ow-muted); font-size: 11px; white-space: nowrap; }

@@ -59,8 +59,25 @@ export default {
             status: 'pending', at: order.value.created_at,
             state: order.value.status === 'pending' ? 'current' : 'completed',
         }, ...order.value.timeline] : []);
-        const activity = computed(() => progress.value.filter(step => step.at)
-            .sort((first, second) => new Date(first.at) - new Date(second.at)));
+        // The real log: when the order was created, then every recorded status change with who made it.
+        const activity = computed(() => order.value ? [
+            { key: 'created', status: 'pending', at: order.value.created_at },
+            ...(order.value.history ?? []).map(event => ({ key: 'event-' + event.id, ...event, status: event.to })),
+        ] : []);
+        const changedBy = step => step.by ? step.by + ' · ' + details.admin_role : details.admin_role;
+        const origin = computed(() => order.value?.origin ?? { source: 'buyer' });
+        const createdText = computed(() => {
+            const source = origin.value.source;
+            const number = order.value?.number ?? '';
+            if (source === 'admin_import') {
+                return (origin.value.file ? details.imported_file_description.replace(':file', origin.value.file) : details.imported_description).replace(':number', number);
+            }
+            if (source === 'admin_manual') return details.manual_description.replace(':number', number);
+            return details.created_description.replace(':number', number);
+        });
+        const createdBy = computed(() => origin.value.source !== 'buyer'
+            ? (origin.value.by ? origin.value.by + ' · ' + details.admin_role : details.admin_role)
+            : order.value?.buyer);
         const shipment = computed(() => order.value?.timeline.find(step => step.status === 'shipped')?.at);
         const delivery = computed(() => order.value?.timeline.find(step => step.status === 'delivered')?.at);
 
@@ -155,7 +172,7 @@ export default {
         return {
             labels, workspace, details, urls, buyer, summaries, canUpdate, order, status, busy, stale, loadError, actionError, notice,
             formatNumber, formatDate, formatShortDate, amountProps, stageName, statusName, stageIcons, progress, activity,
-            shipment, delivery, refresh, updateStatus, copyNumber,
+            createdText, createdBy, changedBy, shipment, delivery, refresh, updateStatus, copyNumber,
         };
     },
     template: `
@@ -273,16 +290,18 @@ export default {
                         <section class="panel bod-panel" aria-labelledby="aod-activity-title">
                             <header><h2 id="aod-activity-title"><OrderIcon name="activity"/>{{ details.activity }}</h2></header>
                             <ol class="aod-activity">
-                                <li v-for="step in activity" :key="step.status">
+                                <li v-for="step in activity" :key="step.key">
                                     <span class="aod-activity-dot" aria-hidden="true"></span>
                                     <div>
-                                        <strong>{{ step.status === 'pending' ? details.created : statusName(step.status) }}</strong>
-                                        <p v-if="step.status === 'pending'">{{ details.created_description.replace(':number', order.number) }}</p>
+                                        <strong>{{ step.key === 'created' ? details.created : statusName(step.status) }}</strong>
+                                        <p v-if="step.key === 'created'">{{ createdText }}</p>
+                                        <p v-else-if="step.from">{{ details.status_changed_description.replace(':from', statusName(step.from)).replace(':to', statusName(step.to)) }}</p>
                                         <p v-else>{{ details.status_description.replace(':status', statusName(step.status)) }}</p>
                                     </div>
                                     <div class="aod-activity-meta">
                                         <time :datetime="step.at">{{ formatDate(step.at) }}</time>
-                                        <bdi v-if="step.status === 'pending' && order.buyer">{{ order.buyer }}</bdi>
+                                        <bdi v-if="step.key === 'created' && createdBy">{{ createdBy }}</bdi>
+                                        <bdi v-else-if="step.key !== 'created'">{{ changedBy(step) }}</bdi>
                                     </div>
                                 </li>
                             </ol>

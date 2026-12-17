@@ -1,4 +1,4 @@
-import{O as e}from"./OrderIcon-D5NFyBJY.js";import{O as a}from"./OrderAmount-B5ljwQJN.js";import{r as t}from"./runtime-dom.esm-bundler-CR9juz1X.js";const s={props:["order","labels","amountProps","formatNumber","productCount"],components:{OrderIcon:e,OrderAmount:a},setup(){return{unavailableImages:t(new Set)}},template:`
+import{O as e}from"./OrderIcon-CPVEZr7w.js";import{O as a}from"./OrderAmount-B5ljwQJN.js";import{r as t}from"./runtime-dom.esm-bundler-CR9juz1X.js";const s={props:["order","labels","amountProps","formatNumber","productCount"],components:{OrderIcon:e,OrderAmount:a},setup(){return{unavailableImages:t(new Set)}},template:`
         <section class="panel bod-panel bod-items" aria-labelledby="bod-items-title">
             <header>
                 <slot name="heading">

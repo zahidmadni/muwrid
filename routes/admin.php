@@ -227,6 +227,15 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
     });
     Route::get('/order-fulfillment', [OrderController::class, 'index'])->middleware('can:view-orders')->name('orders.index');
     Route::get('/order-fulfillment/export', [OrderController::class, 'export'])->middleware('can:view-orders')->name('orders.export');
+    Route::middleware('can:admin.orders')->group(function () {
+        Route::get('/order-fulfillment/activity', [OrderController::class, 'activity'])->name('orders.activity');
+        Route::get('/order-fulfillment/import/template', [OrderController::class, 'importTemplate'])->name('orders.import.template');
+        Route::get('/order-fulfillment/import/buyers', [OrderController::class, 'importBuyers'])->name('orders.import.buyers');
+        Route::get('/order-fulfillment/import/products', [OrderController::class, 'importProducts'])->name('orders.import.products');
+        Route::post('/order-fulfillment/import/preview', [OrderController::class, 'importPreview'])->name('orders.import.preview');
+        Route::post('/order-fulfillment/import/validate', [OrderController::class, 'importValidate'])->name('orders.import.validate');
+        Route::post('/order-fulfillment/import', [OrderController::class, 'import'])->name('orders.import');
+    });
     Route::patch('/order-fulfillment/bulk', [OrderController::class, 'bulk'])->middleware('can:deliver-orders')->name('orders.bulk');
     Route::get('/order-fulfillment/{order}', [OrderController::class, 'show'])->middleware('can:view-orders')->name('orders.show');
     Route::patch('/order-fulfillment/{order}', [OrderController::class, 'update'])->middleware('can:deliver-orders')->name('orders.update');

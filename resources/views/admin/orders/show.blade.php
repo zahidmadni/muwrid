@@ -14,6 +14,16 @@
         <div>
             <a class="text-link" href="{{ route('orders') }}">{{ __('order-workspace.all_orders') }}</a>
             <h1><bdi>{{ $order->number }}</bdi></h1>
+            @if ($order->reference)
+                <p class="muted">{{ __('order-workspace.reference') }} <bdi>{{ $order->reference }}</bdi></p>
+            @endif
+            @if ($order->source)
+                <p class="muted">
+                    {{ __('order-activity.source.'.$order->source) }}@if ($order->creator) {{ __('order-activity.by', ['name' => $order->creator->name]) }}@endif
+                    @if ($order->import_file) · {{ __('order-activity.from_file', ['file' => $order->import_file]) }}@endif
+                    @can('admin.orders') · <a class="text-link" href="{{ route('admin.orders.activity', $order->import_batch ? ['batch' => $order->import_batch] : ['q' => $order->number]) }}">{{ __('order-activity.view_activity') }}</a>@endcan
+                </p>
+            @endif
         </div>
         <span class="pill {{ $order->status }}">{{ __(ucfirst($order->status)) }}</span>
     </div>

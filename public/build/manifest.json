@@ -17,15 +17,15 @@
     "file": "assets/OrderAmount-B5ljwQJN.js",
     "name": "OrderAmount"
   },
-  "_OrderIcon-D5NFyBJY.js": {
-    "file": "assets/OrderIcon-D5NFyBJY.js",
+  "_OrderIcon-CPVEZr7w.js": {
+    "file": "assets/OrderIcon-CPVEZr7w.js",
     "name": "OrderIcon"
   },
-  "_ProductThumb-cU52atuM.js": {
-    "file": "assets/ProductThumb-cU52atuM.js",
+  "_ProductThumb-xoe2kOPc.js": {
+    "file": "assets/ProductThumb-xoe2kOPc.js",
     "name": "ProductThumb",
     "imports": [
-      "_OrderIcon-D5NFyBJY.js",
+      "_OrderIcon-CPVEZr7w.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ]
   },
@@ -33,13 +33,13 @@
     "file": "assets/api-CVzQe9es.js",
     "name": "api"
   },
-  "_buyer-marketplace-CBcQGHa1.js": {
-    "file": "assets/buyer-marketplace-CBcQGHa1.js",
+  "_buyer-marketplace-BSvsZnGa.js": {
+    "file": "assets/buyer-marketplace-BSvsZnGa.js",
     "name": "buyer-marketplace",
     "imports": [
       "_OrderAmount-B5ljwQJN.js",
-      "_OrderIcon-D5NFyBJY.js",
-      "_ProductThumb-cU52atuM.js",
+      "_OrderIcon-CPVEZr7w.js",
+      "_ProductThumb-xoe2kOPc.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
@@ -50,21 +50,21 @@
     "file": "assets/buyer-marketplace-CucChlkK.css",
     "src": "_buyer-marketplace-CucChlkK.css"
   },
-  "_buyer-order-details-B6WqeJ-E.js": {
-    "file": "assets/buyer-order-details-B6WqeJ-E.js",
+  "_buyer-order-details-CESsU45S.css": {
+    "file": "assets/buyer-order-details-CESsU45S.css",
+    "src": "_buyer-order-details-CESsU45S.css"
+  },
+  "_buyer-order-details-D7f3Uae9.js": {
+    "file": "assets/buyer-order-details-D7f3Uae9.js",
     "name": "buyer-order-details",
     "imports": [
-      "_OrderIcon-D5NFyBJY.js",
+      "_OrderIcon-CPVEZr7w.js",
       "_OrderAmount-B5ljwQJN.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
       "assets/buyer-order-details-CESsU45S.css"
     ]
-  },
-  "_buyer-order-details-CESsU45S.css": {
-    "file": "assets/buyer-order-details-CESsU45S.css",
-    "src": "_buyer-order-details-CESsU45S.css"
   },
   "_runtime-dom.esm-bundler-CR9juz1X.js": {
     "file": "assets/runtime-dom.esm-bundler-CR9juz1X.js",
@@ -78,7 +78,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-QkJsoqbk.css",
+    "file": "assets/app-DiVwJFO0.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -87,14 +87,14 @@
     ]
   },
   "resources/js/admin-buyers.js": {
-    "file": "assets/admin-buyers-Dgl6XDT3.js",
+    "file": "assets/admin-buyers-p9R0GrAW.js",
     "name": "admin-buyers",
     "src": "resources/js/admin-buyers.js",
     "isEntry": true,
     "imports": [
       "_vue.esm-bundler-tQXDEWSY.js",
       "_api-CVzQe9es.js",
-      "_OrderIcon-D5NFyBJY.js",
+      "_OrderIcon-CPVEZr7w.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
@@ -122,7 +122,7 @@
     ]
   },
   "resources/js/admin-order-details.js": {
-    "file": "assets/admin-order-details-Bmkpu7B6.js",
+    "file": "assets/admin-order-details-DGHWITPV.js",
     "name": "admin-order-details",
     "src": "resources/js/admin-order-details.js",
     "isEntry": true,
@@ -130,8 +130,8 @@
       "_vue.esm-bundler-tQXDEWSY.js",
       "_api-CVzQe9es.js",
       "_OrderAmount-B5ljwQJN.js",
-      "_buyer-order-details-B6WqeJ-E.js",
-      "_OrderIcon-D5NFyBJY.js",
+      "_buyer-order-details-D7f3Uae9.js",
+      "_OrderIcon-CPVEZr7w.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
@@ -139,7 +139,7 @@
     ]
   },
   "resources/js/admin-orders.js": {
-    "file": "assets/admin-orders-BxxjmHXz.js",
+    "file": "assets/admin-orders-DHMK7Nui.js",
     "name": "admin-orders",
     "src": "resources/js/admin-orders.js",
     "isEntry": true,
@@ -147,11 +147,11 @@
       "_vue.esm-bundler-tQXDEWSY.js",
       "_api-CVzQe9es.js",
       "_FilterDrawer-HI-m9mgc.js",
-      "_OrderIcon-D5NFyBJY.js",
+      "_OrderIcon-CPVEZr7w.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
-      "assets/admin-orders-Wtr13FeV.css"
+      "assets/admin-orders-BSsg0HZT.css"
     ]
   },
   "resources/js/admin-warehouse.js": {
@@ -182,17 +182,17 @@
     ]
   },
   "resources/js/buyer-marketplace.js": {
-    "file": "assets/buyer-marketplace-CpT2HdEa.js",
+    "file": "assets/buyer-marketplace-BaHCqV6D.js",
     "name": "buyer-marketplace",
     "src": "resources/js/buyer-marketplace.js",
     "isEntry": true,
     "imports": [
       "_vue.esm-bundler-tQXDEWSY.js",
-      "_OrderIcon-D5NFyBJY.js",
+      "_OrderIcon-CPVEZr7w.js",
       "_api-CVzQe9es.js",
       "_OrderAmount-B5ljwQJN.js",
-      "_ProductThumb-cU52atuM.js",
-      "_buyer-marketplace-CBcQGHa1.js",
+      "_ProductThumb-xoe2kOPc.js",
+      "_buyer-marketplace-BSvsZnGa.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
@@ -200,7 +200,7 @@
     ]
   },
   "resources/js/buyer-order-create.js": {
-    "file": "assets/buyer-order-create-N-66ceRm.js",
+    "file": "assets/buyer-order-create-4dbNBnk1.js",
     "name": "buyer-order-create",
     "src": "resources/js/buyer-order-create.js",
     "isEntry": true,
@@ -208,8 +208,8 @@
       "_vue.esm-bundler-tQXDEWSY.js",
       "_api-CVzQe9es.js",
       "_OrderAmount-B5ljwQJN.js",
-      "_OrderIcon-D5NFyBJY.js",
-      "_ProductThumb-cU52atuM.js",
+      "_OrderIcon-CPVEZr7w.js",
+      "_ProductThumb-xoe2kOPc.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
@@ -217,27 +217,27 @@
     ]
   },
   "resources/js/buyer-order-details.js": {
-    "file": "assets/buyer-order-details-Vnu0cURO.js",
+    "file": "assets/buyer-order-details-DRQG-vIy.js",
     "name": "buyer-order-details",
     "src": "resources/js/buyer-order-details.js",
     "isEntry": true,
     "imports": [
       "_vue.esm-bundler-tQXDEWSY.js",
-      "_OrderIcon-D5NFyBJY.js",
-      "_buyer-order-details-B6WqeJ-E.js",
+      "_OrderIcon-CPVEZr7w.js",
+      "_buyer-order-details-D7f3Uae9.js",
       "_OrderAmount-B5ljwQJN.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ]
   },
   "resources/js/buyer-orders.js": {
-    "file": "assets/buyer-orders-CJVS6zvs.js",
+    "file": "assets/buyer-orders-RpJIiQ-Y.js",
     "name": "buyer-orders",
     "src": "resources/js/buyer-orders.js",
     "isEntry": true,
     "imports": [
       "_vue.esm-bundler-tQXDEWSY.js",
       "_FilterDrawer-HI-m9mgc.js",
-      "_OrderIcon-D5NFyBJY.js",
+      "_OrderIcon-CPVEZr7w.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
@@ -300,31 +300,31 @@
     ]
   },
   "resources/js/promotional-offers.js": {
-    "file": "assets/promotional-offers-DfmrpMA2.js",
+    "file": "assets/promotional-offers-CCSVtO9Q.js",
     "name": "promotional-offers",
     "src": "resources/js/promotional-offers.js",
     "isEntry": true,
     "imports": [
       "_vue.esm-bundler-tQXDEWSY.js",
       "_api-CVzQe9es.js",
-      "_buyer-marketplace-CBcQGHa1.js",
+      "_buyer-marketplace-BSvsZnGa.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js",
       "_OrderAmount-B5ljwQJN.js",
-      "_OrderIcon-D5NFyBJY.js",
-      "_ProductThumb-cU52atuM.js"
+      "_OrderIcon-CPVEZr7w.js",
+      "_ProductThumb-xoe2kOPc.js"
     ],
     "css": [
       "assets/promotional-offers-D6TUA-Hh.css"
     ]
   },
   "resources/js/sku-barcodes.js": {
-    "file": "assets/sku-barcodes-CuwG8lle.js",
+    "file": "assets/sku-barcodes-BFyUsJim.js",
     "name": "sku-barcodes",
     "src": "resources/js/sku-barcodes.js",
     "isEntry": true,
     "imports": [
       "_vue.esm-bundler-tQXDEWSY.js",
-      "_OrderIcon-D5NFyBJY.js",
+      "_OrderIcon-CPVEZr7w.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [
