@@ -121,6 +121,12 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /** The admin who created or imported the order on the buyer's behalf. */
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

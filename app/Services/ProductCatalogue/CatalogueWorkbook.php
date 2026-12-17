@@ -230,6 +230,89 @@ final class CatalogueWorkbook
 
     public static function orderLines(string $path, int $maxRows, int $maxQuantity): array
     {
+        $rows = [];
+        foreach (self::sheetRows($path) as $number => $cells) {
+            if ($number === 1) {
+                if (array_keys($cells) !== [0, 1] || array_map('strtolower', array_column($cells, 'value')) !== ['sku', 'quantity']) {
+                    self::invalid();
+                }
+
+                continue;
+            }
+            $values = array_filter(array_column($cells, 'value'), fn ($value) => $value !== '');
+            if ($values === []) {
+                continue;
+            }
+            $sku = $cells[0]['value'] ?? '';
+            $quantity = $cells[1]['value'] ?? '';
+            if (count($values) !== 2 || ! ($cells[0]['text'] ?? false) || $sku === '' || mb_strlen($sku) > 191
+                || ! preg_match('/^[0-9]{1,7}$/D', $quantity) || (int) $quantity < 1 || (int) $quantity > $maxQuantity) {
+                throw ValidationException::withMessages(['file' => __('buyer-order-create.file_row', ['row' => $number])]);
+            }
+            $rows[$number] = ['sku' => $sku, 'quantity' => (int) $quantity];
+            if (count($rows) > $maxRows) {
+                self::invalid();
+            }
+        }
+        if ($rows === []) {
+            self::invalid();
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Reads the first sheet as a header row plus data rows keyed by row number.
+     * Each data row maps the header names (lower-cased) to ['value' => string, 'text' => bool]; blank rows are skipped.
+     *
+     * @return array{0: list<string>, 1: array<int, array<string, array{value: string, text: bool}>>}
+     */
+    public static function table(string $path, int $maxRows): array
+    {
+        $header = null;
+        $rows = [];
+        foreach (self::sheetRows($path) as $number => $cells) {
+            if ($number === 1) {
+                $header = [];
+                foreach ($cells as $index => $cell) {
+                    if ($cell['value'] !== '') {
+                        $header[$index] = mb_strtolower($cell['value']);
+                    }
+                }
+                if ($header === [] || count(array_unique($header)) !== count($header)) {
+                    self::invalid();
+                }
+
+                continue;
+            }
+            $row = [];
+            foreach ($cells as $index => $cell) {
+                if ($cell['value'] === '') {
+                    continue;
+                }
+                if (! isset($header[$index])) {
+                    throw ValidationException::withMessages(['file' => __('order-import.unknown_column', ['row' => $number])]);
+                }
+                $row[$header[$index]] = ['value' => $cell['value'], 'text' => $cell['text']];
+            }
+            if ($row === []) {
+                continue;
+            }
+            $rows[$number] = $row;
+            if (count($rows) > $maxRows) {
+                throw ValidationException::withMessages(['file' => __('order-import.too_many_rows', ['max' => $maxRows])]);
+            }
+        }
+        if ($header === null || $rows === []) {
+            self::invalid();
+        }
+
+        return [array_values($header), $rows];
+    }
+
+    /** Streams the first worksheet row by row, rejecting macros, formulas, oversized archives and out-of-order rows. */
+    private static function sheetRows(string $path): Generator
+    {
         $zip = new ZipArchive;
         if ($zip->open($path, ZipArchive::RDONLY) !== true) {
             self::invalid();
@@ -268,7 +351,6 @@ final class CatalogueWorkbook
             $reader = self::reader($path, 'xl/worksheets/sheet1.xml');
             try {
                 $previous = 0;
-                $rows = [];
                 while ($reader->read()) {
                     self::noDoctype($reader);
                     if ($reader->nodeType !== XMLReader::ELEMENT || $reader->localName !== 'row') {
@@ -283,33 +365,9 @@ final class CatalogueWorkbook
                     if (in_array(true, array_column($cells, 'formula'), true)) {
                         self::invalid();
                     }
-                    if ($number === 1) {
-                        if (array_keys($cells) !== [0, 1] || array_map('strtolower', array_column($cells, 'value')) !== ['sku', 'quantity']) {
-                            self::invalid();
-                        }
 
-                        continue;
-                    }
-                    $values = array_filter(array_column($cells, 'value'), fn ($value) => $value !== '');
-                    if ($values === []) {
-                        continue;
-                    }
-                    $sku = $cells[0]['value'] ?? '';
-                    $quantity = $cells[1]['value'] ?? '';
-                    if (count($values) !== 2 || ! ($cells[0]['text'] ?? false) || $sku === '' || mb_strlen($sku) > 191
-                        || ! preg_match('/^[0-9]{1,7}$/D', $quantity) || (int) $quantity < 1 || (int) $quantity > $maxQuantity) {
-                        throw ValidationException::withMessages(['file' => __('buyer-order-create.file_row', ['row' => $number])]);
-                    }
-                    $rows[$number] = ['sku' => $sku, 'quantity' => (int) $quantity];
-                    if (count($rows) > $maxRows) {
-                        self::invalid();
-                    }
+                    yield $number => $cells;
                 }
-                if ($rows === []) {
-                    self::invalid();
-                }
-
-                return $rows;
             } finally {
                 $reader->close();
             }

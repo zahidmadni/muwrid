@@ -7,6 +7,8 @@ use App\Models\AdminAction;
 use App\Models\Company;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\AdminOrderImport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -42,7 +44,7 @@ class OrderController extends Controller
 
     public function show(Request $request, Order $order)
     {
-        $order->load('company', 'user', 'items');
+        $order->load('company', 'user', 'items', 'creator:id,name');
         if ($request->boolean('print')) {
             return view('admin.orders.print', compact('order'));
         }
@@ -63,10 +65,16 @@ class OrderController extends Controller
         $products = Product::whereKey($order->items->pluck('product_id')->filter()->unique()->values()->all())
             ->with('galleryImages:id,product_id,path')->get(['id', 'sku', 'image_path', 'gallery_ids'])->keyBy('id');
 
-        return response()->json($this->row($order) + [
+        return response()->json($this->row($order) + ['origin' => $this->origin($order)] + [
             'subtotal' => $order->subtotal, 'tax' => $order->tax, 'notes' => $order->notes,
             'delivery_address' => $order->delivery_address, 'department' => $order->department,
             'timeline' => $order->fulfillmentTimeline(),
+            'history' => AdminAction::whereMorphedTo('subject', $order)->where('action', 'order.status_updated')
+                ->with('actor:id,name')->oldest('id')->get()
+                ->map(fn (AdminAction $event) => [
+                    'id' => $event->id, 'from' => $event->changes['before'] ?? null, 'to' => $event->changes['after'] ?? null,
+                    'at' => $event->created_at?->toIso8601String(), 'by' => $event->actor?->name,
+                ])->values(),
             'items' => $order->items->map(function ($item) use ($products) {
                 $product = $products->get($item->product_id);
 
@@ -123,6 +131,103 @@ class OrderController extends Controller
         }, 'orders.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    /** Buyers across all companies, searchable by name, email or company, each with the company it orders for. */
+    public function importBuyers(Request $request)
+    {
+        $data = $request->validate(['q' => 'nullable|string|max:100', 'company_id' => 'nullable|integer|min:1']);
+        $term = trim($data['q'] ?? '');
+
+        return response()->json(User::query()->whereIn('users.id', $this->buyerIds())->whereNotNull('users.company_id')
+            ->leftJoin('companies', 'companies.id', '=', 'users.company_id')
+            ->when(isset($data['company_id']), fn ($users) => $users->where('users.company_id', $data['company_id']))
+            ->when($term !== '', fn ($users) => $users->where(fn ($match) => $match->whereLike('users.name', '%'.$term.'%')
+                ->orWhereLike('users.email', '%'.$term.'%')->orWhereLike('companies.name', '%'.$term.'%')))
+            ->orderBy('users.name')->limit(20)
+            ->get(['users.id', 'users.name', 'users.email', 'users.company_id', 'companies.name as company']));
+    }
+
+    /** Catalogue search for the SKU cell of the import grid. */
+    public function importProducts(Request $request)
+    {
+        $term = trim($request->validate(['q' => 'nullable|string|max:100'])['q'] ?? '');
+
+        return response()->json(Product::visibleToCustomers()
+            ->when($term !== '', fn ($products) => $products->where(fn ($match) => $match
+                ->whereLike('sku', '%'.$term.'%')->orWhereLike('name', '%'.$term.'%')))
+            ->with('galleryImages:id,product_id,path')->orderBy('sku')->limit(12)->get()
+            ->map(fn (Product $product) => [
+                'sku' => $product->sku, 'name' => $product->catalogText('name'), 'image' => $product->catalogueThumbnailUrl(),
+                'price' => number_format($product->price / 100, 2, '.', ''), 'stock' => $product->stock_quantity,
+                'vat' => (int) $product->vat_basis_points, 'minimum' => max(1, (int) $product->minimum_order),
+            ]));
+    }
+
+    public function importTemplate()
+    {
+        return response()->download(AdminOrderImport::template(), 'orders-import-template.xlsx')->deleteFileAfterSend();
+    }
+
+    public function importPreview(Request $request, AdminOrderImport $importer)
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'extensions:xlsx', 'max:4096']]);
+        $rows = $importer->parse($data['file']->getRealPath());
+
+        return response()->json(['rows' => $rows, 'errors' => (object) $importer->validate($rows)]);
+    }
+
+    public function importValidate(Request $request, AdminOrderImport $importer)
+    {
+        $rows = AdminOrderImport::normalise($this->importRows($request));
+
+        return response()->json(['errors' => (object) $importer->validate($rows)]);
+    }
+
+    public function import(Request $request, AdminOrderImport $importer)
+    {
+        $data = $request->validate([
+            'company_id' => 'nullable|integer', 'buyer_id' => 'required|integer', 'source' => 'nullable|in:import,manual',
+            'file_name' => 'nullable|string|max:255',
+        ]);
+        $manual = ($data['source'] ?? 'import') === 'manual';
+        $rows = AdminOrderImport::normalise($this->importRows($request));
+        // The company always comes from the buyer; a company_id sent with the request must agree with it.
+        $buyer = User::whereKey($data['buyer_id'])->whereNotNull('company_id')->whereIn('id', $this->buyerIds())
+            ->when(isset($data['company_id']), fn ($users) => $users->where('company_id', $data['company_id']))->first();
+        if (! $buyer) {
+            throw ValidationException::withMessages(['buyer_id' => __('order-import.invalid_buyer')]);
+        }
+        if ($manual && count(array_unique(array_map(fn ($row) => mb_strtolower($row['values']['order_reference']), $rows))) > 1) {
+            throw ValidationException::withMessages(['rows' => __('order-create.single_order')]);
+        }
+        [$orders, $errors] = $importer->submit($rows, $buyer, $manual ? 'admin_manual' : 'admin_import', $data['file_name'] ?? null);
+        if ($errors !== []) {
+            return response()->json(['message' => __('order-import.still_invalid'), 'errors' => (object) $errors, 'invalid' => true], 422);
+        }
+        if ($manual) {
+            return response()->json(['message' => __('order-create.created', ['number' => $orders[0]->number]), 'url' => route('admin.orders.show', $orders[0])]);
+        }
+
+        return response()->json(['message' => trans_choice('order-import.done', count($orders), ['count' => count($orders)])]);
+    }
+
+    private function importRows(Request $request): array
+    {
+        return $request->validate([
+            'rows' => 'required|array|list|min:1|max:'.AdminOrderImport::MAX_ROWS,
+            'rows.*' => 'required|array',
+            'rows.*.values' => 'required|array',
+        ])['rows'];
+    }
+
+    /** Users holding the Buyer role in their own company (roles are team-scoped, so the admin's team must not apply). */
+    private function buyerIds(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->join('users', 'users.id', '=', 'model_has_roles.model_id')
+            ->where('model_has_roles.model_type', (new User)->getMorphClass())->where('roles.name', 'Buyer')
+            ->whereColumn('model_has_roles.company_id', 'users.company_id')->select('model_has_roles.model_id');
+    }
+
     private function filters(Request $request): array
     {
         return $request->validate([
@@ -141,7 +246,7 @@ class OrderController extends Controller
         $query = Order::query();
         if (isset($filters['q'])) {
             $term = '%'.$filters['q'].'%';
-            $query->where(fn ($matches) => $matches->whereLike('number', $term)
+            $query->where(fn ($matches) => $matches->whereLike('number', $term)->orWhereLike('reference', $term)
                 ->orWhereHas('user', fn ($buyer) => $buyer->whereLike('name', $term))
                 ->orWhereHas('company', fn ($company) => $company->whereLike('name', $term)));
         }
@@ -169,10 +274,43 @@ class OrderController extends Controller
         return $query->when(isset($filters['status']), fn ($orders) => $orders->where('status', $filters['status']));
     }
 
+    /** How an order came in: by the buyer, or created / imported by an admin, with who and from which file. */
+    private function origin(Order $order): array
+    {
+        return [
+            'source' => $order->source ?: 'buyer',
+            'by' => $order->creator?->name,
+            'file' => $order->import_file,
+            'batch' => $order->import_batch,
+            'activity' => auth()->user()?->can('admin.orders') && $order->source
+                ? route('admin.orders.activity', $order->import_batch ? ['batch' => $order->import_batch] : ['q' => $order->number]) : null,
+        ];
+    }
+
+    /** Admin activity log for orders: imports, manual creation and every status change, newest first. */
+    public function activity(Request $request)
+    {
+        $filters = $request->validate([
+            'type' => 'nullable|in:imported,created,status',
+            'batch' => 'nullable|uuid',
+            'q' => 'nullable|string|max:100',
+        ]);
+        $actions = ['imported' => ['order.imported'], 'created' => ['order.created'], 'status' => ['order.status_updated']];
+        $entries = AdminAction::query()->where('subject_type', (new Order)->getMorphClass())
+            ->when(isset($filters['type']), fn ($query) => $query->whereIn('action', $actions[$filters['type']]))
+            ->when(isset($filters['batch']), fn ($query) => $query->whereIn('subject_id', Order::where('import_batch', $filters['batch'])->select('id')))
+            ->when(isset($filters['q']), fn ($query) => $query->whereIn('subject_id', Order::where(fn ($orders) => $orders
+                ->whereLike('number', '%'.$filters['q'].'%')->orWhereLike('reference', '%'.$filters['q'].'%'))->select('id')))
+            ->with(['actor:id,name', 'subject:id,number,reference,source,import_file,import_batch'])
+            ->latest('id')->paginate(25)->withQueryString();
+
+        return view('admin.orders.activity', compact('entries', 'filters'));
+    }
+
     private function row(Order $order): array
     {
         return [
-            'id' => $order->id, 'number' => $order->number, 'company' => $order->company?->name,
+            'id' => $order->id, 'number' => $order->number, 'reference' => $order->reference, 'company' => $order->company?->name,
             'buyer' => $order->user?->name, 'item_count' => $order->items_count ?? $order->items->count(),
             'total' => (int) $order->total, 'status' => $order->status, 'next_statuses' => self::allowed($order->nextStatuses()),
             'created_at' => $order->created_at?->toIso8601String(), 'url' => route('admin.orders.show', $order),

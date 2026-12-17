@@ -3,6 +3,8 @@ import { requestCatalog } from '../catalog/api.js';
 import FilterDrawer from '../FilterDrawer.js';
 import OrderIcon from './OrderIcon.js';
 import OrderDetailsDrawer from './OrderDetailsDrawer.js';
+import OrderImportDialog from './OrderImportDialog.js';
+import OrderCreateDialog from './OrderCreateDialog.js';
 
 const columns = ['order', 'company', 'buyer', 'items', 'total', 'status', 'date'];
 const sortByColumn = { order: 'number', total: 'total', status: 'status', date: 'created_at' };
@@ -21,7 +23,7 @@ function urlWith(path, parameters) {
 }
 
 export default {
-    components: { FilterDrawer, OrderIcon, OrderDetailsDrawer },
+    components: { FilterDrawer, OrderIcon, OrderDetailsDrawer, OrderImportDialog, OrderCreateDialog },
     props: ['config'],
     setup({ config }) {
         const { labels, locale, urls, csrf, companies, currency } = config;
@@ -63,6 +65,10 @@ export default {
         const nextStatus = ref('');
         const actionError = ref('');
         const busy = ref(false);
+        const importer = ref(null);
+        const orderImport = config.import ?? null;
+        const creator = ref(null);
+        const orderCreate = config.create ?? null;
         let queryRequest;
         let detailRequest;
         let timer;
@@ -288,6 +294,10 @@ export default {
             if (document.execCommand('copy')) showCopied();
             input.remove();
         }
+        function imported(message) {
+            load(1);
+            document.dispatchEvent(new CustomEvent('success-toast', { detail: message }));
+        }
         function showCopied() {
             document.dispatchEvent(new CustomEvent('success-toast', { detail: labels.copied }));
         }
@@ -312,6 +322,7 @@ export default {
             targets, nextStatus, actionError, busy, choices, display, displayDraft, savedViews, viewName, pages, chips,
             columns, sortByColumn, dateFilters, stats, load, clear, openFilters, applyFilters, resetFilterDraft, changeTab, quickDate, openDetail, closeDetail, detailClosed, dismissDetailBackdrop, toggleOrder, togglePage,
             changeSort, pageSize, startChange, submitChange, openActions, exportUrl, openSettings, saveSettings, resetSettings,
+            importer, orderImport, imported, creator, orderCreate,
             addView, applyView, removeView, copyOrder, number, money, date, calendarDate, time, statusName,
         };
     },
@@ -322,6 +333,9 @@ export default {
             <div class="ow-heading-copy"><OrderIcon name="box"/><div><h2>{{ labels.title }}</h2><p>{{ labels.intro }}</p></div></div>
             <div class="ow-tools">
               <a class="ow-btn ow-export" :href="exportUrl()"><OrderIcon name="download"/> {{ labels.export }}</a>
+              <button v-if="orderImport" type="button" class="ow-btn ow-import" @click="importer.open()"><OrderIcon name="upload"/> {{ labels.import }}</button>
+              <button v-if="orderCreate" type="button" class="ow-btn ow-create" @click="creator.open()"><OrderIcon name="plus"/> {{ labels.create }}</button>
+              <a v-if="labels.activity_url" class="ow-btn ow-activity" :href="labels.activity_url"><OrderIcon name="clock"/> {{ labels.activity.button }}</a>
               <button type="button" class="ow-btn ow-primary" :disabled="loading" @click="load(page)"><OrderIcon name="refresh"/> {{ labels.refresh }}</button>
             </div>
           </header>
@@ -409,6 +423,7 @@ export default {
                 <td><input type="checkbox" :checked="selected.some(item=>item.id===order.id)" :aria-label="labels.order+' '+order.number" @change="toggleOrder(order,$event.target.checked)"></td>
                 <td v-for="column in display.columns" :key="column" :data-column="column">
                   <button v-if="column==='order'" class="ow-text ow-number" type="button" @click="openDetail(order)"><bdi>{{ order.number }}</bdi></button>
+                  <small v-if="column==='order' && order.reference" class="ow-reference">{{ labels.reference }} <bdi>{{ order.reference }}</bdi></small>
                   <span v-else-if="column==='company'" class="ow-cell-label"><OrderIcon name="building"/> {{ order.company || '—' }}</span>
                   <span v-else-if="column==='buyer'" class="ow-cell-label"><OrderIcon name="user"/> {{ order.buyer || '—' }}</span>
                   <span v-else-if="column==='items'">{{ number(order.item_count) }}</span>
@@ -441,6 +456,9 @@ export default {
           <OrderDetailsDrawer v-if="detailOrder" :order="detail" :loading="detailLoading" :error="detailError" :labels="labels" :currency="currency"
             :number="number" :money="money" :date="date" :status-name="statusName" @retry="openDetail(detailOrder)" @close="closeDetail" @copy="copyOrder" @status="startChange([$event])"/>
         </dialog>
+
+        <OrderImportDialog v-if="orderImport" ref="importer" :config="orderImport" @imported="imported"/>
+        <OrderCreateDialog v-if="orderCreate" ref="creator" :config="orderCreate" @created="imported"/>
 
         <dialog ref="views" class="ow-dialog">
           <header><h3>{{ labels.saved_views }}</h3><button type="button" class="ow-btn" @click="views.close()">{{ labels.close }}</button></header>

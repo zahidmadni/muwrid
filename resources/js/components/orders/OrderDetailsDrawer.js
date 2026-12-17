@@ -15,7 +15,7 @@ export default {
             <template v-if="order">
                 <div class="ow-drawer-body">
                     <section class="ow-order-hero">
-                        <div><strong><bdi>{{ order.number }}</bdi></strong><small>{{ date(order.created_at) }}</small></div>
+                        <div><strong><bdi>{{ order.number }}</bdi></strong><small v-if="order.reference">{{ labels.reference }} <bdi>{{ order.reference }}</bdi></small><small>{{ date(order.created_at) }}</small></div>
                         <div><button type="button" class="ow-icon-button" :aria-label="labels.copy" :title="labels.copy" @click="$emit('copy',order.number)"><OrderIcon name="copy"/></button>
                             <span :class="['ow-status','ow-'+order.status]">{{ statusName(order.status) }}</span></div>
                     </section>
@@ -30,6 +30,13 @@ export default {
                         <div><OrderIcon name="box"/><span><small>{{ labels.items }}</small><strong>{{ number(order.item_count) }}</strong></span></div>
                         <div><OrderIcon name="coins"/><span><small>{{ labels.total }}</small><strong class="ow-money"><img :src="currency" alt=""><bdi>{{ money(order.total) }}</bdi></strong></span></div>
                     </div>
+                    <section v-if="order.origin && order.origin.source !== 'buyer'" class="ow-drawer-section ow-origin">
+                        <h4><OrderIcon name="upload"/> {{ labels.activity.origin }}</h4>
+                        <p><strong>{{ labels.activity.source[order.origin.source] || order.origin.source }}</strong>
+                            <span v-if="order.origin.by">{{ ' ' + labels.activity.by.replace(':name', order.origin.by) }}</span></p>
+                        <p v-if="order.origin.file"><small>{{ labels.activity.from_file.replace(':file', order.origin.file) }}</small></p>
+                        <a v-if="order.origin.activity" class="ow-text" :href="order.origin.activity">{{ labels.activity.view_activity }}</a>
+                    </section>
                     <section class="ow-drawer-section">
                         <h4><OrderIcon name="truck"/> {{ labels.timeline }}</h4>
                         <ol class="ow-timeline">
