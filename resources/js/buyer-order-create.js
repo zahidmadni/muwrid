@@ -1,5 +1,8 @@
 import { createApp } from 'vue/dist/vue.esm-bundler.js';
 import BuyerOrderCreate from './components/buyer-order-create/BuyerOrderCreate.js';
+import './components/orders/order-workspace.css';
+import './components/orders/bulk-order-import.css';
+import './components/orders/order-create.css';
 import './components/buyer-order-create/buyer-order-create.css';
 
 const root = document.getElementById('buyer-order-create');

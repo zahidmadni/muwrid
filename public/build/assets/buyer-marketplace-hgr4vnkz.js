@@ -1,4 +1,9 @@
-import{O as p}from"./OrderAmount-B5ljwQJN.js";import{O as b}from"./OrderIcon-CPVEZr7w.js";import{P as v}from"./ProductThumb-xoe2kOPc.js";import{a as o,w as l,b as n}from"./runtime-dom.esm-bundler-CR9juz1X.js";const f={props:["value","minimum","maximum","disabled","labels","name","live"],emits:["update"],template:`
+import{O as b}from"./OrderAmount-B5ljwQJN.js";import{O as c}from"./OrderIcon-CPVEZr7w.js";import{w as o,a as l,b as s}from"./runtime-dom.esm-bundler-CR9juz1X.js";const v={props:["image"],components:{OrderIcon:c},setup(e){const u=l(!1);return o(()=>e.image,()=>{u.value=!1}),{failed:u}},template:`
+        <span class="boc-thumb">
+            <img v-if="image && !failed" :src="image" width="44" height="44" loading="lazy" alt="" @error="failed = true">
+            <slot v-else><order-icon name="box" /></slot>
+        </span>
+    `},f={props:["value","minimum","maximum","disabled","labels","name","live"],emits:["update"],template:`
         <div class="bm-quantity">
             <button type="button" :aria-label="labels.decrease" :disabled="disabled || Number(value) <= minimum"
                 @click="$emit('update', Math.max(minimum, Number(value) - 1))">−</button>
@@ -8,7 +13,7 @@ import{O as p}from"./OrderAmount-B5ljwQJN.js";import{O as b}from"./OrderIcon-CPV
             <button type="button" :aria-label="labels.increase" :disabled="disabled || Number(value) >= maximum"
                 @click="$emit('update', Math.min(maximum, Math.max(minimum, Number(value) + 1)))">+</button>
         </div>
-    `},k={components:{OrderAmount:p},props:["product","labels","amountProps","number"],template:`
+    `},k={components:{OrderAmount:b},props:["product","labels","amountProps","number"],template:`
         <div class="bm-price-values">
             <order-amount :amount="product.price" v-bind="amountProps" />
             <del v-if="product.promotion && product.basePrice > product.price"><order-amount :amount="product.basePrice" v-bind="amountProps" /></del>
@@ -17,7 +22,7 @@ import{O as p}from"./OrderAmount-B5ljwQJN.js";import{O as b}from"./OrderIcon-CPV
             </small>
             <span v-if="product.promotion?.offers?.some(offer => offer.badge)" class="bm-promotion-badge">{{ labels.promotion_badge }}</span>
             <small v-else-if="product.promotionHint" :title="product.promotionHint.name">{{ labels.promotion_quantity.replace('{count}', number(product.promotionHint.quantity)) }}</small>
-        </div>`},P={components:{MarketplacePromotionPrice:k,OrderIcon:b,ProductThumb:v,MarketplaceQuantity:f},props:["product","labels","amountProps","inCart","busy","adding","added","number","detail","fallbackArt","preview"],emits:["quick","add"],setup(t,{emit:s}){const i=n(()=>Math.max(1,t.product.minimum-t.inCart)),u=n(()=>t.product.maximum-t.inCart),e=o(i.value),r=o("");l(i,a=>{Number(e.value)<a&&(e.value=a)}),l(u,a=>{a>=i.value&&Number(e.value)>a&&(e.value=a)});function d(a){e.value=a;const m=Number(a);r.value=Number.isSafeInteger(m)&&m>=i.value&&m<=u.value?"":t.labels.invalid_quantity}function c(a){d(e.value),!r.value&&!t.busy&&s("add",t.product,Number(e.value),a.currentTarget)}return{minimum:i,maximum:u,quantity:e,error:r,setQuantity:d,add:c}},template:`
+        </div>`},x={components:{MarketplacePromotionPrice:k,OrderIcon:c,ProductThumb:v,MarketplaceQuantity:f},props:["product","labels","amountProps","inCart","busy","adding","added","number","detail","fallbackArt","preview"],emits:["quick","add"],setup(e,{emit:u}){const i=s(()=>Math.max(1,e.product.minimum-e.inCart)),r=s(()=>e.product.maximum-e.inCart),t=l(i.value),m=l("");o(i,a=>{Number(t.value)<a&&(t.value=a)}),o(r,a=>{a>=i.value&&Number(t.value)>a&&(t.value=a)});function n(a){t.value=a;const d=Number(a);m.value=Number.isSafeInteger(d)&&d>=i.value&&d<=r.value?"":e.labels.invalid_quantity}function p(a){n(t.value),!m.value&&!e.busy&&u("add",e.product,Number(t.value),a.currentTarget)}return{minimum:i,maximum:r,quantity:t,error:m,setQuantity:n,add:p}},template:`
         <article class="bm-product" :class="{ 'bm-product-detail': detail }">
             <div class="bm-product-media">
                 <component :is="detail || preview ? 'div' : 'a'" class="bm-product-image"
@@ -60,4 +65,4 @@ import{O as p}from"./OrderAmount-B5ljwQJN.js";import{O as b}from"./OrderIcon-CPV
                 <p v-if="error && maximum >= minimum" class="bm-product-error" role="alert">{{ error }}</p>
             </div>
         </article>
-    `};export{f as M,k as a,P as b};
+    `};export{f as M,v as P,k as a,x as b};

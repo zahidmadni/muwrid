@@ -89,4 +89,8 @@ return [
     'required_fields' => 'Enter the department and delivery address and check the delivery date.',
     'fix_lines' => 'Add at least one product with a valid quantity before continuing.',
     'max_lines' => 'An order can contain up to 100 different products.',
+    'reference_hint' => 'Optional, e.g. your PO number.',
+    'reference_taken' => 'This order reference is already used. Enter a different one.',
+    'invalid_mobile' => 'Enter a valid receiver mobile number.',
+    'search_products' => 'Search products by name, SKU, brand or category',
 ];

@@ -9,13 +9,18 @@ use App\Services\BuyerOrderPricing;
 use App\Services\ProductCatalogue\CatalogueTotals;
 use App\Services\ProductCatalogue\CatalogueWorkbook;
 use Illuminate\Database\Eloquent\Builder;
+use App\Models\Order;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class BuyerOrderComposerController extends Controller
 {
+    /** Order fields a buyer may set. Anything else sent (warehouse, payment, prices, …) is ignored. */
+    private const DETAILS = ['reference', 'department', 'address', 'priority', 'required_date', 'receiver_name', 'receiver_mobile', 'notes'];
+
     public function __construct(private readonly BuyerOrderPricing $pricing) {}
 
     public function create(Request $request)
@@ -23,14 +28,15 @@ class BuyerOrderComposerController extends Controller
         $buyer = $this->buyer($request);
         $draft = $this->drafts($buyer)->first();
         $details = [
-            'department' => '', 'address' => $buyer->address ?? '', 'priority' => 'normal',
-            'required_date' => '', 'notes' => '',
+            'reference' => '', 'department' => '', 'address' => $buyer->address ?? '', 'priority' => 'normal',
+            'required_date' => '', 'receiver_name' => $buyer->name ?? '', 'receiver_mobile' => $buyer->mobile ?? '', 'notes' => '',
         ];
         $orderQuery = $buyer->company->orders();
 
         return response()->view('dashboard.buyer-order-create', ['config' => [
-            'labels' => __('buyer-order-create'),
-            'details' => array_replace($details, $draft?->details ?? []),
+            // The page uses the admin Create order layout, so it takes its labels and overrides them for buyers.
+            'labels' => array_replace(__('order-create'), __('buyer-order-create')),
+            'details' => array_replace($details, Arr::only($draft?->details ?? [], self::DETAILS)),
             'quote' => $this->pricing->quote($draft?->lines ?? [], buyer: $buyer),
             'step' => $draft?->step ?? 1,
             'saved' => $draft !== null,
@@ -88,6 +94,8 @@ class BuyerOrderComposerController extends Controller
             'token' => 'required|uuid', 'step' => 'required|integer|between:1,3',
         ], 'invalid_draft');
         $data['token'] = strtolower($data['token']);
+        $data['details'] = $this->details($data['details']);
+        $data['lines'] = $this->lines($data['lines']);
 
         DB::transaction(function () use ($buyer, $data) {
             User::whereKey($buyer->id)->lockForUpdate()->firstOrFail();
@@ -141,14 +149,17 @@ class BuyerOrderComposerController extends Controller
             $data = $this->validated($request, [
                 ...$this->lineRules(true), ...$this->detailRules(true), 'fingerprint' => 'required|regex:/^[a-f0-9]{64}$/D',
             ], 'invalid_order');
-            $quote = $this->pricing->quote($data['lines'], lock: true, buyer: $buyer);
+            $details = $this->details($data['details']);
+            $this->checkReceiver($details);
+            $quote = $this->pricing->quote($this->lines($data['lines']), lock: true, buyer: $buyer);
             if ((array) $quote['errors'] !== [] || ! hash_equals($quote['fingerprint'], $data['fingerprint'])) {
                 throw ValidationException::withMessages(['lines' => __('buyer-order-create.quote_changed')]);
             }
 
-            $details = $data['details'];
             $order = $buyer->company->orders()->create([
                 ...$quote['totals'], 'user_id' => $buyer->id, 'buyer_submission_token' => $token,
+                'source' => 'buyer', 'created_by' => $buyer->id, 'reference' => $details['reference'],
+                'receiver_name' => $details['receiver_name'], 'receiver_mobile' => $details['receiver_mobile'],
                 'number' => 'LW-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'status' => 'pending', 'department' => $details['department'], 'delivery_address' => $details['address'],
                 'priority' => $details['priority'], 'required_delivery_date' => $details['required_date'] ?? null,
@@ -189,7 +200,7 @@ class BuyerOrderComposerController extends Controller
     {
         return [
             'lines' => ($required ? 'required|min:1' : 'present').'|array|list|max:'.BuyerOrderPricing::MAX_LINES,
-            'lines.*' => 'required|array:id,quantity',
+            'lines.*' => 'required|array',
             'lines.*.id' => 'required|integer|min:1|distinct',
             'lines.*.quantity' => 'required|integer|between:1,'.BuyerOrderPricing::MAX_QUANTITY,
         ];
@@ -200,13 +211,45 @@ class BuyerOrderComposerController extends Controller
         $presence = $required ? 'required' : 'nullable';
 
         return [
-            'details' => 'required|array:department,address,priority,required_date,notes',
+            'details' => 'required|array',
+            'details.reference' => 'nullable|string|max:64',
             'details.department' => $presence.'|string|max:100',
             'details.address' => $presence.'|string|max:1000',
             'details.priority' => 'required|in:normal,high,urgent',
             'details.required_date' => 'nullable|date_format:Y-m-d'.($required ? '|after_or_equal:today' : ''),
+            'details.receiver_name' => 'nullable|string|max:120',
+            'details.receiver_mobile' => 'nullable|string|max:20',
             'details.notes' => 'nullable|string|max:2000',
         ];
+    }
+
+    /** Only the buyer's own order fields, with blanks stored as null and the mobile number tidied. */
+    private function details(array $details): array
+    {
+        $details = array_replace(array_fill_keys(self::DETAILS, null), Arr::only($details, self::DETAILS));
+        foreach (['reference', 'receiver_name', 'receiver_mobile', 'notes', 'required_date'] as $field) {
+            $details[$field] = trim((string) $details[$field]) ?: null;
+        }
+        $details['receiver_mobile'] = $details['receiver_mobile'] === null ? null : preg_replace('/[\s\-()]/', '', $details['receiver_mobile']);
+        $details['priority'] ??= 'normal';
+
+        return $details;
+    }
+
+    /** Only product and quantity: prices always come from the server's quote. */
+    private function lines(array $lines): array
+    {
+        return array_map(fn (array $line) => ['id' => (int) $line['id'], 'quantity' => (int) $line['quantity']], $lines);
+    }
+
+    private function checkReceiver(array $details): void
+    {
+        if ($details['receiver_mobile'] !== null && ! preg_match('/^\+?[0-9]{7,15}$/D', $details['receiver_mobile'])) {
+            throw ValidationException::withMessages(['receiver_mobile' => __('buyer-order-create.invalid_mobile')]);
+        }
+        if ($details['reference'] !== null && Order::whereRaw('LOWER(reference) = ?', [mb_strtolower($details['reference'])])->exists()) {
+            throw ValidationException::withMessages(['reference' => __('buyer-order-create.reference_taken')]);
+        }
     }
 
     private function validated(Request $request, array $rules, string $error): array

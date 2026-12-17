@@ -1,65 +1,76 @@
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { requestCatalog, requestError } from '../catalog/api.js';
-import OrderAmount from '../buyer-order-details/OrderAmount.js';
 import OrderIcon from '../orders/OrderIcon.js';
-import OrderCreateLines from './OrderCreateLines.js';
-import OrderProductPicker from './OrderProductPicker.js';
+import ComboInput from '../orders/ComboInput.js';
+import EditableText from '../orders/EditableText.js';
 
+/**
+ * The buyer's "Create order" page. Same layout and fields as the admin Create order popup, shown as a page
+ * and without the buyer picker: the signed-in buyer is the customer. Prices, VAT and promotions come from the
+ * server's quote; admin-only fields (warehouse, payment, delivery charges, unit prices) are not offered.
+ */
 export default {
     props: { config: { type: Object, required: true } },
-    components: { OrderAmount, OrderIcon, OrderCreateLines, OrderProductPicker },
+    components: { OrderIcon, ComboInput, EditableText },
     setup({ config }) {
         const labels = config.labels;
         const details = ref(Object.fromEntries(Object.entries(config.details).map(([key, value]) => [key, value ?? ''])));
         const lines = ref(config.quote.lines);
         const quote = ref(config.quote);
-        const step = ref(config.step);
-        const picker = ref(null);
         const upload = ref(null);
-        const heading = ref(null);
+        const search = ref('');
         const pendingQuote = ref(false);
         const busy = ref('');
         const error = ref([]);
         const quoteError = ref('');
         const notice = ref(config.saved ? labels.resumed : '');
-        const numberFormat = new Intl.NumberFormat(config.locale);
-        const monetary = new Intl.NumberFormat(config.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const amountProps = { symbol: config.currency, label: labels.currency, format: amount => monetary.format(amount / 100) };
-        const existing = computed(() => new Set(lines.value.map(line => line.id)));
+        const attempted = ref(false);
+        const integers = new Intl.NumberFormat(config.locale);
+        const amounts = new Intl.NumberFormat(config.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const money = amount => amounts.format((amount ?? 0) / 100);
+        const choice = (text, count) => {
+            const parts = text.split('|');
+            const part = parts.find(item => item.startsWith('{'+count+'}')) ?? parts[parts.length - 1];
+            return part.replace(/^(\{\d+\}|\[[^\]]*\])\s*/, '').replace(':count', integers.format(count));
+        };
+        const fill = (text, values) => Object.entries(values).reduce((result, [key, value]) => result.replace(':'+key, value), text);
+
         const selection = computed(() => lines.value.map(line => ({ id: line.id, quantity: Number(line.quantity) })));
         const selectionKey = computed(() => JSON.stringify(selection.value));
         const validNumbers = computed(() => selection.value.every(line => Number.isSafeInteger(line.quantity) && line.quantity >= 1 && line.quantity <= 1000000));
-        const totalQuantity = computed(() => selection.value.reduce((total, line) => total + (line.quantity || 0), 0));
-        const lineErrors = computed(() => Object.fromEntries(lines.value.flatMap(line => {
-            if (!line.product) return [[line.id, labels.unavailable]];
-            const quantity = Number(line.quantity);
-            if (!Number.isSafeInteger(quantity) || quantity < line.product.minimum || quantity > line.product.maximum) {
-                return [[line.id, labels.invalid_lines]];
-            }
-            return [];
-        })));
-        const validQuote = computed(() => !pendingQuote.value && !quoteError.value && validNumbers.value
-            && Object.keys(lineErrors.value).length === 0 && Object.keys(quote.value.errors).length === 0 && lines.value.length > 0);
-        const steps = [
-            { title: labels.details, hint: labels.details_hint },
-            { title: labels.products, hint: labels.products_hint },
-            { title: labels.review, hint: labels.review_hint },
-        ];
-        const detailFields = [
-            ['department', labels.department], ['address', labels.address], ['priority', labels.priority],
-            ['required_date', labels.required_date], ['notes', labels.notes],
-        ];
+        const lineErrors = computed(() => {
+            const found = { ...quote.value.errors };
+            lines.value.forEach(line => {
+                const quantity = Number(line.quantity);
+                if (!line.product) found[line.id] = labels.unavailable;
+                else if (!Number.isSafeInteger(quantity) || quantity < line.product.minimum || quantity > line.product.maximum) found[line.id] ??= labels.invalid_lines;
+            });
+            delete found.total;
+            return found;
+        });
+        const validQuote = computed(() => !pendingQuote.value && !quoteError.value && validNumbers.value && lines.value.length > 0
+            && Object.keys(lineErrors.value).length === 0 && !quote.value.errors.total);
+        const fieldErrors = computed(() => {
+            if (!attempted.value) return {};
+            const found = {};
+            if (!details.value.department.trim()) found.department = labels.required;
+            if (!details.value.address.trim()) found.address = labels.required;
+            if (details.value.required_date && details.value.required_date < config.today) found.required_date = labels.required_fields;
+            if (!lines.value.length) found.lines = labels.add_product;
+            return found;
+        });
+        const fieldError = field => fieldErrors.value[field] ?? '';
+        const hasErrors = computed(() => Object.keys(fieldErrors.value).length > 0 || (attempted.value && Object.keys(lineErrors.value).length > 0));
         let debounce;
         let quoteRequest;
 
         const call = (url, method, body, signal) => requestCatalog(url, { method, body, signal, csrfToken: config.csrf });
-        const draftBody = () => ({ token: config.token, details: { ...details.value }, lines: selection.value, step: step.value });
+        const draftBody = () => ({ token: config.token, details: { ...details.value }, lines: selection.value, step: 1 });
 
         function setError(failure) {
             const messages = Object.values(failure.errors || {}).flat();
             error.value = messages.length ? messages : [requestError(failure, labels)];
         }
-
         function changed() {
             notice.value = '';
             error.value = [];
@@ -75,7 +86,6 @@ export default {
                 pendingQuote.value = false;
                 return;
             }
-
             pendingQuote.value = true;
             const captured = selectionKey.value;
             try {
@@ -89,24 +99,20 @@ export default {
                 if (quoteRequest === active) pendingQuote.value = false;
             }
         }
-
         watch(selectionKey, () => {
             quoteRequest?.abort();
             clearTimeout(debounce);
             pendingQuote.value = validNumbers.value;
             if (validNumbers.value) debounce = setTimeout(refreshQuote, 180);
         }, { flush: 'sync' });
+        watch(details, changed, { deep: true });
 
-        function setQuantity(id, quantity) {
-            changed();
-            lines.value.find(line => line.id === id).quantity = quantity;
+        // Only products the buyer can order, at the buyer's prices.
+        async function searchProducts(term, signal) {
+            const url = new URL(config.urls.products, window.location.origin);
+            if (term) url.searchParams.set('q', term);
+            return (await requestCatalog(url, { signal })).products;
         }
-
-        function remove(id) {
-            changed();
-            lines.value = lines.value.filter(line => line.id !== id);
-        }
-
         function mergeLines(incoming) {
             const merged = new Map(lines.value.map(line => [line.id, line]));
             incoming.forEach(line => merged.set(line.id, { ...merged.get(line.id), ...line }));
@@ -114,18 +120,23 @@ export default {
                 error.value = [labels.max_lines];
                 return false;
             }
-
             lines.value = [...merged.values()];
             return true;
         }
-
-        function addProducts(products) {
+        function addProduct(product) {
             changed();
-            mergeLines(products.filter(product => !existing.value.has(product.id)).map(product => ({
-                id: product.id, product, quantity: product.minimum,
-            })));
+            const existing = lines.value.find(line => line.id === product.id);
+            if (existing) existing.quantity = Math.min(product.maximum, (Number(existing.quantity) || 0) + 1);
+            else mergeLines([{ id: product.id, product, quantity: product.minimum }]);
         }
-
+        function setQuantity(line, value) {
+            changed();
+            line.quantity = value;
+        }
+        function remove(id) {
+            changed();
+            lines.value = lines.value.filter(line => line.id !== id);
+        }
         async function importFile(event) {
             const file = event.target.files[0];
             event.target.value = '';
@@ -144,26 +155,6 @@ export default {
             }
         }
 
-        function validDetails() {
-            return details.value.department.trim() && details.value.address.trim()
-                && (!details.value.required_date || details.value.required_date >= config.today);
-        }
-
-        async function go(target) {
-            error.value = [];
-            if (target > 1 && !validDetails()) {
-                error.value = [labels.required_fields];
-                target = 1;
-            } else if (target === 3 && !validQuote.value) {
-                error.value = [labels.fix_lines];
-                target = 2;
-            }
-
-            step.value = target;
-            await nextTick();
-            heading.value?.focus();
-        }
-
         async function saveDraft() {
             if (busy.value) return;
             changed();
@@ -177,10 +168,9 @@ export default {
                 busy.value = '';
             }
         }
-
         async function submit() {
-            if (!validDetails()) return go(1);
-            if (!validQuote.value || busy.value) return;
+            attempted.value = true;
+            if (busy.value || Object.keys(fieldErrors.value).length || !validQuote.value) return;
             changed();
             busy.value = 'submit';
             try {
@@ -199,138 +189,139 @@ export default {
         });
 
         return {
-            labels, details, lines, quote, step, picker, upload, heading, pendingQuote, busy, error, quoteError, notice,
-            amountProps, existing, lineErrors, validQuote, validNumbers, totalQuantity, steps, detailFields,
-            number: numberFormat.format, changed, refreshQuote, setQuantity, remove, addProducts, importFile, go, saveDraft, submit,
+            config, labels, details, lines, quote, upload, search, pendingQuote, busy, error, quoteError, notice, integers,
+            money, choice, fill, lineErrors, validQuote, validNumbers, fieldError, hasErrors,
+            refreshQuote, searchProducts, addProduct, setQuantity, remove, importFile, saveDraft, submit,
         };
     },
     template: `
-        <div class="buyer-order-create">
-            <header class="boc-heading">
-                <a class="text-link boc-back" :href="config.urls.orders"><span aria-hidden="true">←</span>{{ labels.back }}</a>
-                <div>
-                    <span class="boc-heading-icon"><order-icon name="box" /></span>
-                    <div><h1>{{ labels.title }}</h1><p>{{ labels.intro }}</p></div>
+      <div class="ow boc-page">
+        <a class="text-link boc-back" :href="config.urls.orders"><span aria-hidden="true">←</span>{{ labels.back }}</a>
+        <div class="boi oc oc-page">
+          <header class="boi-head">
+            <span class="boi-head-icon"><OrderIcon name="document"/></span>
+            <div class="boi-head-copy"><h1>{{ labels.title }}</h1><p>{{ labels.intro }}</p></div>
+          </header>
+
+          <form id="boc-form" class="boi-body oc-body" autocomplete="off" novalidate @submit.prevent="submit">
+            <div class="oc-main">
+              <section class="boi-card">
+                <h3>{{ labels.order_details }}</h3>
+                <div class="oc-grid">
+                  <label :class="{ 'oc-invalid': fieldError('department') }">{{ labels.department }} <span class="boi-required">*</span>
+                    <ComboInput v-model="details.department" input-class="oc-text" :search="term => config.departments.filter(name => name.toLowerCase().includes(term.toLowerCase()))"
+                      :item-key="name => name" :label="labels.department" :placeholder="labels.department_hint" :empty-text="labels.department_hint" :invalid="!!fieldError('department')" :min-width="0"
+                      :disabled="!!busy" @pick="name => details.department = name" v-slot="{ item }">{{ item }}</ComboInput>
+                    <small v-if="fieldError('department')">{{ fieldError('department') }}</small>
+                  </label>
+                  <label>{{ labels.reference }}
+                    <EditableText v-model="details.reference" class="oc-text" :maxlength="64" :placeholder="labels.reference_hint" :label="labels.reference" :disabled="!!busy"/>
+                  </label>
+                  <label>{{ labels.priority }}
+                    <select v-model="details.priority" :disabled="!!busy">
+                      <option v-for="priority in config.priorities" :key="priority" :value="priority">{{ labels[priority] }}</option>
+                    </select>
+                  </label>
+                  <label :class="{ 'oc-invalid': fieldError('required_date') }">{{ labels.expected_delivery }}
+                    <input v-model="details.required_date" type="date" :min="config.today" :disabled="!!busy" :aria-invalid="!!fieldError('required_date')">
+                    <small v-if="fieldError('required_date')">{{ fieldError('required_date') }}</small>
+                  </label>
                 </div>
-            </header>
+              </section>
 
-            <nav :aria-label="labels.review" class="boc-progress">
-                <ol>
-                    <li v-for="(item, index) in steps" :key="item.title" :class="{ 'is-complete': index + 1 < step }">
-                        <button type="button" :aria-current="step === index + 1 ? 'step' : undefined" :disabled="!!busy || index + 1 > step + 1"
-                            @click="go(index + 1)">
-                            <span class="boc-progress-icon">{{ number(index + 1) }}</span>
-                            <span><strong>{{ item.title }}</strong><small>{{ item.hint }}</small></span>
-                        </button>
-                    </li>
-                </ol>
-            </nav>
-
-            <div v-if="notice" class="alert alert-success boc-feedback" role="status">{{ notice }}</div>
-            <ul v-if="error.length" class="alert alert-error boc-feedback boc-errors" role="alert">
-                <li v-for="(message, index) in error" :key="index">{{ message }}</li>
-            </ul>
-
-            <div class="boc-layout">
-                <div class="boc-primary" aria-labelledby="boc-step-title">
-                    <section v-if="step === 1" class="panel boc-panel">
-                        <h2 id="boc-step-title" ref="heading" tabindex="-1"><order-icon name="document" />{{ labels.details }}</h2>
-                        <div class="boc-fields">
-                            <label>{{ labels.department }} <span aria-hidden="true">*</span>
-                                <input v-model="details.department" @input="changed" list="boc-departments" required
-                                    maxlength="100" :placeholder="labels.department_hint" :disabled="!!busy">
-                                <datalist id="boc-departments"><option v-for="department in config.departments" :key="department" :value="department"></option></datalist>
-                            </label>
-                            <label>{{ labels.priority }}
-                                <select v-model="details.priority" @change="changed" :disabled="!!busy">
-                                    <option v-for="priority in config.priorities" :key="priority" :value="priority">{{ labels[priority] }}</option>
-                                </select>
-                            </label>
-                            <label>{{ labels.address }} <span aria-hidden="true">*</span>
-                                <textarea v-model="details.address" @input="changed" required rows="2"
-                                    maxlength="1000" :placeholder="labels.address_hint" :disabled="!!busy"></textarea>
-                            </label>
-                            <label>{{ labels.required_date }} <small>{{ labels.optional }}</small>
-                                <input type="date" v-model="details.required_date" @change="changed" :min="config.today" :disabled="!!busy">
-                            </label>
-                            <label class="boc-full">{{ labels.notes }} <small>{{ labels.optional }}</small>
-                                <textarea v-model="details.notes" @input="changed" rows="3" maxlength="2000" :placeholder="labels.notes_hint" :disabled="!!busy"></textarea>
-                            </label>
-                        </div>
-                    </section>
-
-                    <section v-if="step === 3" class="panel boc-panel">
-                        <h2 id="boc-step-title" ref="heading" tabindex="-1"><order-icon name="check" />{{ labels.review }}</h2>
-                        <dl class="boc-review">
-                            <div v-for="[field, label] in detailFields" :key="field">
-                                <template v-if="details[field]">
-                                    <dt>{{ label }}</dt><dd dir="auto">{{ field === 'priority' ? labels[details[field]] : details[field] }}</dd>
-                                </template>
-                            </div>
-                        </dl>
-                    </section>
-
-                    <section class="panel boc-panel">
-                        <header class="boc-products-head">
-                            <h2 :id="step === 2 ? 'boc-step-title' : undefined" :ref="element => { if (step === 2) heading = element; }" tabindex="-1">
-                                <order-icon name="box" />{{ step === 3 ? labels.selected_count : labels.products }}
-                            </h2>
-                            <div v-if="step !== 3">
-                                <button class="btn btn-light" type="button" :disabled="!!busy" aria-haspopup="dialog" @click="picker.open()">
-                                    <span aria-hidden="true">+</span>{{ labels.open_catalog }}
-                                </button>
-                                <button class="btn btn-light" type="button" :disabled="!!busy" @click="upload.click()">
-                                    <order-icon name="download" />{{ busy === 'import' ? labels.loading : labels.import }}
-                                </button>
-                                <input ref="upload" type="file" hidden accept=".xlsx" @change="importFile">
-                            </div>
-                        </header>
-                        <div v-if="step !== 3" class="boc-template">
-                            <a class="text-link" :href="config.urls.template" :title="labels.file_instructions">{{ labels.template }}</a>
-                        </div>
-
-                        <order-create-lines v-if="lines.length" :lines="lines" :labels="labels" :amount-props="amountProps"
-                            :errors="{ ...quote.errors, ...lineErrors }" :editable="step !== 3" :number="number" :busy="!!busy"
-                            @quantity="setQuantity" @remove="remove" />
-                        <div v-else class="boc-empty">
-                            <span><order-icon name="box" /></span>
-                            <strong>{{ labels.no_products }}</strong>
-                            <p>{{ labels.no_products_hint }}</p>
-                        </div>
-                    </section>
+              <section class="boi-card">
+                <h3>{{ labels.delivery }}</h3>
+                <div class="oc-grid">
+                  <!-- Free-text fields are EditableText, not <input>s: browsers never autofill or restore them. -->
+                  <label>{{ labels.receiver_name }}
+                    <EditableText v-model="details.receiver_name" class="oc-text" :label="labels.receiver_name" :maxlength="120" :disabled="!!busy"/>
+                  </label>
+                  <label>{{ labels.receiver_mobile }}
+                    <EditableText v-model="details.receiver_mobile" class="oc-text" :label="labels.receiver_mobile" dir="ltr" inputmode="tel" :maxlength="20" placeholder="05XXXXXXXX" :disabled="!!busy"/>
+                  </label>
+                  <label class="oc-span" :class="{ 'oc-invalid': fieldError('address') }">{{ labels.delivery_address }} <span class="boi-required">*</span>
+                    <EditableText v-model="details.address" class="oc-text oc-area" multiline :maxlength="1000" :placeholder="labels.address_hint" :label="labels.delivery_address" :invalid="!!fieldError('address')" :disabled="!!busy"/>
+                    <small v-if="fieldError('address')">{{ fieldError('address') }}</small>
+                  </label>
+                  <label class="oc-span">{{ labels.notes }}
+                    <EditableText v-model="details.notes" class="oc-text oc-area" multiline :maxlength="2000" :placeholder="labels.notes_hint" :label="labels.notes" :disabled="!!busy"/>
+                  </label>
                 </div>
+              </section>
 
-                <aside class="panel boc-panel boc-summary" :aria-label="labels.summary">
-                    <h2><order-icon name="document" />{{ labels.summary }}</h2>
-                    <dl>
-                        <div><dt>{{ labels.selected_count }}</dt><dd>{{ number(lines.length) }}</dd></div>
-                        <div><dt>{{ labels.quantity_total }}</dt><dd>{{ number(totalQuantity) }}</dd></div>
-                        <div><dt>{{ labels.subtotal }}</dt><dd><order-amount :amount="quote.totals.subtotal" v-bind="amountProps" /></dd></div>
-                        <div><dt>{{ labels.vat }}</dt><dd><order-amount :amount="quote.totals.tax" v-bind="amountProps" /></dd></div>
-                        <div class="boc-total"><dt>{{ labels.total }}</dt><dd><order-amount :amount="quote.totals.total" v-bind="amountProps" /></dd></div>
-                    </dl>
-                    <p v-if="pendingQuote" class="boc-summary-status" role="status">{{ labels.pricing }}</p>
-                    <div v-if="quoteError || quote.errors.total" class="boc-summary-status" role="alert">
-                        {{ quoteError || quote.errors.total }}
-                        <button v-if="quoteError" type="button" class="btn btn-light btn-small" @click="refreshQuote">{{ labels.refresh_quote }}</button>
-                    </div>
-                    <div class="boc-approval">
-                        <order-icon name="clock" /><div><strong>{{ labels.approval }}</strong><p>{{ labels.approval_hint }}</p></div>
-                    </div>
-                    <div class="boc-summary-actions">
-                        <button v-if="step === 1" class="btn btn-primary" type="button" :disabled="!!busy" @click="go(2)">{{ labels.next_products }}</button>
-                        <button v-else-if="step === 2" class="btn btn-primary" type="button" :disabled="!!busy || pendingQuote" @click="go(3)">{{ labels.next_review }}</button>
-                        <button v-else class="btn btn-primary" type="button" :disabled="!!busy || !validQuote" @click="submit">
-                            {{ busy === 'submit' ? labels.submitting : labels.submit }}
-                        </button>
-                        <button class="btn btn-light" type="button" :disabled="!!busy || !validNumbers" @click="saveDraft">
-                            {{ busy === 'save' ? labels.loading : labels.save }}
-                        </button>
-                        <button v-if="step > 1" class="btn btn-light" type="button" :disabled="!!busy" @click="go(step - 1)">{{ labels.previous }}</button>
-                    </div>
-                </aside>
+              <section class="boi-card">
+                <div class="boc-products-head">
+                  <h3>{{ labels.products }} <span class="boi-required">*</span></h3>
+                  <span class="boc-file">
+                    <a class="boi-link" :href="config.urls.template" :title="labels.file_instructions">{{ labels.template }}</a>
+                    <button type="button" class="ow-btn" :disabled="!!busy" @click="upload.click()"><OrderIcon name="upload"/>{{ busy === 'import' ? labels.loading : labels.import }}</button>
+                    <input ref="upload" type="file" hidden accept=".xlsx" @change="importFile">
+                  </span>
+                </div>
+                <div class="oc-search ow-search"><OrderIcon name="search"/>
+                  <ComboInput v-model="search" :search="searchProducts" :item-key="product => product.id" clear-on-pick :label="labels.search_products" :disabled="!!busy"
+                    :placeholder="labels.search_products" :empty-text="labels.no_matches" :loading-text="labels.searching" @pick="addProduct" v-slot="{ item: product }">
+                    <img v-if="product.image" :src="product.image" alt=""><span v-else class="boi-picker-blank"><OrderIcon name="box"/></span>
+                    <span class="boi-picker-copy"><strong>{{ product.name }}</strong><small><bdi>{{ product.sku }}</bdi> · <bdi>{{ money(product.price) }}</bdi><template v-if="product.unit"> · {{ product.unit }}</template></small></span>
+                  </ComboInput>
+                </div>
+                <p v-if="!lines.length" :class="['oc-empty', { 'oc-empty-error': fieldError('lines') }]"><OrderIcon name="box"/>{{ fieldError('lines') || labels.no_products_hint }}</p>
+                <div v-else class="oc-lines-wrap">
+                  <table class="oc-lines">
+                    <thead><tr><th>{{ labels.product }}</th><th>{{ labels.quantity }}</th><th class="oc-num">{{ labels.unit_price }}</th><th class="oc-num">{{ labels.line_total }}</th><th><span class="boi-sr">{{ labels.remove }}</span></th></tr></thead>
+                    <tbody>
+                      <tr v-for="line in lines" :key="line.id">
+                        <td><div class="oc-product">
+                          <img v-if="line.product?.image" :src="line.product.image" alt=""><span v-else class="boi-picker-blank"><OrderIcon name="box"/></span>
+                          <span><strong><bdi>{{ line.product?.name || labels.unavailable }}</bdi></strong>
+                            <small v-if="line.product"><bdi>{{ line.product.sku }}</bdi><template v-if="line.product.unit"> · {{ line.product.unit }}</template><template v-if="line.product.minimum > 1"> · {{ fill(labels.min, { count: integers.format(line.product.minimum) }) }}</template></small>
+                            <small v-if="lineErrors[line.id]" class="oc-line-error">{{ lineErrors[line.id] }}</small></span>
+                        </div></td>
+                        <td :class="{ 'oc-invalid': lineErrors[line.id] }"><input v-if="line.product" :value="line.quantity" class="oc-qty" type="number" step="1" inputmode="numeric"
+                          :min="line.product.minimum" :max="line.product.maximum" :disabled="!!busy" :aria-label="labels.quantity+' '+line.product.name" @input="setQuantity(line, $event.target.value)"></td>
+                        <td class="oc-num"><bdi v-if="line.product">{{ money(line.product.price) }}</bdi></td>
+                        <td class="oc-num"><bdi v-if="line.product && Number(line.quantity) > 0">{{ money(line.total ?? line.product.price * Number(line.quantity)) }}</bdi></td>
+                        <td><button type="button" class="boi-row-remove" :aria-label="labels.remove" :title="labels.remove" :disabled="!!busy" @click="remove(line.id)"><OrderIcon name="close"/></button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             </div>
-            <order-product-picker ref="picker" :config="config" :existing="existing" :amount-props="amountProps" @add="addProducts" />
+
+            <aside class="oc-side">
+              <section class="boi-card oc-summary">
+                <h3>{{ labels.summary }}</h3>
+                <dl>
+                  <div><dt>{{ choice(labels.items_count, lines.length) }}</dt><dd></dd></div>
+                  <div><dt>{{ labels.subtotal }}</dt><dd><img :src="config.currency" :alt="labels.currency"><bdi>{{ money(quote.totals.subtotal) }}</bdi></dd></div>
+                  <div><dt>{{ labels.vat }}</dt><dd><img :src="config.currency" :alt="labels.currency"><bdi>{{ money(quote.totals.tax) }}</bdi></dd></div>
+                  <div class="oc-total"><dt>{{ labels.total }}</dt><dd><img :src="config.currency" :alt="labels.currency"><bdi>{{ money(quote.totals.total) }}</bdi></dd></div>
+                </dl>
+                <p v-if="pendingQuote" class="boc-status" role="status">{{ labels.pricing }}</p>
+                <div v-if="quoteError || quote.errors.total" class="boc-status boc-status-error" role="alert">
+                  {{ quoteError || quote.errors.total }}
+                  <button v-if="quoteError" type="button" class="ow-btn" @click="refreshQuote">{{ labels.refresh_quote }}</button>
+                </div>
+              </section>
+              <section class="boi-card boc-approval">
+                <OrderIcon name="clock"/><div><strong>{{ labels.approval }}</strong><p>{{ labels.approval_hint }}</p></div>
+              </section>
+            </aside>
+          </form>
+
+          <footer class="boi-foot">
+            <div class="boi-foot-status" role="status" aria-live="polite">
+              <template v-if="error.length"><span class="boi-dot boi-dot-error"></span><span>{{ error.join(' ') }}</span></template>
+              <template v-else-if="hasErrors"><span class="boi-dot boi-dot-error"></span>{{ labels.fix_lines }}</template>
+              <template v-else-if="notice"><span class="boi-dot boi-dot-ok"></span>{{ notice }}</template>
+            </div>
+            <button type="button" class="ow-btn" :disabled="!!busy || !validNumbers" @click="saveDraft">{{ busy === 'save' ? labels.loading : labels.save }}</button>
+            <button type="submit" form="boc-form" class="ow-btn ow-primary" :disabled="!!busy || pendingQuote">
+              <span v-if="busy === 'submit'" class="boi-spinner"></span><OrderIcon v-else name="check"/> {{ busy === 'submit' ? labels.submitting : labels.submit }}
+            </button>
+          </footer>
         </div>
+      </div>
     `,
 };

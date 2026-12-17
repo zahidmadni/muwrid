@@ -97,6 +97,49 @@ class BuyerOrderComposerTest extends TestCase
         $this->assertSame('approved', $order->fresh()->status);
     }
 
+    public function test_page_uses_the_admin_layout_without_buyer_picker_and_ignores_admin_only_fields(): void
+    {
+        $buyer = $this->account('buyer@example.test');
+        $buyer->update(['mobile' => '0551234567']);
+        $product = $this->product();
+        foreach (['en', 'ar'] as $locale) {
+            $this->actingAs($buyer)->get('/'.$locale.'/orders/create')->assertOk()
+                ->assertViewHas('config', fn (array $config) => $config['details']['receiver_name'] === 'Buyer'
+                    && $config['details']['receiver_mobile'] === '0551234567'
+                    && $config['labels']['receiver_mobile'] === __('order-create.receiver_mobile', [], $locale)
+                    && ! isset($config['urls']['buyers']));
+        }
+
+        $data = $this->orderData($product);
+        $data['details'] += [
+            'reference' => 'PO-77', 'receiver_name' => 'Front desk', 'receiver_mobile' => '055 123 4567',
+            'warehouse_code' => 'MAIN', 'payment_type' => 'credit', 'delivery_charges' => '50', 'cod_amount' => '1',
+        ];
+        $data['lines'][0]['unit_price'] = '0.01';
+        $quote = $this->postJson(self::URL.'/quote', ['lines' => $data['lines']])->assertOk();
+        $this->postJson(self::URL, $data + ['fingerprint' => $quote->json('fingerprint')])->assertOk();
+
+        $order = Order::sole();
+        $this->assertSame(['PO-77', 'Front desk', '0551234567', 'buyer', $buyer->id], [
+            $order->reference, $order->receiver_name, $order->receiver_mobile, $order->source, $order->created_by,
+        ]);
+        $this->assertSame(3375, (int) $order->total);
+        $this->assertSame(0, (int) $order->delivery_charges);
+        $this->assertNull($order->warehouse_id);
+        $this->assertNull($order->payment_type);
+        $this->assertSame(1000, (int) $order->items()->sole()->price);
+
+        $again = $this->orderData($product);
+        $again['details']['reference'] = 'po-77';
+        $quote = $this->postJson(self::URL.'/quote', ['lines' => $again['lines']])->assertOk();
+        $this->postJson(self::URL, $again + ['fingerprint' => $quote->json('fingerprint')])->assertUnprocessable()
+            ->assertJsonValidationErrors('reference');
+        $again['details'] = ['reference' => '', 'receiver_mobile' => 'call me'] + $again['details'];
+        $this->postJson(self::URL, $again + ['fingerprint' => $quote->json('fingerprint')])->assertUnprocessable()
+            ->assertJsonValidationErrors('receiver_mobile');
+        $this->assertDatabaseCount('orders', 1);
+    }
+
     public function test_buyer_excel_and_quantity_validation_uses_the_visible_catalogue(): void
     {
         $buyer = $this->account('buyer@example.test');
