@@ -16,6 +16,7 @@
     'import' => auth()->user()->can('admin.orders') ? [
         'labels' => __('order-import'),
         'locale' => app()->getLocale(),
+        'timezone' => config('procurement.timezone'),
         'csrf' => csrf_token(),
         'companies' => $companies,
         'columns' => \App\Services\AdminOrderImport::COLUMNS,
@@ -34,6 +35,7 @@
     'create' => auth()->user()->can('admin.orders') ? [
         'labels' => __('order-create'),
         'locale' => app()->getLocale(),
+        'timezone' => config('procurement.timezone'),
         'csrf' => csrf_token(),
         'companies' => $companies,
         'currency' => asset('images/saudi-riyal.svg'),
@@ -46,6 +48,7 @@
         ],
     ] : null,
     'locale' => app()->getLocale(),
+    'timezone' => config('procurement.timezone'),
     'user' => auth()->id(),
     'csrf' => csrf_token(),
     'filters' => $filters,

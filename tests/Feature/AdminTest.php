@@ -401,6 +401,26 @@ class AdminTest extends TestCase
         $this->assertDatabaseHas('roles', ['id' => $role->id]);
     }
 
+    public function test_order_date_filter_uses_riyadh_days(): void
+    {
+        $admin = $this->admin();
+        $buyer = $this->owner();
+        // Riyadh is UTC+3: 22:30 UTC on the 14th is 01:30 on the 15th in Riyadh.
+        $early = $this->order($buyer);
+        $early->forceFill(['created_at' => '2026-12-14 22:30:00'])->save();
+        $before = $this->order($buyer);
+        $before->forceFill(['created_at' => '2026-12-14 20:59:00'])->save();
+        $late = $this->order($buyer);
+        $late->forceFill(['created_at' => '2026-12-15 20:59:00'])->save();
+        $next = $this->order($buyer);
+        $next->forceFill(['created_at' => '2026-12-15 21:00:00'])->save();
+
+        $ids = fn (string $query) => collect($this->actingAs($admin)->getJson('/en/order-fulfillment?'.$query)->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
+        $this->assertSame([$early->id, $late->id], $ids('date_from=2026-12-15&date_to=2026-12-15'));
+        $this->assertSame([$early->id, $late->id, $next->id], $ids('date_from=2026-12-15'));
+        $this->assertSame([$before->id], $ids('date_to=2026-12-14'));
+    }
+
     public function test_order_workspace_filters_exports_and_updates_valid_orders_atomically(): void
     {
         $endpoint = '/en/order-fulfillment';

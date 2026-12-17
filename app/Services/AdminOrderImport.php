@@ -243,7 +243,7 @@ final class AdminOrderImport
         $data = [];
 
         // A blank order date means the order is dated the day it is created.
-        $orderedOn = $value('order_date') === '' ? CarbonImmutable::today() : $this->date($row, 'order_date', $value('order_date'));
+        $orderedOn = $value('order_date') === '' ? CarbonImmutable::today(config('procurement.timezone')) : $this->date($row, 'order_date', $value('order_date'));
         $expected = $value('expected_delivery_date') === '' ? null : $this->date($row, 'expected_delivery_date', $value('expected_delivery_date'));
         if ($orderedOn && $expected && $expected->lt($orderedOn)) {
             $this->fail($row, 'expected_delivery_date', 'delivery_before_order');
@@ -323,7 +323,7 @@ final class AdminOrderImport
         $model = $buyer->company->orders()->create([
             ...$order['data'], 'subtotal' => $totals['subtotal'], 'tax' => $totals['tax'], 'total' => $total,
             'user_id' => $buyer->id, 'reference' => $order['reference'], ...$origin,
-            'number' => 'LW-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
+            'number' => 'LW-'.now(config('procurement.timezone'))->format('ymd').'-'.strtoupper(Str::random(6)),
             'status' => 'pending', 'department' => '', 'priority' => 'normal',
         ]);
         $model->items()->createMany(array_map(fn (array $line) => [

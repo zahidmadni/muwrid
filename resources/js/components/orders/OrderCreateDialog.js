@@ -7,12 +7,10 @@ import EditableText from './EditableText.js';
 import './bulk-order-import.css';
 import './order-create.css';
 
-const today = () => {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
-const blankForm = () => ({
-    order_date: today(), reference: '', warehouse_code: '', expected_delivery_date: '',
+// Today in the server's business time zone, not the browser's.
+const today = timeZone => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const blankForm = timeZone => ({
+    order_date: today(timeZone), reference: '', warehouse_code: '', expected_delivery_date: '',
     receiver_name: '', receiver_mobile: '', delivery_address: '', notes: '',
     payment_type: 'paid', payment_method: 'cash', payment_within_days: '30', delivery_charges: '', cod_amount: '',
 });
@@ -43,7 +41,7 @@ export default {
         const fill = (text, values) => Object.entries(values).reduce((result, [key, value]) => result.replace(':'+key, value), text);
 
         const dialog = ref(null);
-        const form = reactive(blankForm());
+        const form = reactive(blankForm(props.config.timezone));
         const lines = ref([]);
         const buyer = ref(null);
         const fieldErrors = ref({});
@@ -79,7 +77,7 @@ export default {
             if (submitting.value) event.preventDefault();
         }
         function reset() {
-            Object.assign(form, blankForm());
+            Object.assign(form, blankForm(props.config.timezone));
             lines.value = [];
             buyer.value = null;
             fieldErrors.value = {};

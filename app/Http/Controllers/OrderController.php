@@ -53,7 +53,7 @@ class OrderController extends Controller
             }
             $order = $buyer->company->orders()->create([
                 ...$data, ...$quote['totals'], 'user_id' => $buyer->id,
-                'number' => 'LW-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
+                'number' => 'LW-'.now(config('procurement.timezone'))->format('ymd').'-'.strtoupper(Str::random(6)),
             ]);
             $pricing->saveItems($order, $quote['lines'], $buyer);
 

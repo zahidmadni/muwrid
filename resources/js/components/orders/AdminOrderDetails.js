@@ -43,8 +43,8 @@ export default {
         const notice = ref('');
         const numbers = new Intl.NumberFormat(locale);
         const money = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
-        const shortDates = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: config.timezone });
+        const shortDates = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: config.timezone });
         const formatShortDate = value => shortDates.format(new Date(value));
         const formatNumber = value => numbers.format(value);
         const formatDate = value => value ? dates.format(new Date(value)) : '—';

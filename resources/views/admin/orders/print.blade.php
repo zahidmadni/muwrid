@@ -14,7 +14,7 @@
 <body>
     <button type="button" onclick="window.print()">{{ __('order-workspace.print') }}</button>
     <h1><bdi>{{ $order->number }}</bdi></h1>
-    <p>{{ $order->company?->name }} · {{ $order->user?->name }} · {{ $order->created_at?->translatedFormat('d M Y, H:i') }}</p>
+    <p>{{ $order->company?->name }} · {{ $order->user?->name }} · {{ $order->created_at?->timezone(config('procurement.timezone'))->translatedFormat('d M Y, H:i') }}</p>
     <p>{{ __('dashboard.order_status') }} · {{ __('order-workspace.statuses.'.$order->status) }}</p>
     <table>
         <thead><tr><th>{{ __('dashboard.product') }}</th><th>{{ __('dashboard.quantity') }}</th><th>{{ __('dashboard.unit_price') }}</th><th>{{ __('dashboard.total') }}</th></tr></thead>

@@ -76,9 +76,9 @@ export default {
         const api = (url, options = {}) => requestCatalog(url, { csrfToken: csrf, ...options });
         const int = new Intl.NumberFormat(locale);
         const amounts = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
-        const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
-        const times = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
+        const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: config.timezone });
+        const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: config.timezone });
+        const times = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: config.timezone });
         const number = value => int.format(value ?? 0);
         const money = value => amounts.format(Number(value ?? 0) / 100);
         const date = value => value ? dates.format(new Date(value)) : '—';
@@ -145,14 +145,12 @@ export default {
             filters.value = { ...filters.value, status };
         }
         function quickDate(days) {
-            const localDate = date => {
-                const pad = number => String(number).padStart(2, '0');
-                return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
-            };
-            const end = new Date();
-            const start = new Date(end);
-            start.setDate(end.getDate() - days + 1);
-            filterDraft.value = { ...filterDraft.value, date_from: localDate(start), date_to: localDate(end) };
+            // Days are counted in the server's business time zone, not the browser's.
+            const serverDay = new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+            const end = serverDay.format(new Date());
+            const start = new Date(end + 'T00:00:00Z');
+            start.setUTCDate(start.getUTCDate() - days + 1);
+            filterDraft.value = { ...filterDraft.value, date_from: start.toISOString().slice(0, 10), date_to: end };
         }
         async function openDetail(order) {
             detailRequest?.abort();
