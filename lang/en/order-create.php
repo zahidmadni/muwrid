@@ -65,4 +65,7 @@ return [
     'session_expired' => 'Your session expired. Refresh the page and try again.',
     'created' => 'Order :number created.',
     'single_order' => 'A manual order can only have one reference.',
+    'generate' => 'Generate',
+    'generate_hint' => 'Generate a unique reference',
+    'generate_error' => 'Could not generate a reference. Try again or type one.',
 ];

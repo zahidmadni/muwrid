@@ -230,6 +230,7 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
     Route::middleware('can:admin.orders')->group(function () {
         Route::get('/order-fulfillment/activity', [OrderController::class, 'activity'])->name('orders.activity');
         Route::get('/order-fulfillment/import/template', [OrderController::class, 'importTemplate'])->name('orders.import.template');
+        Route::get('/order-fulfillment/import/reference', [OrderController::class, 'importReference'])->name('orders.import.reference');
         Route::get('/order-fulfillment/import/buyers', [OrderController::class, 'importBuyers'])->name('orders.import.buyers');
         Route::get('/order-fulfillment/import/products', [OrderController::class, 'importProducts'])->name('orders.import.products');
         Route::post('/order-fulfillment/import/preview', [OrderController::class, 'importPreview'])->name('orders.import.preview');

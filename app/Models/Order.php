@@ -90,6 +90,22 @@ class Order extends Model
                 THEN 'warehouse_received' ELSE orders.status END AS status");
     }
 
+    /** Whether any order already uses this reference, ignoring letter case. */
+    public static function referenceTaken(string $reference): bool
+    {
+        return static::whereRaw('LOWER(reference) = ?', [mb_strtolower($reference)])->exists();
+    }
+
+    /** A new reference no order uses yet: REF-yymmdd-XXXXX (date in the app's time zone). */
+    public static function generateReference(): string
+    {
+        do {
+            $reference = 'REF-'.now()->format('ymd').'-'.strtoupper(\Illuminate\Support\Str::random(5));
+        } while (static::referenceTaken($reference));
+
+        return $reference;
+    }
+
     public function nextStatuses(): array
     {
         return self::TRANSITIONS[$this->status] ?? [];

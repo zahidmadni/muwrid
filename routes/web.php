@@ -159,6 +159,7 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
                 Route::post('/quote', 'quote')->name('quote');
                 Route::put('/draft', 'saveDraft')->name('draft');
                 Route::get('/template', 'template')->name('template');
+                Route::get('/reference', 'reference')->name('reference');
                 Route::post('/import', 'import')->middleware('throttle:10,1')->name('import');
                 Route::post('/', 'submit')->name('submit');
             });

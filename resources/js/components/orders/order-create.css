@@ -76,3 +76,6 @@
 .oc .oc-area { min-height: 64px; max-height: 160px; }
 .oc .oc-lines .oc-text.oc-price { width: 110px; min-height: 34px; margin-top: 0; padding-block: 6px; }
 .oc .oc-money-input .oc-text { margin-top: 0; padding-inline-start: 30px; }
+.oc .oc-reference { display: flex; align-items: stretch; gap: 6px; margin-top: 6px; }
+.oc .oc-reference .oc-text { flex: 1; min-width: 0; margin-top: 0; }
+.oc .oc-reference .oc-generate { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 12px; white-space: nowrap; }

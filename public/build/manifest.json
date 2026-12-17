@@ -57,18 +57,19 @@
       "assets/buyer-order-details-CESsU45S.css"
     ]
   },
-  "_order-workspace-BSsg0HZT.css": {
-    "file": "assets/order-workspace-BSsg0HZT.css",
-    "src": "_order-workspace-BSsg0HZT.css"
+  "_order-workspace-8aBY_8X4.css": {
+    "file": "assets/order-workspace-8aBY_8X4.css",
+    "src": "_order-workspace-8aBY_8X4.css"
   },
-  "_order-workspace-C1RANiM2.js": {
-    "file": "assets/order-workspace-C1RANiM2.js",
+  "_order-workspace-C6n-tdKM.js": {
+    "file": "assets/order-workspace-C6n-tdKM.js",
     "name": "order-workspace",
     "imports": [
-      "_runtime-dom.esm-bundler-CR9juz1X.js"
+      "_runtime-dom.esm-bundler-CR9juz1X.js",
+      "_api-CVzQe9es.js"
     ],
     "css": [
-      "assets/order-workspace-BSsg0HZT.css"
+      "assets/order-workspace-8aBY_8X4.css"
     ]
   },
   "_runtime-dom.esm-bundler-CR9juz1X.js": {
@@ -144,7 +145,7 @@
     ]
   },
   "resources/js/admin-orders.js": {
-    "file": "assets/admin-orders-BjkFE9AX.js",
+    "file": "assets/admin-orders-DYXQwhJP.js",
     "name": "admin-orders",
     "src": "resources/js/admin-orders.js",
     "isEntry": true,
@@ -153,7 +154,7 @@
       "_api-CVzQe9es.js",
       "_FilterDrawer-HI-m9mgc.js",
       "_OrderIcon-CPVEZr7w.js",
-      "_order-workspace-C1RANiM2.js",
+      "_order-workspace-C6n-tdKM.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ]
   },
@@ -202,7 +203,7 @@
     ]
   },
   "resources/js/buyer-order-create.js": {
-    "file": "assets/buyer-order-create-Dj8nVFXt.js",
+    "file": "assets/buyer-order-create-DXKgCnpy.js",
     "name": "buyer-order-create",
     "src": "resources/js/buyer-order-create.js",
     "isEntry": true,
@@ -210,7 +211,7 @@
       "_vue.esm-bundler-tQXDEWSY.js",
       "_api-CVzQe9es.js",
       "_OrderIcon-CPVEZr7w.js",
-      "_order-workspace-C1RANiM2.js",
+      "_order-workspace-C6n-tdKM.js",
       "_runtime-dom.esm-bundler-CR9juz1X.js"
     ],
     "css": [

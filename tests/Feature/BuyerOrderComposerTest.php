@@ -140,6 +140,20 @@ class BuyerOrderComposerTest extends TestCase
         $this->assertDatabaseCount('orders', 1);
     }
 
+    public function test_buyer_can_generate_an_unused_reference(): void
+    {
+        $this->getJson(self::URL.'/reference')->assertUnauthorized();
+        $buyer = $this->account('buyer@example.test');
+        $owner = $this->account('owner@example.test', 'Owner');
+        $this->actingAs($owner)->getJson(self::URL.'/reference')->assertForbidden();
+
+        $this->actingAs($buyer)->get(self::URL)->assertOk()
+            ->assertViewHas('config', fn (array $config) => $config['urls']['reference'] === route('buyer.orders.reference'));
+        $reference = $this->getJson(self::URL.'/reference')->assertOk()->json('reference');
+        $this->assertMatchesRegularExpression('/^REF-'.now()->format('ymd').'-[A-Z0-9]{5}$/', $reference);
+        $this->assertFalse(Order::referenceTaken($reference));
+    }
+
     public function test_buyer_excel_and_quantity_validation_uses_the_visible_catalogue(): void
     {
         $buyer = $this->account('buyer@example.test');

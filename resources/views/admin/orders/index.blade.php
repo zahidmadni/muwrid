@@ -45,6 +45,7 @@
             'products' => route('admin.orders.import.products'),
             'validate' => route('admin.orders.import.validate'),
             'submit' => route('admin.orders.import'),
+            'reference' => route('admin.orders.import.reference'),
         ],
     ] : null,
     'locale' => app()->getLocale(),

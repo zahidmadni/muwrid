@@ -3,6 +3,7 @@ import { requestCatalog, requestError } from '../catalog/api.js';
 import OrderIcon from '../orders/OrderIcon.js';
 import ComboInput from '../orders/ComboInput.js';
 import EditableText from '../orders/EditableText.js';
+import ReferenceField from '../orders/ReferenceField.js';
 
 /**
  * The buyer's "Create order" page. Same layout and fields as the admin Create order popup, shown as a page
@@ -11,7 +12,7 @@ import EditableText from '../orders/EditableText.js';
  */
 export default {
     props: { config: { type: Object, required: true } },
-    components: { OrderIcon, ComboInput, EditableText },
+    components: { OrderIcon, ComboInput, EditableText, ReferenceField },
     setup({ config }) {
         const labels = config.labels;
         const details = ref(Object.fromEntries(Object.entries(config.details).map(([key, value]) => [key, value ?? ''])));
@@ -22,6 +23,7 @@ export default {
         const pendingQuote = ref(false);
         const busy = ref('');
         const error = ref([]);
+        const errorFields = ref({});
         const quoteError = ref('');
         const notice = ref(config.saved ? labels.resumed : '');
         const attempted = ref(false);
@@ -68,12 +70,14 @@ export default {
         const draftBody = () => ({ token: config.token, details: { ...details.value }, lines: selection.value, step: 1 });
 
         function setError(failure) {
+            errorFields.value = failure.errors || {};
             const messages = Object.values(failure.errors || {}).flat();
             error.value = messages.length ? messages : [requestError(failure, labels)];
         }
         function changed() {
             notice.value = '';
             error.value = [];
+            errorFields.value = {};
         }
 
         async function refreshQuote() {
@@ -189,7 +193,7 @@ export default {
         });
 
         return {
-            config, labels, details, lines, quote, upload, search, pendingQuote, busy, error, quoteError, notice, integers,
+            config, labels, details, lines, quote, upload, search, pendingQuote, busy, error, errorFields, quoteError, notice, integers,
             money, choice, fill, lineErrors, validQuote, validNumbers, fieldError, hasErrors,
             refreshQuote, searchProducts, addProduct, setQuantity, remove, importFile, saveDraft, submit,
         };
@@ -214,8 +218,8 @@ export default {
                       :disabled="!!busy" @pick="name => details.department = name" v-slot="{ item }">{{ item }}</ComboInput>
                     <small v-if="fieldError('department')">{{ fieldError('department') }}</small>
                   </label>
-                  <label>{{ labels.reference }}
-                    <EditableText v-model="details.reference" class="oc-text" :maxlength="64" :placeholder="labels.reference_hint" :label="labels.reference" :disabled="!!busy"/>
+                  <label :class="{ 'oc-invalid': error.length && errorFields.reference }">{{ labels.reference }}
+                    <ReferenceField v-model="details.reference" :url="config.urls.reference" :labels="labels" :placeholder="labels.reference_hint" :disabled="!!busy" :invalid="error.length > 0 && !!errorFields.reference"/>
                   </label>
                   <label>{{ labels.priority }}
                     <select v-model="details.priority" :disabled="!!busy">

@@ -206,6 +206,23 @@ class AdminOrderImportTest extends TestCase
         $this->assertSame(['expected_delivery_date', 'payment_type', 'warehouse_code'], collect($errors)->keys()->sort()->values()->all());
     }
 
+    public function test_reference_generator_returns_an_unused_reference_for_admins_only(): void
+    {
+        $admin = $this->admin();
+        $buyer = $this->buyer();
+        $this->getJson('/en/order-fulfillment/import/reference')->assertUnauthorized();
+        $this->actingAs($buyer)->getJson('/en/order-fulfillment/import/reference')->assertForbidden();
+
+        $reference = $this->actingAs($admin)->getJson('/en/order-fulfillment/import/reference')->assertOk()->json('reference');
+        $this->assertMatchesRegularExpression('/^REF-'.now()->format('ymd').'-[A-Z0-9]{5}$/', $reference);
+        $buyer->company->orders()->create([
+            'user_id' => $buyer->id, 'number' => 'LW-TEST-1', 'reference' => strtolower($reference), 'status' => 'pending',
+            'department' => '', 'delivery_address' => 'Riyadh', 'subtotal' => 0, 'tax' => 0, 'total' => 0,
+        ]);
+        $this->assertTrue(\App\Models\Order::referenceTaken($reference));
+        $this->assertNotSame($reference, $this->getJson('/en/order-fulfillment/import/reference')->assertOk()->json('reference'));
+    }
+
     public function test_manual_create_makes_one_order_and_maps_errors_to_fields(): void
     {
         $admin = $this->admin();

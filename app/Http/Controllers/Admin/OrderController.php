@@ -162,6 +162,11 @@ class OrderController extends Controller
             ]));
     }
 
+    public function importReference()
+    {
+        return response()->json(['reference' => Order::generateReference()])->header('Cache-Control', 'private, no-store');
+    }
+
     public function importTemplate()
     {
         return response()->download(AdminOrderImport::template(), 'orders-import-template.xlsx')->deleteFileAfterSend();

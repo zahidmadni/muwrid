@@ -4,6 +4,7 @@ import OrderIcon from './OrderIcon.js';
 import BuyerPicker from './BuyerPicker.js';
 import ComboInput from './ComboInput.js';
 import EditableText from './EditableText.js';
+import ReferenceField from './ReferenceField.js';
 import './bulk-order-import.css';
 import './order-create.css';
 
@@ -25,7 +26,7 @@ const halalas = value => {
  * so it shares the bulk import's validation, pricing and order creation on the server.
  */
 export default {
-    components: { OrderIcon, BuyerPicker, ComboInput, EditableText },
+    components: { OrderIcon, BuyerPicker, ComboInput, EditableText, ReferenceField },
     props: ['config'],
     emits: ['created'],
     setup(props, { emit, expose }) {
@@ -212,7 +213,7 @@ export default {
                 <h3>{{ labels.order_details }}</h3>
                 <div class="oc-grid">
                   <label :class="{ 'oc-invalid': error('order_reference') }">{{ labels.reference }} <span class="boi-required">*</span>
-                    <EditableText v-model="form.reference" class="oc-text" :maxlength="64" :placeholder="labels.reference_hint" :label="labels.reference" :invalid="!!error('order_reference')"/>
+                    <ReferenceField v-model="form.reference" :url="urls.reference" :labels="labels" :placeholder="labels.reference_hint" :invalid="!!error('order_reference')"/>
                     <small v-if="error('order_reference')">{{ error('order_reference') }}</small>
                   </label>
                   <label :class="{ 'oc-invalid': error('order_date') }">{{ labels.order_date }} <span class="boi-required">*</span>

@@ -52,6 +52,7 @@ class BuyerOrderComposerController extends Controller
                 'orders' => route('orders'), 'products' => route('buyer.orders.products'),
                 'quote' => route('buyer.orders.quote'), 'draft' => route('buyer.orders.draft'),
                 'import' => route('buyer.orders.import'), 'template' => route('buyer.orders.template'),
+                'reference' => route('buyer.orders.reference'),
                 'submit' => route('buyer.orders.submit'),
             ],
         ]])->header('Cache-Control', 'private, no-store');
@@ -112,6 +113,13 @@ class BuyerOrderComposerController extends Controller
         }, 3);
 
         return $this->json(['saved' => true]);
+    }
+
+    public function reference(Request $request)
+    {
+        $this->buyer($request);
+
+        return $this->json(['reference' => Order::generateReference()]);
     }
 
     public function template(Request $request)
@@ -247,7 +255,7 @@ class BuyerOrderComposerController extends Controller
         if ($details['receiver_mobile'] !== null && ! preg_match('/^\+?[0-9]{7,15}$/D', $details['receiver_mobile'])) {
             throw ValidationException::withMessages(['receiver_mobile' => __('buyer-order-create.invalid_mobile')]);
         }
-        if ($details['reference'] !== null && Order::whereRaw('LOWER(reference) = ?', [mb_strtolower($details['reference'])])->exists()) {
+        if ($details['reference'] !== null && Order::referenceTaken($details['reference'])) {
             throw ValidationException::withMessages(['reference' => __('buyer-order-create.reference_taken')]);
         }
     }
