@@ -49,6 +49,9 @@ final class AdminOrderImport
 
     private array $errors = [];
 
+    /** Whether prices below the vendor cost are refused. On for orders entered by hand; uploaded files keep their prices. */
+    private bool $aboveCost = false;
+
     public static function template(): string
     {
         $example = [
@@ -113,9 +116,10 @@ final class AdminOrderImport
      *
      * @return array<int, array<string, string>> errors keyed by row index, then column
      */
-    public function validate(array $rows): array
+    public function validate(array $rows, string $source = 'admin_import'): array
     {
         $this->errors = [];
+        $this->aboveCost = $source === 'admin_manual';
         $this->prepare($rows, false);
 
         return $this->errors;
@@ -135,6 +139,8 @@ final class AdminOrderImport
         $origin = ['source' => $source, 'created_by' => auth()->id(),
             'import_batch' => $source === 'admin_import' ? (string) Str::uuid() : null,
             'import_file' => $source === 'admin_import' && $file ? mb_substr(basename($file), 0, 255) : null];
+
+        $this->aboveCost = $source === 'admin_manual';
 
         return DB::transaction(function () use ($rows, $buyer, $origin) {
             $this->errors = [];
@@ -221,6 +227,11 @@ final class AdminOrderImport
                 }
                 $quantity = $this->integer($index, 'quantity', $line['quantity'], 1, BuyerOrderPricing::MAX_QUANTITY, true);
                 $price = $this->money($index, 'unit_price', $line['unit_price'], true);
+                if ($this->aboveCost && $product && $price !== null && $price < (int) $product->vendor_cost) {
+                    auth()->user()?->can('catalogue.vendor-cost')
+                        ? $this->fail($index, 'unit_price', 'below_cost', ['price' => number_format($product->vendor_cost / 100, 2)])
+                        : $this->fail($index, 'unit_price', 'below_cost_hidden');
+                }
                 if ($product && $quantity !== null) {
                     $reserved[$product->id] = ($reserved[$product->id] ?? 0) + $quantity;
                     if ($quantity < max(1, (int) $product->minimum_order)) {

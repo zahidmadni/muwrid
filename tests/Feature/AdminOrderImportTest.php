@@ -252,6 +252,32 @@ class AdminOrderImportTest extends TestCase
         $this->actingAs($admin)->get('/en/order-fulfillment/'.$order->id)->assertOk()->assertSee('M-1');
     }
 
+    public function test_manual_create_refuses_prices_below_the_vendor_cost(): void
+    {
+        $admin = $this->admin();
+        $buyer = $this->buyer();
+        Warehouse::create(['name' => 'Main', 'code' => 'WH-MAIN']);
+        $this->product('MW-1', ['vendor_cost' => 800]);
+        $row = fn (string $reference, string $price) => $this->editable($this->valid($reference, ['unit_price' => $price]));
+        $send = fn (array $rows, string $source = 'manual', string $locale = 'en') => $this->actingAs($admin)
+            ->postJson('/'.$locale.'/order-fulfillment/import', ['buyer_id' => $buyer->id, 'source' => $source, 'rows' => $rows]);
+        $check = fn (string $source) => $this->actingAs($admin)
+            ->postJson('/en/order-fulfillment/import/validate', ['source' => $source, 'rows' => [$row('LOW', '7.99')]])->assertOk();
+
+        $message = 'Can’t be lower than the vendor cost (SAR 8.00).';
+        $check('manual')->assertJsonPath('errors.0.unit_price', $message);
+        $check('import')->assertExactJson(['errors' => []]);
+        $send([$row('LOW', '7.99')])->assertUnprocessable()->assertJsonPath('errors.0.unit_price', $message);
+        $send([$row('LOW', '7.99')], locale: 'ar')->assertUnprocessable()->assertJsonPath('errors.0.unit_price', 'لا يمكن أن يكون أقل من تكلفة المورد (8.00 ر.س).');
+        $this->assertSame(0, Order::count());
+        $send([$row('EQUAL', '8.00')])->assertOk();
+        // Uploaded files keep the prices written in them, and products without a vendor cost have no limit.
+        $send([$row('FILE', '7.99')], 'import')->assertOk();
+        Product::where('sku', 'MW-1')->update(['vendor_cost' => null]);
+        $send([$row('NOCOST', '0.50')])->assertOk();
+        $this->assertSame(3, Order::count());
+    }
+
     public function test_popup_config_template_buyers_and_access(): void
     {
         $admin = $this->admin();

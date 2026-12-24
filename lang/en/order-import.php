@@ -109,6 +109,8 @@ return [
         'required_when_credit' => 'Required when payment type is credit.',
         'invalid_integer' => 'Enter a whole number from :min to :max.',
         'invalid_amount' => 'Enter an amount with up to 2 decimals.',
+        'below_cost' => 'Can’t be lower than the vendor cost (SAR :price).',
+        'below_cost_hidden' => 'Can’t be lower than the vendor cost.',
     ],
     'instructions' => [
         'rows' => 'One row per product. Rows with the same order_reference are combined into one order.',

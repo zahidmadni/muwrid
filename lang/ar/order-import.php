@@ -109,6 +109,8 @@ return [
         'required_when_credit' => 'مطلوب عندما يكون نوع الدفع credit.',
         'invalid_integer' => 'أدخل رقمًا صحيحًا من :min إلى :max.',
         'invalid_amount' => 'أدخل مبلغًا بخانتين عشريتين كحد أقصى.',
+        'below_cost' => 'لا يمكن أن يكون أقل من تكلفة المورد (:price ر.س).',
+        'below_cost_hidden' => 'لا يمكن أن يكون أقل من تكلفة المورد.',
     ],
     'instructions' => [
         'rows' => 'صف واحد لكل منتج. تُجمع الصفوف التي لها نفس order_reference في طلب واحد.',

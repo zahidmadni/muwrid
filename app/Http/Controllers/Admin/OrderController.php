@@ -183,8 +183,9 @@ class OrderController extends Controller
     public function importValidate(Request $request, AdminOrderImport $importer)
     {
         $rows = AdminOrderImport::normalise($this->importRows($request));
+        $manual = $request->validate(['source' => 'nullable|in:import,manual']) === ['source' => 'manual'];
 
-        return response()->json(['errors' => (object) $importer->validate($rows)]);
+        return response()->json(['errors' => (object) $importer->validate($rows, $manual ? 'admin_manual' : 'admin_import')]);
     }
 
     public function import(Request $request, AdminOrderImport $importer)
