@@ -1,2 +1,83 @@
-<!DOCTYPE html><html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ __('Terms of use · Mawrid') }}</title><x-public-seo :title="__('Terms of use · Mawrid')"/><x-site-styles/>
-</head><body class="landing-body"><header class="landing-nav"><x-logo/><x-language-switcher/><a href="{{ route('register') }}" class="text-link">{{ __('Create a workspace →') }}</a></header><main class="terms-content"><span class="eyebrow">{{ __('A CLEAR UNDERSTANDING') }}</span><h1>{{ __('Workspace terms of use') }}</h1><p>{{ __('This application is a procurement workspace for your company. By creating an account, you agree to use it only for authorized business activity and to protect your account credentials.') }}</p><h2>{{ __('Your workspace') }}</h2><p>{{ __('You are responsible for the accuracy of your company details, the people you add, and the permissions you grant. Only submit purchasing requests you are authorized to make.') }}</p><h2>{{ __('Free trial and subscriptions') }}</h2><p>{{ __('New workspaces receive a 14-day trial without a payment method. The trial does not create an automatic charge. After it ends, a paid subscription is required for procurement features. Subscriptions renew according to the terms shown at checkout and can be managed through the billing portal.') }}</p><h2>{{ __('Catalog and orders') }}</h2><p>{{ __('The current catalog contains demonstration products. Submitting or approving an order records an internal purchasing request; it does not initiate supplier fulfillment or collect a product payment.') }}</p><h2>{{ __('Account information') }}</h2><p>{{ __('Your profile, company, role assignments, and purchasing records are stored to provide the workspace. Do not upload confidential information that your company has not authorized you to share. Contact your workspace administrator about access or data removal.') }}</p><h2>{{ __('Availability') }}</h2><p>{{ __('The workspace is provided as available. Your administrator is responsible for backups, production configuration, applicable privacy notices, and support arrangements before business use.') }}</p><a class="btn btn-primary" href="{{ route('register') }}">{{ __('Back to registration') }}</a></main><x-whatsapp/></body></html>
+@extends('layouts.public')
+@section('title', __('terms.meta_title'))
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/terms.css') }}?v={{ filemtime(public_path('css/terms.css')) }}">
+    <script src="{{ asset('js/terms.js') }}?v={{ filemtime(public_path('js/terms.js')) }}" defer></script>
+@endpush
+
+@section('content')
+<main id="main" class="mawrid-terms">
+    <header class="mawrid-terms-hero">
+        <div class="mawrid-shell">
+            <span class="mawrid-slogan">{{ __('terms.brand') }}</span>
+            <h1>{{ __('terms.title') }}</h1>
+            <p class="mawrid-terms-updated"><x-icon name="calendar" size="17"/> {{ __('terms.updated') }}</p>
+        </div>
+    </header>
+    <div class="mawrid-shell mawrid-terms-layout">
+        <details class="mawrid-terms-contents" open>
+            <summary><x-icon name="menu" size="18"/> {{ __('terms.contents') }}</summary>
+            <nav aria-label="{{ __('terms.contents') }}">
+                @foreach(__('terms.sections') as $section)
+                    <a href="#section-{{ $loop->iteration }}">{{ $section['heading'] }}</a>
+                @endforeach
+            </nav>
+        </details>
+        <div class="mawrid-terms-body">
+            <div class="mawrid-terms-intro">
+                @foreach(__('terms.intro') as $paragraph)
+                    <p>{{ $paragraph }}</p>
+                @endforeach
+            </div>
+            @foreach(__('terms.sections') as $section)
+                <section id="section-{{ $loop->iteration }}" aria-labelledby="section-{{ $loop->iteration }}-heading">
+                    <h2 id="section-{{ $loop->iteration }}-heading">
+                        <span class="mawrid-terms-number">{{ $loop->iteration }}</span>
+                        {{ preg_replace('/^\d+\.\s*/', '', $section['heading']) }}
+                    </h2>
+                    @foreach($section['body'] as $block)
+                        @if(is_string($block))
+                            <p>{{ $block }}</p>
+                        @elseif(isset($block['steps']))
+                            <ol>
+                                @foreach($block['steps'] as $item)<li>{{ $item }}</li>@endforeach
+                            </ol>
+                        @elseif(isset($block['details']))
+                            <dl>
+                                {{-- A detail with an empty value stays off the page until it is filled in. --}}
+                                @foreach(array_filter($block['details']) as $label => $value)
+                                    <div>
+                                        <dt>{{ $label }}</dt>
+                                        <dd>
+                                            @if(filter_var($value, FILTER_VALIDATE_EMAIL))
+                                                <a href="mailto:{{ $value }}"><bdi>{{ $value }}</bdi></a>
+                                            @elseif(preg_match('/^\+\d+$/', $value))
+                                                <a href="tel:{{ $value }}"><bdi dir="ltr">{{ $value }}</bdi></a>
+                                            @else
+                                                <bdi>{{ $value }}</bdi>
+                                            @endif
+                                        </dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        @else
+                            <ul>
+                                @foreach($block['list'] as $item)<li>{{ $item }}</li>@endforeach
+                            </ul>
+                        @endif
+                    @endforeach
+                </section>
+            @endforeach
+            <div class="mawrid-terms-closing">
+                <div>
+                    @foreach(__('terms.closing') as $paragraph)
+                        <p>{{ $paragraph }}</p>
+                    @endforeach
+                </div>
+                <a class="mawrid-button" href="{{ route('contact') }}">{{ __('site.contact_us') }}</a>
+            </div>
+        </div>
+    </div>
+</main>
+@endsection

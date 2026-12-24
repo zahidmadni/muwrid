@@ -139,6 +139,28 @@ class LocalizationTest extends TestCase
         $this->get('/ar')->assertOk()->assertSee('lang="ar" dir="rtl"', false)->assertSee('English');
     }
 
+    public function test_terms_page_uses_the_public_layout_and_translated_content(): void
+    {
+        $english = require lang_path('en/terms.php');
+        $arabic = require lang_path('ar/terms.php');
+        $this->assertCount(18, $english['sections']);
+        $this->assertCount(18, $arabic['sections']);
+
+        foreach (['en' => $english, 'ar' => $arabic] as $locale => $terms) {
+            $response = $this->get('/'.$locale.'/terms')->assertOk()
+                ->assertSee('dir="'.($locale === 'ar' ? 'rtl' : 'ltr').'"', false)
+                ->assertSee('class="mawrid-header"', false)
+                ->assertSee('class="mawrid-footer"', false)
+                ->assertSee($terms['title'])
+                ->assertDontSee('[Insert')
+                ->assertDontSee('[يُضاف')
+                ->assertDontSee($locale === 'ar' ? 'رقم السجل التجاري:' : 'Commercial Registration Number:');
+            foreach ($terms['sections'] as $section) {
+                $response->assertSee($section['heading']);
+            }
+        }
+    }
+
     public function test_catalogs_have_matching_keys_and_replacement_parameters(): void
     {
         $english = json_decode(file_get_contents(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);

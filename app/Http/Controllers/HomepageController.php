@@ -51,6 +51,11 @@ class HomepageController extends Controller
         return view('public.'.$page, $content + ['quoteCategories' => $this->selectedCategories($request, $content)]);
     }
 
+    public function terms(HomepageContent $homepage): View
+    {
+        return view('terms', $homepage->get());
+    }
+
     public function help(Request $request, HomepageContent $homepage, HelpContent $helpContent): View|JsonResponse
     {
         $content = $homepage->get();
