@@ -7,13 +7,17 @@ use App\Models\AdminAction;
 use App\Models\Company;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PricingPlan;
 use App\Models\Product;
 use App\Models\SubscriptionPackageChallenge;
 use App\Models\User;
+use App\Services\BuyerList;
 use App\Services\PlatformAccess;
 use App\Services\WorkspaceService;
+use App\Support\TemporaryPassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,6 +28,8 @@ use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
+    private const DEFAULT_ACCESS_DAYS = 14;
+
     public function index(Request $request)
     {
         $query = User::with('platformRoles')->whereHas('platformRoles');
@@ -57,12 +63,17 @@ class UserController extends Controller
 
     private function form(User $user)
     {
-        return view('admin.users.form', ['member' => $user, 'companies' => Company::orderBy('name')->get(['id', 'name']), 'workspaceRoles' => Role::where('company_id', '>', 0)->orderBy('name')->get()]);
+        return view('admin.users.form', ['member' => $user, 'workspaceRoles' => Role::where('company_id', '>', 0)->orderBy('name')->get()]);
     }
 
     public function create()
     {
-        return $this->form(new User);
+        return response()->view('admin.users.customer-form', [
+            'packages' => PricingPlan::withActiveStatus()->orderBy('position')->orderBy('id')->get(),
+            'freePackage' => PricingPlan::free()?->code,
+            'expiresOn' => now()->addDays(self::DEFAULT_ACCESS_DAYS)->toDateString(),
+        ])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     private function staffRoles()
@@ -148,15 +159,24 @@ class UserController extends Controller
             ? AdminAction::subscriptionHistory($user->company)->limit(3)->get()
             : null;
 
+        $canManage = $user->id !== $request->user()->id && ! $user->canAccessPlatform();
+
         return response()->view('admin.users.buyer-show', $activity + [
+            'justCreated' => $canManage && $user->hasTemporaryPassword() && $request->session()->get('new_customer') === $user->id,
+            'canManage' => $canManage,
+            'hasTemporaryPassword' => $user->hasTemporaryPassword(),
+            'recentActivity' => AdminAction::customerActivity($user, $request->user()->can('view-platform-subscriptions'))
+                // Views are in the full log; here they would crowd out the actual changes.
+                ->where('action', '!=', 'user.temporary_password_viewed')->limit(10)->get(),
             'buyerPurchases' => $this->buyerPurchases((clone $orders)->where('status', 'delivered')),
+            'myList' => app(BuyerList::class)->preview($user),
             'recentRfqs' => $openRfqs->latest('id')->limit(5)->get(['id', 'status', 'created_at']),
             'subscriptionHistory' => $subscriptionHistory,
-            'plans' => config('subscriptions.plans'),
+            'plans' => PricingPlan::packages(),
             'packageChallenge' => $request->user()->canAny(['subscriptions.renew', 'subscriptions.change-plan'])
                 ? SubscriptionPackageChallenge::forWorkspace($request->user(), $user->company)->first()
                 : null,
-        ])->setVary('X-Buyer-Orders');
+        ])->setVary('X-Buyer-Orders')->header('Cache-Control', 'private, no-store');
     }
 
     private function buyerPurchases(Builder $delivered): ?array
@@ -181,22 +201,36 @@ class UserController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:100', 'email' => 'required|email|max:255|unique:users',
-            'mobile' => 'nullable|string|max:32', 'address' => 'nullable|string|max:2000',
-            'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
-            'new_company' => 'nullable|string|max:150', 'company_id' => 'nullable|required_without:new_company|exists:companies,id',
-            'role' => ['nullable', 'required_without:new_company', Rule::exists('roles', 'id')->where('company_id', $request->integer('company_id'))->where('guard_name', 'web')],
+            'company' => 'required|string|max:150', 'mobile' => 'nullable|string|max:32', 'address' => 'nullable|string|max:2000',
+            'package' => ['nullable', 'string', Rule::exists('pricing_plans', 'code')->where('active', true)->where('published', true)],
+            'expires_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
         ]);
-        DB::transaction(function () use ($data, $workspaces) {
-            if (! empty($data['new_company'])) {
-                $user = $workspaces->create([...$data, 'company' => $data['new_company']]);
-            } else {
-                $user = User::create(collect($data)->only(['name', 'email', 'password', 'company_id', 'mobile', 'address'])->all());
-                $this->withWorkspace($user->company_id, fn () => $user->assignRole(Role::findOrFail($data['role'])));
-            }
-            AdminAction::record('user.created', $user, 'Created user '.$user->email.'.');
+        // The same permissions that guard changing a package and extending access later.
+        abort_if(! empty($data['package']) && ! $request->user()->can('subscriptions.change-plan'), 403);
+        abort_if(! empty($data['expires_on']) && ! $request->user()->can('subscriptions.renew'), 403);
+        $package = $data['package'] ?? PricingPlan::free()?->code
+            ?? throw ValidationException::withMessages(['package' => __('buyer-directory.choose_package')]);
+        $expires = (isset($data['expires_on']) ? Carbon::parse($data['expires_on']) : now()->addDays(self::DEFAULT_ACCESS_DAYS))->setTime(23, 59, 59);
+        // Always generated here, never taken from the request.
+        $data['password'] = TemporaryPassword::generate();
+        $customer = DB::transaction(function () use ($data, $workspaces, $package, $expires) {
+            // The same account a sign-up gets: its own company, with this customer as a Buyer.
+            $user = $workspaces->create($data, role: 'Buyer');
+            $user->forceFill([
+                'mobile' => $data['mobile'] ?? null, 'address' => $data['address'] ?? null,
+                'temporary_password' => $data['password'], 'password_change_required' => true,
+            ])->save();
+            // The expiry date replaces the automatic trial.
+            $user->company->update(['plan' => $package, 'trial_ends_at' => now(), 'access_granted_until' => $expires]);
+            AdminAction::record('user.created', $user, 'Created user '.$user->email.'.', [
+                'customer' => $user->email, 'company' => $data['company'], 'package' => $package, 'expires_on' => $expires->toDateString(),
+            ]);
+
+            return $user;
         });
 
-        return redirect()->route('admin.buyers.index')->with('success', __('User created. Share their credentials securely.'));
+        return to_route('admin.buyers.show', $customer)->with('success', __('buyer-directory.created'))
+            ->with('new_customer', $customer->id);
     }
 
     public function update(Request $request, User $user)
@@ -254,7 +288,7 @@ class UserController extends Controller
             return back()->with('error', __('This user has order history. Deactivate their account to retain purchasing records.'));
         }
         DB::transaction(function () use ($user) {
-            AdminAction::record('user.deleted', $user, 'Deleted user '.$user->email.'.');
+            AdminAction::record('user.deleted', $user, 'Deleted user '.$user->email.'.', $user->company_id ? ['customer' => $user->email, 'company' => $user->company?->name] : []);
             // Detach all team memberships explicitly: model deletion scopes must not leave other teams behind.
             DB::table('model_has_roles')->where('model_type', $user->getMorphClass())->where('model_id', $user->id)->delete();
             DB::table('model_has_permissions')->where('model_type', $user->getMorphClass())->where('model_id', $user->id)->delete();

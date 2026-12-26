@@ -2,20 +2,25 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import OrderIcon from '../orders/OrderIcon.js';
 import { catalogUrl, requestCatalog, requestError } from '../catalog/api.js';
 import MarketplaceCart from './MarketplaceCart.js';
+import MarketplaceFilterChips from './MarketplaceFilterChips.js';
+import MarketplaceFilters from './MarketplaceFilters.js';
 import MarketplaceProduct from './MarketplaceProduct.js';
 import MarketplaceProductDetails from './MarketplaceProductDetails.js';
+import MyListPage from './MyListPage.js';
+import { showToast } from './toast.js';
 import './marketplace-product-details.css';
 
 const defaults = {
-    q: '', category: '', category_id: '', brand: '', supplier: '', source: '', availability: '',
+    q: '', category: '', category_id: '', brand: '', source: '', availability: '',
     min: '', max: '', collection: '', sort: 'recommended',
 };
 
 export default {
-    components: { OrderIcon, MarketplaceCart, MarketplaceProduct, MarketplaceProductDetails },
+    components: { OrderIcon, MarketplaceCart, MarketplaceFilterChips, MarketplaceFilters, MarketplaceProduct, MarketplaceProductDetails, MyListPage },
     props: { config: { type: Object, required: true } },
     setup({ config }) {
         const { labels } = config;
+        const isListing = !config.product && !config.listPage;
         const results = ref(null);
         const listing = ref(config.initial);
         const filters = ref({ ...defaults, ...config.initial?.filters });
@@ -31,6 +36,9 @@ export default {
         const addedProduct = ref(null);
         const cartError = ref('');
         const notice = ref('');
+        const listIds = ref(new Set(config.myList?.ids));
+        const listBusy = ref(new Set());
+        const myList = computed(() => config.myList && { labels: config.myList.labels, ids: listIds.value, busy: listBusy.value });
         const quickDialog = ref(null);
         const quickProduct = ref(null);
         let searchTimer;
@@ -94,6 +102,11 @@ export default {
         function clear() {
             search.value = '';
             load({ ...defaults, collection: filters.value.collection, sort: filters.value.sort });
+        }
+
+        function clearFilters() {
+            const { q, collection, sort } = filters.value;
+            load({ ...defaults, q, collection, sort });
         }
 
         function showCollection(collection) {
@@ -203,6 +216,36 @@ export default {
             addedTimer = setTimeout(() => { addedProduct.value = null; }, 1600);
         }
 
+        function listToast(message, name, type) {
+            showToast(message, { name, type, parent: quickDialog.value?.open ? quickDialog.value : document.body });
+        }
+
+        /** Adds the products to My List, or removes them from it. */
+        async function saveList(products, listed) {
+            const waiting = products.filter(product => !listBusy.value.has(product.id));
+            if (!waiting.length) return;
+            const ids = waiting.map(product => product.id);
+            const name = waiting.length === 1 ? waiting[0].name : labels.results.replace('{count}', numbers.format(waiting.length));
+            ids.forEach(id => listBusy.value.add(id));
+            cartError.value = '';
+            try {
+                await requestCatalog(listed ? config.myList.url + '/' + ids[0] : config.myList.url, {
+                    method: listed ? 'PUT' : 'DELETE', body: listed ? undefined : { ids }, csrfToken: config.csrf,
+                });
+                ids.forEach(id => listed ? listIds.value.add(id) : listIds.value.delete(id));
+                listToast(listed ? config.myList.labels.added : config.myList.labels.removed, name, listed ? '' : 'removed');
+            } catch (failure) {
+                cartError.value = requestError(failure, labels);
+                listToast(cartError.value, name, 'error');
+            } finally {
+                ids.forEach(id => listBusy.value.delete(id));
+            }
+        }
+
+        function toggleList(product) {
+            saveList([product], !listIds.value.has(product.id));
+        }
+
         function refreshCart() {
             cartNotice.value = '';
             writeCart(config.cartUrl, 'GET');
@@ -230,11 +273,11 @@ export default {
 
         onMounted(() => {
             const pageUrl = new URL(location.href);
-            if (!config.product && pageUrl.searchParams.has('collection')) {
+            if (isListing && pageUrl.searchParams.has('collection')) {
                 pageUrl.searchParams.delete('collection');
                 history.replaceState(history.state, '', pageUrl);
             }
-            if (!config.product) window.addEventListener('popstate', goBack);
+            if (isListing) window.addEventListener('popstate', goBack);
             if (config.canBuy) {
                 headerCart = document.querySelector('.buyer-body .workspace-cart-link');
                 headerCart?.addEventListener('click', showCartFromHeader);
@@ -253,8 +296,9 @@ export default {
             labels, results, listing, filters,
             search, layout, loading, listingError, cart, cartPanel, cartBusy, cartNotice, addingProduct, addedProduct, cartError, notice, quickDialog, quickProduct,
             number: numbers.format, amountProps, collections, sorts, collectionTitle,
-            cartQuantities, hasCriteria, apply, scheduleSearch, clear,
+            cartQuantities, hasCriteria, apply, scheduleSearch, clear, clearFilters,
             showCollection, showPage, quickView, addProduct, refreshCart, updateCart, removeCartItems,
+            myList, saveList, toggleList,
         };
     },
     template: `
@@ -270,17 +314,21 @@ export default {
                     :in-cart="cartQuantities.get(config.product.id) || 0" :fallback-art="config.art[config.product.illustration]"
                     :busy="cartBusy" :adding="addingProduct === config.product.id" :added="addedProduct === config.product.id"
                     :locale="config.locale" :csrf="config.csrf" :catalog-url="config.url"
-                    :error="cartError" :notice="notice" @add="addProduct" />
+                    :error="cartError" :notice="notice" :my-list="myList" @add="addProduct" @list="toggleList" />
                 <section v-if="config.related?.length" class="bmp-related">
                     <h2>{{ config.relatedLabel }}</h2>
                     <div class="bm-product-grid">
                         <marketplace-product v-for="product in config.related" :key="product.id" :product="product" :labels="labels"
                             :amount-props="amountProps" :number="number" :fallback-art="config.art[product.illustration]"
                             :in-cart="cartQuantities.get(product.id) || 0" :busy="cartBusy"
-                            :adding="addingProduct === product.id" :added="addedProduct === product.id" @quick="quickView" @add="addProduct" />
+                            :adding="addingProduct === product.id" :added="addedProduct === product.id" :my-list="myList" @quick="quickView" @add="addProduct" @list="toggleList" />
                     </div>
                 </section>
             </div>
+            <my-list-page v-else-if="config.listPage" :page="config.listPage" :my-list="myList" :labels="labels" :number="number"
+                :money="amountProps.format" :locale="config.locale" :marketplace-url="config.url" :cart-quantities="cartQuantities"
+                :busy="cartBusy" :adding-product="addingProduct" :added-product="addedProduct" :error="cartError"
+                @add="addProduct" @remove="saveList(config.listPage.rows.filter(row => $event.includes(row.id)), false)" />
             <template v-else>
             <header class="bm-heading">
                 <div><h1>{{ labels.title }}</h1><p>{{ labels.intro }}</p></div>
@@ -299,6 +347,7 @@ export default {
                         <button type="submit" class="sr-only">{{ labels.search_button }}</button>
                     </form>
                     <div class="bm-toolbar-actions">
+                        <marketplace-filters :filters="filters" :options="config.filterOptions" :labels="labels" @apply="apply" />
                         <label class="bm-sort">{{ labels.sort }}
                             <select :value="filters.sort" @change="apply({ sort: $event.target.value })">
                                 <option v-for="sort in sorts" :key="sort" :value="sort">{{ labels[sort] }}</option>
@@ -310,6 +359,9 @@ export default {
                         </div>
                     </div>
                 </div>
+
+                <marketplace-filter-chips :filters="filters" :options="config.filterOptions" :labels="labels" :number="number"
+                    @change="apply" @clear="clearFilters" />
 
                 <p v-if="listingError" class="alert alert-error" role="alert">{{ listingError }}
                     <button type="button" class="text-link" @click="apply({})">{{ labels.retry }}</button>
@@ -328,7 +380,7 @@ export default {
                         <marketplace-product v-else v-for="product in listing.products" :key="product.id" :product="product"
                             :labels="labels" :amount-props="amountProps" :number="number" :fallback-art="config.art[product.illustration]"
                             :in-cart="cartQuantities.get(product.id) || 0" :busy="cartBusy"
-                            :adding="addingProduct === product.id" :added="addedProduct === product.id" @quick="quickView" @add="addProduct" />
+                            :adding="addingProduct === product.id" :added="addedProduct === product.id" :my-list="myList" @quick="quickView" @add="addProduct" @list="toggleList" />
                     </div>
                     <div v-if="!loading && !listing.products.length" class="bm-empty panel">
                         <order-icon name="search" />
@@ -357,7 +409,7 @@ export default {
                     <p v-else-if="notice" class="bm-quick-notice" role="status">{{ notice.message }}</p>
                     <marketplace-product :key="quickProduct.id" :product="quickProduct" :labels="labels" :amount-props="amountProps"
                         :number="number" :in-cart="cartQuantities.get(quickProduct.id) || 0" :fallback-art="config.art[quickProduct.illustration]"
-                        :busy="cartBusy" :adding="addingProduct === quickProduct.id" :added="addedProduct === quickProduct.id" :detail="true" @add="addProduct" />
+                        :busy="cartBusy" :adding="addingProduct === quickProduct.id" :added="addedProduct === quickProduct.id" :detail="true" :my-list="myList" @add="addProduct" @list="toggleList" />
                 </section>
             </dialog>
 

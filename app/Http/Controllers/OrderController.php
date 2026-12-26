@@ -6,6 +6,7 @@ use App\Models\AdminAction;
 use App\Models\Order;
 use App\Services\BuyerOrderDetails;
 use App\Services\BuyerOrderPricing;
+use App\Services\WorkspaceService;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class OrderController extends Controller
 {
     public function index(Request $request, BuyerOrderListingController $buyerListing)
     {
-        if ($request->user()->hasRole('Buyer')) {
+        if ($request->user()->hasRole(WorkspaceService::BUYER_PAGE_ROLES)) {
             return $buyerListing->index($request);
         }
 
@@ -73,7 +74,7 @@ class OrderController extends Controller
     {
         $this->owned($request, $order);
 
-        if ($request->user()->hasRole('Buyer')) {
+        if ($request->user()->hasRole(WorkspaceService::BUYER_PAGE_ROLES)) {
             return response()->view('dashboard.buyer-order-details', [
                 'order' => $order,
                 'config' => $details->forOrder($order, $request->user()),

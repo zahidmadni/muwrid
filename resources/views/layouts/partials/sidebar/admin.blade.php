@@ -174,6 +174,8 @@
        <a href="{{ route('admin.pricing.index') }}" @class(['admin-subnav-link', 'active' => request()->routeIs('admin.pricing.*')]) @if(request()->routeIs('admin.pricing.*')) aria-current="page" @endif><x-icon name="wallet" size="15"/><span>{{ __('dashboard.public_pricing') }}</span></a>
       @endcan
       @can('homepage.manage')
+      @php($marketplaceBannersActive = request()->routeIs('admin.settings.marketplace-banners.*'))
+      <a href="{{ route('admin.settings.marketplace-banners.index') }}" @class(['admin-subnav-link', 'active' => $marketplaceBannersActive]) @if($marketplaceBannersActive) aria-current="page" @endif><x-icon name="image" size="15"/><span>{{ __('marketplace-banners.title') }}</span></a>
       <div>
        <button type="button" @class(['admin-subnav-link','admin-subnav-toggle','active'=>$websiteSettingsOpen]) data-nav-disclosure aria-controls="website-settings-subnav" aria-expanded="{{ $websiteSettingsOpen ? 'true' : 'false' }}" aria-label="{{ __('dashboard.toggle_website_settings') }}"><x-icon name="globe"/><span>{{ __('dashboard.website_settings') }}</span><x-icon class="admin-nav-chevron" name="chevron" size="15"/></button>
        <div class="admin-subnav-panel" id="website-settings-subnav" @unless($websiteSettingsOpen) inert @endunless>

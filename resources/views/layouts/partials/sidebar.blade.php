@@ -1,5 +1,5 @@
 <div class="sidebar-overlay" data-sidebar-close></div>
-<aside @class(['sidebar', 'workspace-sidebar' => ! $platformArea && ! $buyerArea && ! $vendorArea, 'buyer-sidebar' => $buyerArea || $vendorArea]) id="sidebar">
+<aside @class(['sidebar', 'buyer-sidebar' => $buyerArea || $vendorArea]) id="sidebar">
     <div class="sidebar-brand">
         <x-logo />
         <button class="icon-button mobile-only" data-sidebar-close aria-label="{{ __('dashboard.close_navigation') }}">
@@ -23,10 +23,8 @@
             </a>
         @include('layouts.partials.sidebar.vendor')
         </nav>
-    @elseif ($buyerArea)
-        @include('layouts.partials.sidebar.buyer')
     @else
-        @include('layouts.partials.sidebar.workspace')
+        @include('layouts.partials.sidebar.buyer')
     @endif
 
 

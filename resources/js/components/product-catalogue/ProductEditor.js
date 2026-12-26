@@ -3,6 +3,7 @@ import EditorField from './EditorField.js';
 import EditorLookup from './EditorLookup.js';
 import EditorMedia from './EditorMedia.js';
 import EditorPreview from './EditorPreview.js';
+import EditorTags from './EditorTags.js';
 import EditorVariants from './EditorVariants.js';
 import './product-editor.css';
 
@@ -29,7 +30,7 @@ function formattedDescription(value) {
 }
 
 export default {
-    components: { EditorField, EditorLookup, EditorMedia, EditorPreview, EditorVariants },
+    components: { EditorField, EditorLookup, EditorMedia, EditorPreview, EditorTags, EditorVariants },
     props: ['record', 'options', 'labels', 'permissions', 'vendor', 'errors', 'busy', 'saved', 'api', 'urls', 'locale', 'uploadProgress'],
     emits: ['save', 'load-options'],
     setup(props, { emit }) {
@@ -47,6 +48,8 @@ export default {
         const initialStock = JSON.stringify(stock);
         const variantType = ref(variants.length > 0);
         const originalType = variantType.value;
+        const tags = ref([...(props.record.tags ?? [])]);
+        const initialTags = JSON.stringify(props.record.duplicate ? [] : tags.value);
         const imageError = ref('');
         let nextLocalImage = 0;
         const localErrors = ref({});
@@ -85,7 +88,8 @@ export default {
         const galleryChanged = computed(() => JSON.stringify(media.value.map(item => item.key)) !== JSON.stringify(props.record.gallery_ids ?? []));
         const variantsChanged = computed(() => JSON.stringify(variants) !== initialVariants);
         const stockChanged = computed(() => JSON.stringify(stock) !== initialStock);
-        const dirty = computed(() => galleryChanged.value || variantsChanged.value || stockChanged.value || variantType.value !== originalType
+        const tagsChanged = computed(() => JSON.stringify([...tags.value].sort()) !== JSON.stringify(JSON.parse(initialTags).sort()));
+        const dirty = computed(() => galleryChanged.value || tagsChanged.value || variantsChanged.value || stockChanged.value || variantType.value !== originalType
             || fields.some(field => values[field] !== initial(field)));
         const priceCents = computed(() => {
             if (!variantType.value) return moneyCents(values.price);
@@ -282,6 +286,7 @@ export default {
                 const keys = restricted.value ? Object.keys(stock).filter(id => live.has(id)) : Object.keys(stock);
                 payload.variant_stock = Object.fromEntries(keys.map(id => [id, stock[id] === '' ? null : stock[id]]));
             }
+            if (!props.vendor && tagsChanged.value) payload.tags = tags.value;
             if (props.vendor) payload.submit = submit;
             else if (isDraft.value) payload.draft = draft;
             emit('save', { payload, files: !mediaLock.value ? files : [], draft });
@@ -392,6 +397,7 @@ export default {
         function displayValue(field, value) {
             if (value === null || value === undefined || value === '') return '—';
             if (field === 'price' || field === 'vendor_cost') return formatMoney(value);
+            if (field === 'tags') return value.map(tag => '#' + tag).join('  ');
             if (Array.isArray(value) || typeof value === 'object') return JSON.stringify(value, null, 2);
             return props.labels.statuses[value] ?? String(value);
         }
@@ -423,7 +429,7 @@ export default {
             for (const item of media.value.filter(item => item.file)) URL.revokeObjectURL(item.url);
         });
 
-        return { copy, values, validation, organization, choices, fallback, updateLookup, locked, language, descriptionField,
+        return { copy, values, tags, validation, organization, choices, fallback, updateLookup, locked, language, descriptionField,
             showFormatted, formattedDescription, formatText, media, mediaLock, imageError, add, replace, remove, move,
             variants, stock, variantType, variantLock, canEditVariants, setType, status, isDraft, restricted, ready, dirty, save, dismiss,
             groups, completeness, preview, previewDialog, showPreview, formatMoney, priceCents, grossProfit,
@@ -495,6 +501,12 @@ export default {
                         <editor-media :items="media" :labels="labels" :copy="copy" :disabled="mediaLock || busy" :product-name="preview.name"
                             :legacy-image="record.legacy_image" :error="imageError || Object.entries(validation).find(([key])=>/^(gallery_ids|uploads)/.test(key))?.[1][0]"
                             @add="add" @move="move" @remove="remove" @replace="replace" />
+                    </section>
+
+                    <section v-if="!vendor" id="product-section-tags" class="pe-card" tabindex="-1">
+                        <h3><label for="product-field-tags">{{ copy.tags }}</label></h3>
+                        <editor-tags v-model="tags" :suggestions="options?.tags ?? []" :copy="copy" :disabled="busy"
+                            :error="Object.entries(validation).find(([key])=>/^tags/.test(key))?.[1][0]" />
                     </section>
 
                     <section id="product-section-variants" class="pe-card pe-variant-section" tabindex="-1">

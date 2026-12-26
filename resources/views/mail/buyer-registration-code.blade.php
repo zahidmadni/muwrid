@@ -1,11 +1,14 @@
 <x-mail::message>
-# {{ __('buyer-verification.email_subject') }}
+<x-slot:preheader>{{ __('buyer-verification.email_intro', ['minutes' => $minutes]) }}</x-slot:preheader>
+# {{ __('buyer-verification.title') }}
+
+{{ __('email-layout.greeting') }}
 
 {{ __('buyer-verification.email_intro', ['minutes' => $minutes]) }}
 
-<x-mail::panel>
-<p dir="ltr" style="font-size: 28px; font-weight: 700; letter-spacing: 6px; text-align: center; margin: 0">{{ $code }}</p>
-</x-mail::panel>
+<x-mail::code>{{ $code }}</x-mail::code>
 
-{{ __('buyer-verification.email_ignore') }}
+{{ __('email-layout.code_security') }}
+
+<p class="note">{{ __('buyer-verification.email_ignore') }}</p>
 </x-mail::message>

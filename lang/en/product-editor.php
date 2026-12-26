@@ -137,4 +137,8 @@ return [
     'create_entry' => 'New catalogue entry',
     'name_en' => 'English name',
     'name_ar' => 'Arabic name',
+    'tags' => 'Tags',
+    'add_tag' => 'Add a tag',
+    'remove_tag' => 'Remove tag',
+    'suggested_tags' => 'Suggested tags',
 ];

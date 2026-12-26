@@ -63,7 +63,6 @@ const Workspace = {
         const menuPanel = ref(null);
         const dialog = ref(null);
         const operation = ref(null);
-        const edit = reactive({ name: '', email: '', mobile: '', address: '' });
         const active = ref(statusOptions[0][0]);
         const menuTrigger = ref(null);
         let request, timer;
@@ -162,9 +161,6 @@ const Workspace = {
             active.value = activeChoice;
             dialogError.value = '';
             operation.value = { kind, items };
-            if (kind === 'edit') Object.assign(edit, {
-                name: items[0].name, email: items[0].email, mobile: items[0].mobile || '', address: items[0].address || '',
-            });
             await nextTick();
             dialog.value.showModal();
         }
@@ -177,7 +173,6 @@ const Workspace = {
             notice.value = '';
             busy.value = true;
             try {
-                if (kind === 'edit') await api('/' + ids[0] + '/details', 'PUT', { ...edit });
                 if (kind === 'status') await api('/status', 'PATCH', config.vendor ? { ids, status: active.value } : { ids, active: active.value === '1' });
                 if (kind === 'delete') {
                     await api('/selection', 'DELETE', { ids });
@@ -185,7 +180,7 @@ const Workspace = {
                 }
                 dialog.value.close();
                 await load(current.value);
-                notice.value = labels[kind === 'edit' ? 'saved' : kind === 'status' ? 'status_saved' : 'deleted'];
+                notice.value = labels[kind === 'status' ? 'status_saved' : 'deleted'];
             } catch (exception) { dialogError.value = message(exception); }
             finally { busy.value = false; }
         }
@@ -236,7 +231,7 @@ const Workspace = {
         load(config.filters.page ?? 1);
         return {
             config, labels, filters, metrics, statuses, statusOptions, changeFor, columns, counts, rows, total, current, last, mode, busy, loading, error, notice,
-            selected, companySelect, datesPicker, menu, menuPanel, dialog, dialogError, operation, edit, active,
+            selected, companySelect, datesPicker, menu, menuPanel, dialog, dialogError, operation, active,
             count, date, amount, allChecked, someChecked, canDelete, canManage, interpolate,
             load, apply, reset, card, sort, toggle, togglePage, openMenu, closeMenu, openDialog, applyDialog, resend, exportRows,
         };
@@ -248,6 +243,7 @@ const Workspace = {
                     <div><h1>{{ labels.title }}</h1><p>{{ labels.intro }}</p></div>
                 </div>
                 <div class="ba-actions">
+                    <a v-if="config.activityUrl" class="btn ba-outline" :href="config.activityUrl"><icon name="clock"/> {{ labels.activity }}</a>
                     <button class="btn ba-outline" :disabled="busy || loading" @click="exportRows()"><icon name="download"/> {{ labels.export }}</button>
                     <a v-if="config.createUrl" class="btn btn-primary" :href="config.createUrl"><icon name="plus"/> {{ labels.add }}</a>
                 </div>
@@ -310,7 +306,6 @@ const Workspace = {
                             <td><div class="ba-actions ba-row-actions">
                                 <a class="ba-icon-button" :href="row.summary" :aria-label="labels.view+' '+row.name" :title="labels.view"><icon name="eye"/></a>
                                 <a v-if="row.edit" class="ba-icon-button" :href="row.edit" :aria-label="labels.edit+' '+row.name" :title="labels.edit"><icon name="edit"/></a>
-                                <button v-else-if="row.canManage" class="ba-icon-button" :aria-label="labels.edit+' '+row.name" :title="labels.edit" @click="openDialog('edit',[row])"><icon name="edit"/></button>
                                 <button v-if="row.canManage" class="ba-icon-button" :aria-label="labels.more+' '+row.name" :title="labels.more" :aria-expanded="menu?.row.id===row.id" @click="openMenu(row,$event)"><icon name="more"/></button>
                             </div></td>
                         </tr>
@@ -326,7 +321,6 @@ const Workspace = {
                             <div class="ba-actions ba-row-actions">
                                 <a class="ba-icon-button" :href="row.summary" :aria-label="labels.view+' '+row.name" :title="labels.view"><icon name="eye"/></a>
                                 <a v-if="row.edit" class="ba-icon-button" :href="row.edit" :aria-label="labels.edit+' '+row.name" :title="labels.edit"><icon name="edit"/></a>
-                                <button v-else-if="row.canManage" class="ba-icon-button" :aria-label="labels.edit+' '+row.name" :title="labels.edit" @click="openDialog('edit',[row])"><icon name="edit"/></button>
                                 <button v-if="row.canManage" class="ba-icon-button" :aria-label="labels.more+' '+row.name" :title="labels.more" :aria-expanded="menu?.row.id===row.id" @click="openMenu(row,$event)"><icon name="more"/></button>
                             </div>
                         </article>
@@ -361,18 +355,12 @@ const Workspace = {
                     <header><h2 id="ba-dialog-title">{{ labels[operation.kind==='status'?'change_status':operation.kind] }}</h2>
                         <button type="button" class="ba-icon-button" :disabled="busy" :aria-label="labels.close" @click="dialog.close()"><icon name="close"/></button></header>
                     <p v-if="dialogError" class="ba-alert" role="alert">{{ dialogError }}</p>
-                    <div v-if="operation.kind==='edit'" class="ba-edit-fields">
-                        <label>{{ labels.name }}<input v-model="edit.name" required maxlength="100" autocomplete="name"></label>
-                        <label>{{ labels.email }}<input v-model="edit.email" required type="email" maxlength="255" autocomplete="email"></label>
-                        <label>{{ labels.mobile }}<input v-model="edit.mobile" type="tel" maxlength="32" autocomplete="tel"></label>
-                        <label>{{ labels.address }}<textarea v-model="edit.address" rows="2" maxlength="2000" autocomplete="street-address"></textarea></label>
-                    </div>
-                    <template v-else-if="operation.kind==='status'"><p>{{ interpolate('status_confirm',operation.items.length) }}</p>
+                    <template v-if="operation.kind==='status'"><p>{{ interpolate('status_confirm',operation.items.length) }}</p>
                         <label>{{ labels.status }}<select v-model="active"><option v-for="[value,key] in statusOptions" :key="value" :value="value">{{ labels[key] }}</option></select></label>
                     </template>
                     <p v-else>{{ interpolate('delete_confirm',operation.items.length) }}</p>
                     <footer class="ba-actions"><button type="button" class="btn btn-light" :disabled="busy" @click="dialog.close()">{{ labels.cancel }}</button>
-                        <button type="submit" class="btn" :class="operation.kind==='delete'?'ba-danger':'btn-primary'" :disabled="busy">{{ operation.kind==='edit'?labels.save:labels.confirm }}</button></footer>
+                        <button type="submit" class="btn" :class="operation.kind==='delete'?'ba-danger':'btn-primary'" :disabled="busy">{{ labels.confirm }}</button></footer>
                 </form>
             </dialog>
         </div>`,

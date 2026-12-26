@@ -297,3 +297,16 @@
 .pe-workspace .pe-organization-field-label label { display: block; }
 .pe-create-entry { padding: 0; background: transparent; border: 0; color: var(--pe-green); font-size: 12px; font-weight: 650; }
 .pe-create-entry:hover { text-decoration: underline; }
+
+.pe-workspace h3 > label { color: inherit; font: inherit; }
+.pe-tags { position: relative; }
+.pe-tags-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-block-size: 41px; padding: 5px 7px; border: 1px solid var(--pe-control-line); border-radius: 7px; background: #fff; cursor: text; }
+.pe-tags-box:focus-within { border-color: var(--pe-green); }
+.pe-workspace .pe-tags-box input:not([type=checkbox], [type=file]) { flex: 1 1 110px; width: auto; min-width: 0; min-block-size: 29px; padding: 2px 4px; border: 0; outline: 0; box-shadow: none; background: transparent; }
+.pe-tag { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 3px 4px 3px 9px; border-radius: 6px; background: var(--pe-mint); color: var(--pe-green); font-size: 13px; font-weight: 600; cursor: default; }
+[dir=rtl] .pe-tag { padding: 3px 9px 3px 4px; }
+.pe-tag bdi { overflow-wrap: anywhere; }
+.pe-tag button { flex: none; width: 21px; height: 21px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 16px; line-height: 1; }
+.pe-tag button:hover { background: #cbe4d6; }
+.pe-tag-option { padding: 6px 8px; border-radius: 5px; font-size: 13px; cursor: pointer; }
+.pe-tag-option:hover, .pe-tag-option[aria-selected=true] { background: var(--pe-mint); }

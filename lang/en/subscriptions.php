@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'free_package' => ':name (Free)',
     'history_button' => 'History',
     'latest_three' => 'Latest three changes',
     'see_all' => 'See all',

@@ -297,33 +297,26 @@ class AdminTest extends TestCase
         $this->assertDatabaseHas('products', ['id' => $product->id]);
     }
 
-    public function test_admin_can_create_user_in_company_and_create_new_company_owner(): void
+    public function test_admin_creates_customers_as_buyers_with_their_own_company(): void
     {
         $admin = $this->admin();
         $owner = $this->owner();
-        $buyer = $this->roleFor($owner, 'Buyer');
-        $this->actingAs($admin)->post('/en/users', ['name' => 'New Buyer', 'email' => 'buyer@example.test', 'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'company_id' => $owner->company_id, 'role' => $buyer->id])->assertSessionHas('success');
-        $user = User::where('email', 'buyer@example.test')->firstOrFail();
-        $this->assertSame($owner->company_id, $user->company_id);
-        $this->assertTrue($user->assignedRoles()->whereKey($buyer->id)->exists());
-        $this->assertFalse($user->isPlatformAdmin());
-        $this->post('/en/users', ['name' => 'New Owner', 'email' => 'newowner@example.test', 'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'new_company' => 'New Business'])->assertSessionHas('success');
-        $newOwner = User::where('email', 'newowner@example.test')->firstOrFail();
-        $this->assertSame('New Business', $newOwner->company->name);
-        $this->assertTrue($newOwner->assignedRoles()->where('name', 'Owner')->exists());
-        $this->assertDatabaseHas('admin_actions', ['action' => 'user.created', 'subject_id' => $newOwner->id]);
-    }
+        $data = ['name' => 'New Buyer', 'email' => 'newbuyer@example.test', 'password' => 'SecurePass123'];
+        $this->actingAs($admin)->post('/en/users', $data)->assertSessionHasErrors('company');
+        $this->assertDatabaseMissing('users', ['email' => $data['email']]);
 
-    public function test_admin_rejects_user_role_from_another_company_or_platform(): void
-    {
-        $admin = $this->admin();
-        $owner = $this->owner();
-        $other = $this->owner('other@example.test');
+        // A company or role picked by the request is ignored: like a sign-up, the account is a Buyer in its own company.
         $platformRole = Role::where('company_id', 0)->firstOrFail();
-        foreach ([$this->roleFor($other, 'Buyer')->id, $platformRole->id] as $roleId) {
-            $this->actingAs($admin)->post('/en/users', ['name' => 'User', 'email' => 'bad@example.test', 'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'company_id' => $owner->company_id, 'role' => $roleId])->assertSessionHasErrors('role');
-        }
-        $this->assertDatabaseMissing('users', ['email' => 'bad@example.test']);
+        $this->post('/en/users', $data + ['company' => 'New Business', 'company_id' => $owner->company_id, 'role' => $platformRole->id])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $user = User::where('email', $data['email'])->firstOrFail();
+        $this->assertNotSame($owner->company_id, $user->company_id);
+        $this->assertSame('New Business', $user->company->name);
+        $this->assertSame(['Buyer'], $user->assignedRoles()->pluck('name')->all());
+        $this->assertFalse($user->isPlatformAdmin());
+        $this->assertDatabaseHas('admin_actions', ['action' => 'user.created', 'subject_id' => $user->id]);
+        // Staff can pick the new customer in Create order and the order import.
+        $this->getJson(route('admin.orders.import.buyers', ['q' => 'newbuyer']))->assertOk()->assertSee('newbuyer@example.test');
     }
 
     public function test_deactivated_users_cannot_log_in_or_use_existing_sessions(): void

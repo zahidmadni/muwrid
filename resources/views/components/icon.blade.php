@@ -1,6 +1,7 @@
 @props(['name'=>'grid','size'=>20])
 @php($paths=[
 'truck'=>'<path d="M3 17H2V5h12v12H8m6-9h4l4 5v4h-2m-6 0h2M14 13h8"/><circle cx="6" cy="17" r="2.3"/><circle cx="18" cy="17" r="2.3"/>',
+'image'=>'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 3 3 4-4 5 5"/>',
 'camera'=>'<path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/><circle cx="12" cy="13" r="3.5"/>',
 'download'=>'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
 'refresh'=>'<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
@@ -8,6 +9,7 @@
 'grid'=>'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
 'bag'=>'<path d="M5 7h14l2 14H3L5 7Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/>',
 'box'=>'<path d="m12 3 9 5v9l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v9M7.5 5.5l9 5"/>',
+'bookmark'=>'<path d="M6 3h12v18l-6-4-6 4V3Z"/>',
 'tag'=>'<path d="M3 3h8l10 10a2 2 0 0 1 0 3l-5 5a2 2 0 0 1-3 0L3 11V3Z"/><circle cx="7.5" cy="7.5" r="1"/>',
 'ruler'=>'<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v5m5-5v3m5-3v5"/>',
 'barcode'=>'<path d="M3 5v14m4-14v14m4-14v14m3-14v14m4-14v14m3-14v14"/>',
@@ -27,6 +29,7 @@
 'chevron'=>'<path d="m9 5 7 7-7 7"/>',
 'search'=>'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
 'plus'=>'<path d="M12 5v14M5 12h14"/>',
+'copy'=>'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
 'check'=>'<path d="m5 12 4 4L19 6"/>',
 'clock'=>'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 'mail'=>'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',

@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureBuyerRegistrationVerified;
 use App\Http\Middleware\EnsureCatalogueAccess;
+use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureSubscription;
 use App\Http\Middleware\SetLocale;
@@ -21,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['workspace' => WorkspaceContext::class, 'subscribed' => EnsureSubscription::class, 'platform.admin' => EnsurePlatformAdmin::class, 'catalogue.access' => EnsureCatalogueAccess::class]);
         $middleware->appendToGroup('web', SetLocale::class);
         $middleware->appendToPriorityList(StartSession::class, SetLocale::class);
-        $middleware->appendToGroup('web', [EnsureActiveUser::class, EnsureBuyerRegistrationVerified::class]);
+        $middleware->appendToGroup('web', [EnsureActiveUser::class, EnsureBuyerRegistrationVerified::class, EnsurePasswordChanged::class]);
         $middleware->redirectUsersTo(fn () => route('dashboard'));
         $middleware->validateCsrfTokens(except: ['stripe/webhook', 'whatsapp/webhook']);
     })

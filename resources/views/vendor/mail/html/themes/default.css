@@ -1,0 +1,30 @@
+/* Muwrid email theme. Laravel copies these rules inline into every email. */
+body, table, td, p, a, h1, h2, h3, li { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+body { margin: 0; padding: 0; width: 100%; background-color: #f4f6f1; color: #33443b; -webkit-text-size-adjust: none; }
+.wrapper { width: 100%; background-color: #f4f6f1; }
+.wrapper-cell { padding: 32px 16px; }
+.card { max-width: 560px; background-color: #ffffff; border: 1px solid #dce5db; border-radius: 12px; }
+.header { padding: 26px 24px 20px; }
+.logo { display: block; width: 180px; height: 68px; border: 0; color: #00592d; font-size: 24px; font-weight: 700; }
+.rule { height: 3px; line-height: 3px; font-size: 0; background-color: #c8963e; }
+.content-cell { padding: 36px 40px; }
+h1 { margin: 0 0 18px; color: #18372b; font-size: 22px; line-height: 1.4; font-weight: 700; }
+h2 { margin: 0 0 12px; color: #18372b; font-size: 18px; line-height: 1.4; }
+p, li { margin: 0 0 16px; font-size: 16px; line-height: 1.65; color: #33443b; }
+a { color: #226149; }
+.code { margin: 26px 0; }
+.code-cell { padding: 20px 12px; background-color: #f0f7f1; border: 1px solid #d8e9de; border-radius: 10px; }
+.code-label { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: #596b61; text-align: center; }
+.code-digits { margin: 0; font-family: 'Courier New', Courier, monospace; font-size: 36px; line-height: 1.3; font-weight: 700; letter-spacing: 8px; color: #00592d; text-align: center; }
+.note { margin: 0; padding-top: 18px; border-top: 1px solid #e4ebe2; font-size: 14px; color: #596b61; }
+.action { margin: 28px 0; }
+.button { display: inline-block; padding: 13px 28px; border-radius: 8px; background-color: #226149; color: #ffffff; font-size: 16px; font-weight: 700; text-decoration: none; }
+.button-error { background-color: #982f27; }
+.subcopy { margin-top: 24px; border-top: 1px solid #e4ebe2; }
+.subcopy td { padding-top: 18px; }
+.subcopy p { font-size: 13px; color: #596b61; }
+.break-all { word-break: break-all; }
+.footer { max-width: 560px; }
+.footer-cell { padding: 22px 16px 0; }
+.footer-cell p { margin: 0 0 4px; font-size: 12px; line-height: 1.6; color: #596b61; text-align: center; }
+.footer-cell .footer-brand { font-size: 14px; font-weight: 700; color: #18372b; }

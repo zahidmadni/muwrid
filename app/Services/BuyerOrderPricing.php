@@ -14,7 +14,13 @@ final class BuyerOrderPricing
 
     public const MAX_QUANTITY = 1000000;
 
-    public function __construct(private readonly PromotionPricing $promotions) {}
+    public function __construct(private readonly PromotionPricing $promotions, private readonly BuyerPrices $buyerPrices) {}
+
+    /** The price of one unit after promotions. */
+    public static function unitPrice(Product $product, ?array $promotion, int $quantity): int
+    {
+        return ! empty($promotion['discount']) ? intdiv($promotion['net'] + intdiv($quantity, 2), $quantity) : $product->price;
+    }
 
     public function product(Product $product, bool $requiresStock, ?array $promotion = null, int $quantity = 1): array
     {
@@ -24,7 +30,7 @@ final class BuyerOrderPricing
             'sku' => $product->sku,
             'image' => $product->catalogueThumbnailUrl(),
             'unit' => $product->catalogUnit?->catalogText('name') ?? $product->unit,
-            'price' => ! empty($promotion['discount']) ? intdiv($promotion['net'] + intdiv($quantity, 2), $quantity) : $product->price,
+            'price' => self::unitPrice($product, $promotion, $quantity),
             'basePrice' => $product->price,
             'promotion' => ! empty($promotion['discount']) ? $promotion : null,
             'minimum' => max(1, $product->minimum_order),
@@ -44,6 +50,7 @@ final class BuyerOrderPricing
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get()
             ->keyBy('id');
+        $this->buyerPrices->apply($products, $buyer, $lock);
 
         $errors = [];
         $validProducts = [];

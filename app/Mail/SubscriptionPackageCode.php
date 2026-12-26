@@ -20,6 +20,6 @@ class SubscriptionPackageCode extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'mail.subscription-package-code');
+        return new Content(markdown: 'mail.subscription-package-code');
     }
 }

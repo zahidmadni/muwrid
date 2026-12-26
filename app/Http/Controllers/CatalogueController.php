@@ -18,6 +18,7 @@ use App\Services\ProductCatalogue\CatalogueListing;
 use App\Services\ProductCatalogue\ProductApprovalPolicy;
 use App\Services\ProductCatalogue\ProductInput;
 use App\Services\ProductCatalogue\ProductMedia;
+use App\Services\ProductCatalogue\ProductTags;
 use App\Services\ProductCatalogue\ProductVariants;
 use App\Services\ProductCatalogue\ProductWorkflow;
 use App\Services\CatalogRules;
@@ -49,7 +50,7 @@ class CatalogueController extends Controller
 
         if ($mode === 'approvals' || $mode === 'changes') {
             $kind     = $mode === 'approvals' ? 'new' : 'update';
-            $requests = ProductChangeRequest::query()->with(['product.vendor', 'product.brand', 'product.primaryCategory', 'product.catalogUnit', 'product.galleryImages'])->where('kind', $kind)
+            $requests = ProductChangeRequest::query()->with(['product.vendor', 'product.brand', 'product.primaryCategory', 'product.catalogUnit', 'product.galleryImages', 'product.tags'])->where('kind', $kind)
                 ->whereIn('product_id', (clone $query)->select('id'))
                 ->where('status', $filters['status'] ?? 'pending')
                 ->when($filters['q'] ?? null, fn($requests, $term) => $requests->whereHas('product', fn($products) => $products->matchingCatalogText($term)))
@@ -58,7 +59,7 @@ class CatalogueController extends Controller
             return response()->json([...$requests->toArray(), 'counts' => $counts]);
         }
 
-        $query->with(['vendor', 'brand', 'primaryCategory', 'subcategory', 'catalogUnit', 'galleryImages'])
+        $query->with(['vendor', 'brand', 'primaryCategory', 'subcategory', 'catalogUnit', 'galleryImages', 'tags'])
             ->select('products.*')->selectRaw(CatalogueListing::stock($query) . ' AS catalogue_stock');
         CatalogueListing::apply($query, $filters);
         $records = CatalogueListing::order($query, $filters)
@@ -102,6 +103,7 @@ class CatalogueController extends Controller
                 'brand_name', 'unit_id', 'unit_name', 'minimum_order', 'units_per_carton', 'weight_kg', 'length_cm',
                 'width_cm', 'height_cm', 'vendor_remarks'];
             if (! $vendor) {
+                $copyFields[] = 'tags';
                 if ($source->vendor_id && Vendor::eligibleForCatalogue()->whereKey($source->vendor_id)->exists()) {
                     $copyFields = [...$copyFields, 'vendor_id', 'vendor_name', 'vendor_code', 'vendor_cost'];
                 }
@@ -131,6 +133,7 @@ class CatalogueController extends Controller
                 ['id' => $brand->id, 'name' => $brand->catalogText('name')]),
             'units' => CatalogUnit::where('active', true)->orderByCatalogName()->get()->map(fn ($unit) =>
                 ['id' => $unit->id, 'name' => $unit->catalogText('name')]),
+            'tags' => $request->attributes->has('catalogueVendor') ? [] : ProductTags::used(),
             'vendors' => $request->attributes->has('catalogueVendor') ? [] : Vendor::eligibleForCatalogue()->orderBy(app()->isLocale('ar') ? 'name_ar' : 'name_en')->get()
                 ->map(fn ($vendor) => $this->vendorOption($vendor)),
         ];
@@ -271,7 +274,7 @@ class CatalogueController extends Controller
         $vendor = $request->attributes->get('catalogueVendor');
         $search = $request->validate(['q' => 'nullable|string|max:100'])['q'] ?? null;
         $records = ProductAuditEntry::where('product_id', $product->id)
-            ->when($vendor, fn ($query) => $query->where('vendor_id', $vendor->id)->whereNotIn('field', ['admin_notes', 'vendor_id', 'actor_id']))
+            ->when($vendor, fn ($query) => $query->where('vendor_id', $vendor->id)->whereNotIn('field', ['admin_notes', 'vendor_id', 'actor_id', 'tags']))
             ->when(! $vendor && ! $request->user()->can('catalogue.vendor-cost'), fn ($query) => $query->whereNotIn('field', ['vendor_cost', 'variants']))
             ->when(! $vendor && ! $request->user()->canAny(['catalogue.approve', 'catalog.products.edit']), fn ($query) => $query->where('field', '!=', 'admin_notes'))
             ->when($search, fn ($query) => $query->where(fn ($matches) => $matches->whereLike('field', "%{$search}%")->orWhereLike('action', "%{$search}%")))
@@ -337,6 +340,9 @@ class CatalogueController extends Controller
         if ($vendor || ! $request->user()->canAny(['catalogue.approve', 'catalog.products.edit'])) {
             unset($values['admin_notes']);
         }
+        if ($vendor) {
+            unset($values['tags']);
+        }
         $values['variants'] = ProductVariants::display($values['variants'], $vendor || $request->user()->can('catalogue.vendor-cost'));
         foreach (['price', 'vendor_cost'] as $price) {
             if (array_key_exists($price, $values)) {
@@ -365,7 +371,7 @@ class CatalogueController extends Controller
     private function reviewData(Request $request, ProductChangeRequest $record, ?Product $product = null): array
     {
         $vendor = $request->attributes->has('catalogueVendor');
-        $hidden = $vendor ? ['admin_notes', 'vendor_id'] : ($request->user()->can('catalogue.vendor-cost') ? [] : ['vendor_cost', 'variants']);
+        $hidden = $vendor ? ['admin_notes', 'vendor_id', 'tags'] : ($request->user()->can('catalogue.vendor-cost') ? [] : ['vendor_cost', 'variants']);
 
         return [
             'id' => $record->id, ...($product ? [] : ['product' => $this->productData($request, $record->product)]),

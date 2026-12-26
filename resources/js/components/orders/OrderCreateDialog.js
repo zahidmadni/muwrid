@@ -54,6 +54,8 @@ export default {
         let nextKey = 0;
         let validateTimer;
         let validateRequest;
+        let pricing;
+        let repricing;
 
         const subtotal = computed(() => lines.value.reduce((sum, line) => sum + Math.round(halalas(line.price) * (Number(line.quantity) || 0)), 0));
         const vat = computed(() => {
@@ -95,13 +97,35 @@ export default {
         async function searchProducts(term, signal) {
             const url = new URL(urls.products, window.location.origin);
             url.searchParams.set('q', term);
+            if (buyer.value) url.searchParams.set('buyer_id', buyer.value.id);
             return requestCatalog(url, { signal });
+        }
+        // Another customer may have other prices. Prices the admin typed are left alone.
+        async function repriceLines() {
+            pricing?.abort();
+            if (!lines.value.length) return;
+            const request = new AbortController();
+            pricing = request;
+            const url = new URL(urls.products, window.location.origin);
+            lines.value.forEach(line => url.searchParams.append('skus[]', line.sku));
+            if (buyer.value) url.searchParams.set('buyer_id', buyer.value.id);
+            try {
+                const prices = new Map((await requestCatalog(url, { signal: request.signal })).map(product => [product.sku, product.price]));
+                lines.value.forEach(line => {
+                    const price = prices.get(line.sku);
+                    if (price === undefined || line.price !== line.filledPrice) return;
+                    line.price = price;
+                    line.filledPrice = price;
+                });
+            } catch (exception) {
+                if (!request.signal.aborted) notice.value = failure(exception);
+            }
         }
         function addProduct(product) {
             const existing = lines.value.find(line => line.sku.toLowerCase() === product.sku.toLowerCase());
             if (existing) existing.quantity = String((Number(existing.quantity) || 0) + 1);
             else lines.value.push({ key: nextKey++, sku: product.sku, name: product.name, image: product.image, stock: product.stock,
-                minimum: product.minimum ?? 1, vat: product.vat ?? 0, quantity: String(product.minimum ?? 1), price: product.price });
+                minimum: product.minimum ?? 1, vat: product.vat ?? 0, quantity: String(product.minimum ?? 1), price: product.price, filledPrice: product.price });
         }
         function removeLine(index) {
             lines.value.splice(index, 1);
@@ -148,7 +172,7 @@ export default {
             const request = new AbortController();
             validateRequest = request;
             try {
-                const result = await requestCatalog(urls.validate, { method: 'POST', csrfToken: csrf, body: { rows: rows() }, signal: request.signal });
+                const result = await requestCatalog(urls.validate, { method: 'POST', csrfToken: csrf, body: { source: 'manual', rows: rows() }, signal: request.signal });
                 applyErrors(result.errors ?? {});
             } catch (exception) {
                 if (!request.signal.aborted) notice.value = failure(exception);
@@ -163,6 +187,7 @@ export default {
                 return;
             }
             submitting.value = true;
+            await repricing;
             try {
                 const result = await requestCatalog(urls.submit, {
                     method: 'POST', csrfToken: csrf,
@@ -180,6 +205,7 @@ export default {
                 else notice.value = failure(exception);
             }
         }
+        watch(() => buyer.value?.id, () => { repricing = repriceLines(); });
         // After the first attempt, keep errors in step with what the admin fixes.
         watch([form, lines, buyer], () => {
             if (!attempted.value || submitting.value) return;
@@ -189,6 +215,7 @@ export default {
         onBeforeUnmount(() => {
             clearTimeout(validateTimer);
             validateRequest?.abort();
+            pricing?.abort();
         });
         expose({ open });
 

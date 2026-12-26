@@ -9,6 +9,7 @@ use App\Http\Controllers\BuyerOrderComposerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\MarketplaceController;
+use App\Http\Controllers\MyListController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PickupController;
 use App\Http\Controllers\PricingPreviewController;
@@ -53,6 +54,11 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
             Route::get('/', [BuyerRegistrationVerificationController::class, 'show'])->name('show');
             Route::post('/', [BuyerRegistrationVerificationController::class, 'verify'])->middleware('throttle:15,1,buyer-otp-verify:')->name('verify');
             Route::post('/resend', [BuyerRegistrationVerificationController::class, 'resend'])->middleware('throttle:8,1,buyer-otp-resend:')->name('resend');
+        });
+
+        Route::controller(\App\Http\Controllers\PasswordChangeController::class)->middleware('auth')->group(function () {
+            Route::get('/change-password', 'show')->name('password.change');
+            Route::put('/change-password', 'update')->middleware('throttle:15,1')->name('password.change.update');
         });
 
         Route::controller(PickupController::class)->middleware('auth')->group(function () {
@@ -147,6 +153,11 @@ Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('local
             ->whereNumber('product')->middleware('can:browse marketplace')->name('marketplace.show')->block();
         Route::put('/marketplace/products/{product}/wishlist', [MarketplaceController::class, 'saveWishlist'])
             ->whereNumber('product')->middleware('can:browse marketplace')->name('marketplace.wishlist')->block();
+        Route::prefix('my-list')->name('my-list')->middleware('can:browse marketplace')->controller(MyListController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::put('/{product}', 'add')->whereNumber('product')->name('.add');
+            Route::delete('/', 'remove')->name('.remove');
+        });
         Route::get('/cart', [MarketplaceController::class, 'cart'])->middleware('can:place orders')->name('cart')->block();
         Route::delete('/cart', [MarketplaceController::class, 'removeCartItems'])->middleware('can:place orders')->name('cart.remove-items')->block();
         Route::post('/cart/{product}', [MarketplaceController::class, 'add'])->middleware('can:place orders')->name('cart.add')->block();

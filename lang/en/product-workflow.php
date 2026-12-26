@@ -146,6 +146,7 @@ return [
         'height_cm' => 'Height (cm)',
         'vendor_remarks' => 'Vendor remarks',
         'admin_notes' => 'Internal Admin notes',
+        'tags' => 'Tags',
         'approval_status' => 'Approval status',
         'operational_status' => 'Operational status',
         'request_status' => 'Review status',

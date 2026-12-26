@@ -18,6 +18,9 @@ class Product extends Model
 
     protected $guarded = ['id'];
 
+    /** Set by BuyerPrices when price holds one buyer's Muwrid price instead of the normal one. */
+    public bool $hasBuyerPrice = false;
+
     protected function casts(): array
     {
         return [
@@ -95,6 +98,11 @@ class Product extends Model
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(CatalogCategory::class, 'catalog_category_product', 'product_id', 'category_id');
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class);
     }
 
     public function orders()

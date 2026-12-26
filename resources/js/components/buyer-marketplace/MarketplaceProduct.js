@@ -1,35 +1,16 @@
-import { computed, ref, watch } from 'vue';
 import MarketplacePromotionPrice from './MarketplacePromotionPrice.js';
 import OrderIcon from '../orders/OrderIcon.js';
 import ProductThumb from '../buyer-order-create/ProductThumb.js';
+import MarketplaceDetailIcon from './MarketplaceDetailIcon.js';
 import MarketplaceQuantity from './MarketplaceQuantity.js';
+import MyListButton from './MyListButton.js';
+import { useCartQuantity } from './cart-quantity.js';
 
 export default {
-    components: { MarketplacePromotionPrice, OrderIcon, ProductThumb, MarketplaceQuantity },
-    props: ['product', 'labels', 'amountProps', 'inCart', 'busy', 'adding', 'added', 'number', 'detail', 'fallbackArt', 'preview'],
-    emits: ['quick', 'add'],
-    setup(props, { emit }) {
-        const minimum = computed(() => Math.max(1, props.product.minimum - props.inCart));
-        const maximum = computed(() => props.product.maximum - props.inCart);
-        const quantity = ref(minimum.value);
-        const error = ref('');
-        watch(minimum, value => { if (Number(quantity.value) < value) quantity.value = value; });
-        watch(maximum, value => { if (value >= minimum.value && Number(quantity.value) > value) quantity.value = value; });
-
-        function setQuantity(value) {
-            quantity.value = value;
-            const numeric = Number(value);
-            error.value = Number.isSafeInteger(numeric) && numeric >= minimum.value && numeric <= maximum.value
-                ? '' : props.labels.invalid_quantity;
-        }
-
-        function add(event) {
-            setQuantity(quantity.value);
-            if (!error.value && !props.busy) emit('add', props.product, Number(quantity.value), event.currentTarget);
-        }
-
-        return { minimum, maximum, quantity, error, setQuantity, add };
-    },
+    components: { MarketplacePromotionPrice, OrderIcon, ProductThumb, MarketplaceDetailIcon, MarketplaceQuantity, MyListButton },
+    props: ['product', 'labels', 'amountProps', 'inCart', 'busy', 'adding', 'added', 'number', 'detail', 'fallbackArt', 'preview', 'myList'],
+    emits: ['quick', 'add', 'list'],
+    setup: (props, { emit }) => useCartQuantity(props, emit),
     template: `
         <article class="bm-product" :class="{ 'bm-product-detail': detail }">
             <div class="bm-product-media">
@@ -57,20 +38,22 @@ export default {
                     <span v-if="product.pack">{{ labels.pack }} {{ number(product.pack) }}</span>
                     <span v-else-if="product.unit">{{ product.unit }}</span>
                 </p>
-                <div v-if="product.add" class="bm-buy">
-                    <template v-if="maximum >= minimum">
+                <div v-if="product.add || myList" class="bm-buy" :class="{ 'has-list': myList }">
+                    <template v-if="product.add && maximum >= minimum">
                         <marketplace-quantity :labels="labels" :name="product.name" :value="quantity" :minimum="minimum" :maximum="maximum"
                             :disabled="busy" @update="setQuantity" />
                         <button class="btn btn-primary bm-add-button" :class="{ 'is-added': added }" type="button"
-                            :disabled="busy" :aria-busy="adding" @click="add">
+                            :disabled="busy" :aria-busy="adding" :title="myList ? labels.add : undefined" @click="add">
                             <span v-if="adding" class="bm-add-spinner" aria-hidden="true"></span>
                             <order-icon v-else-if="added" name="check" />
-                            {{ adding ? labels.adding : added ? labels.added : labels.add }}
+                            <marketplace-detail-icon v-else-if="myList" class="bm-add-icon" name="cart" />
+                            <span class="bm-add-label">{{ adding ? labels.adding : added ? labels.added : labels.add }}</span>
                         </button>
                     </template>
-                    <p v-else>{{ labels.max_cart }}</p>
+                    <p v-else-if="product.add">{{ labels.max_cart }}</p>
+                    <my-list-button v-if="myList" class="bm-list-button" :product="product" :my-list="myList" @list="$emit('list', $event)" />
                 </div>
-                <p v-if="error && maximum >= minimum" class="bm-product-error" role="alert">{{ error }}</p>
+                <p v-if="error && product.add && maximum >= minimum" class="bm-product-error" role="alert">{{ error }}</p>
             </div>
         </article>
     `,

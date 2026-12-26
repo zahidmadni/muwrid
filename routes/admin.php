@@ -5,8 +5,10 @@ use App\Http\Controllers\Admin\CatalogEntryController;
 use App\Http\Controllers\Admin\CityController;
 use App\Http\Controllers\Admin\BrandTransferController;
 use App\Http\Controllers\Admin\BuyerDirectoryController;
+use App\Http\Controllers\Admin\BuyerPriceController;
 use App\Http\Controllers\Admin\CatalogStatusController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\MarketplaceBannerController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PlatformRoleController;
 use App\Http\Controllers\Admin\PricingController;
@@ -59,12 +61,22 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
     Route::resource('vendors', VendorController::class)->except('destroy')->middleware('can:admin.users');
     Route::prefix('buyers')->name('buyers.')->middleware('can:admin.users')->controller(BuyerDirectoryController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::get('/activity', 'activity')->name('activity');
         Route::post('/export', 'export')->name('export');
         Route::patch('/status', 'statusUpdates')->name('status');
         Route::delete('/selection', 'deleteSelected')->name('delete-selected');
         Route::put('/{buyer}/details', 'update')->whereNumber('buyer')->name('update-details');
+        Route::post('/{buyer}/reset-password', 'resetPassword')->whereNumber('buyer')->middleware('throttle:10,1')->name('reset-password');
+        Route::post('/{buyer}/temporary-password', 'temporaryPassword')->whereNumber('buyer')->middleware('throttle:30,1')->name('temporary-password');
         Route::post('/{buyer}/resend-verification', 'resend')->whereNumber('buyer')->middleware('throttle:10,1')->name('resend-verification');
     });
+    Route::prefix('buyers/{buyer}/my-list')->name('buyers.my-list')->whereNumber('buyer')->middleware('can:admin.users')
+        ->controller(BuyerPriceController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::patch('/prices', 'bulk')->middleware('can:catalogue.selling-price')->name('.prices');
+            Route::put('/{product}/price', 'update')->whereNumber('product')->middleware('can:catalogue.selling-price')->name('.price');
+        });
+    Route::get('/buyers/create', [UserController::class, 'create'])->middleware('can:admin.users')->name('buyers.create');
     Route::get('/buyers/{user}', [UserController::class, 'showBuyer'])->middleware('can:admin.users')->name('buyers.show');
     Route::get('/buyers/{user}/edit', fn (\App\Models\User $user) => to_route('admin.buyers.show', $user))->middleware('can:admin.users');
     Route::middleware(['can:admin.users', 'can:permissions.manage'])->group(function () {
@@ -165,6 +177,15 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
             }
         });
     }
+    Route::prefix('settings/marketplace-banners')->name('settings.marketplace-banners.')->middleware('can:homepage.manage')
+        ->controller(MarketplaceBannerController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::patch('/order', 'reorder')->name('reorder');
+            Route::put('/{banner}', 'update')->whereNumber('banner')->name('update');
+            Route::patch('/{banner}/status', 'updateStatus')->whereNumber('banner')->name('status');
+            Route::delete('/{banner}', 'destroy')->whereNumber('banner')->name('destroy');
+        });
     Route::prefix('settings')->name('settings.')->middleware('can:admin.view')->group(function () {
         Route::get('/warehouse/options', [WarehouseController::class, 'options'])->name('warehouse.options');
         Route::patch('/warehouse/{warehouse}/status', [WarehouseController::class, 'updateStatus'])

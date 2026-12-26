@@ -20,6 +20,24 @@ class PricingPlan extends Model
         return $this->active && $this->published;
     }
 
+    /** The package a customer gets when none is chosen: the first active plan that costs nothing. */
+    public static function free(): ?self
+    {
+        return static::withActiveStatus()->where('price', 0)->where('price_from', false)->orderBy('position')->orderBy('id')->first();
+    }
+
+    /** Every package a company can be on, by code: the public plans, then the billing-only ones from config. */
+    public static function packages(): array
+    {
+        $name = app()->isLocale('ar') ? 'name_ar' : 'name_en';
+        $free = static::free()?->code;
+        $public = static::withActiveStatus()->orderBy('position')->orderBy('id')->get()->mapWithKeys(fn (self $plan) => [
+            $plan->code => ['name' => $plan->code === $free ? __('subscriptions.free_package', ['name' => $plan->$name]) : $plan->$name],
+        ]);
+
+        return $public->all() + config('subscriptions.plans');
+    }
+
     public function scopeWithActiveStatus(Builder $query, bool $active = true): Builder
     {
         return $active

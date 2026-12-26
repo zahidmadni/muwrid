@@ -93,7 +93,9 @@ class LocalizationTest extends TestCase
         foreach (['/ar/dashboard', '/ar/marketplace', '/ar/cart', '/ar/orders', '/ar/orders/'.$order->id, '/ar/team', '/ar/roles', '/ar/subscription', '/ar/settings'] as $url) {
             $this->get($url)->assertOk()->assertSee('lang="ar" dir="rtl"', false)->assertSee('css/rtl.css')->assertSee('English')->assertDontSee('ZZTOK');
         }
-        $this->get('/ar/orders/'.$order->id)->assertSee('بانتظار الموافقة')->assertSee('تفاصيل التوصيل');
+        $this->get('/ar/orders/'.$order->id)->assertViewHas('config', fn (array $config) =>
+            $config['statuses']['pending'] === __('buyer-orders.statuses.pending', [], 'ar')
+            && $config['labels']['delivery'] === __('buyer-order-details.delivery', [], 'ar'));
         $this->get('/ar/users')->assertForbidden();
     }
 
@@ -128,7 +130,11 @@ class LocalizationTest extends TestCase
         $this->seed();
         $product = Product::first();
         $product->update(['name' => 'Save', 'description' => 'User-provided description']);
-        $this->actingAs($owner)->withSession(['locale' => 'ar'])->get('/ar/marketplace')->assertOk()->assertSee('<h3>Save</h3>', false)->assertSee('User-provided description')->assertSee('عرض السلة');
+        $this->actingAs($owner)->withSession(['locale' => 'ar'])->get('/ar/marketplace?q=Save')->assertOk()
+            ->assertViewHas('config', fn (array $config) => collect($config['initial']['products'])->contains('name', 'Save'));
+        $this->get('/ar/marketplace/products/'.$product->id)->assertOk()
+            ->assertViewHas('config', fn (array $config) => $config['product']['name'] === 'Save'
+                && str_contains($config['product']['description'], 'User-provided description'));
     }
 
     public function test_language_cookie_survives_logout(): void

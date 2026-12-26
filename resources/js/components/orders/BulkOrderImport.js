@@ -248,6 +248,7 @@ export default {
         async function searchProducts(term, signal) {
             const url = new URL(urls.products, window.location.origin);
             url.searchParams.set('q', term);
+            if (buyerId.value) url.searchParams.set('buyer_id', buyerId.value);
             return requestCatalog(url, { signal });
         }
         // Warehouses are few and already on the page, so they are filtered here rather than on the server.

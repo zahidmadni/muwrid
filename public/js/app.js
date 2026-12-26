@@ -58,6 +58,40 @@ document.addEventListener('DOMContentLoaded', () => {
       menu.querySelector('[data-account-menu-toggle]')?.setAttribute('aria-expanded', 'false');
     });
   });
+  document.querySelectorAll('[data-copy]').forEach(button => {
+    // Icon buttons keep their icon and change the tooltip; the others change their text.
+    const icon = button.querySelector('svg');
+    const label = icon ? button.title : button.textContent;
+    const say = (text, done) => {
+      button.classList.toggle('is-copied', done);
+      if (!icon) button.textContent = text;
+      else { button.title = text; button.setAttribute('aria-label', text); }
+    };
+    let timer;
+    button.addEventListener('click', async () => {
+      const source = document.querySelector(button.dataset.copy);
+      const text = (source.value ?? source.textContent).trim();
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        // The clipboard API only exists on https and localhost, so fall back to a hidden field.
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.style.cssText = 'position:fixed;opacity:0';
+        (button.closest('dialog') ?? document.body).append(field);
+        field.select();
+        copied = document.execCommand('copy');
+        field.remove();
+        button.focus();
+      }
+      if (!copied) return;
+      say(button.dataset.copiedLabel, true);
+      clearTimeout(timer);
+      timer = setTimeout(() => say(label, false), 2000);
+    });
+  });
   document.querySelectorAll('[data-password-toggle]').forEach(b => b.addEventListener('click', () => {
     const input = b.parentElement.querySelector('input');
     input.type = input.type === 'password' ? 'text' : 'password';

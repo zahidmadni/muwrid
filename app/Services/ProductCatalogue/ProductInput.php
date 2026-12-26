@@ -45,13 +45,15 @@ final class ProductInput
 
         return $rules + ProductVariants::rules($vendor) + ($vendor ? [
             'sku' => 'prohibited', 'vendor_id' => 'prohibited', 'vat_basis_points' => 'prohibited',
-            'admin_notes' => 'prohibited', 'approval_status' => 'prohibited', 'active' => 'prohibited',
+            'admin_notes' => 'prohibited', 'tags' => 'prohibited', 'approval_status' => 'prohibited', 'active' => 'prohibited',
             'operational_status' => 'prohibited',
         ] : [
             'sku' => 'sometimes|nullable|string|max:100',
             'vendor_id' => 'sometimes|nullable|integer|exists:vendors,id',
             'vat_basis_points' => 'sometimes|required|integer|min:0|max:10000',
             'admin_notes' => 'sometimes|nullable|string|max:4000',
+            'tags' => 'sometimes|nullable|array|max:'.ProductTags::LIMIT,
+            'tags.*' => 'required|string|max:'.ProductTags::LENGTH,
         ]);
     }
 
@@ -102,6 +104,7 @@ final class ProductInput
                 'stock_quantity', 'minimum_order', 'units_per_carton', 'vat_basis_points' => (int) $value,
                 'available' => (bool) $value,
                 'variant_stock' => array_map(fn ($quantity) => $quantity === null ? null : (int) $quantity, $value),
+                'tags' => ProductTags::normalize($value),
                 'gallery_ids' => array_map('intval', array_values($value)),
                 'weight_kg', 'length_cm', 'width_cm', 'height_cm' => self::dimension((string) $value),
                 default => $value,

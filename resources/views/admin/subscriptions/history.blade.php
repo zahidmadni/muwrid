@@ -5,6 +5,9 @@
     @if($subscriptionHistory->isEmpty())
         <p>{{ __('buyers.no_subscription_history') }}</p>
     @else
+        @php
+            $packages = \App\Models\PricingPlan::packages();
+        @endphp
         <ol>
             @foreach($subscriptionHistory as $change)
                 @php
@@ -17,8 +20,8 @@
                         <strong>
                             @if($before && $after && $before !== $after)
                                 {{ __('buyers.plan_changed', [
-                                    'before' => __(config('subscriptions.plans')[$before]['name'] ?? $before),
-                                    'after' => __(config('subscriptions.plans')[$after]['name'] ?? $after),
+                                    'before' => __($packages[$before]['name'] ?? $before),
+                                    'after' => __($packages[$after]['name'] ?? $after),
                                 ]) }}
                             @elseif($change->action === 'subscription.renewed' && $extendedUntil)
                                 {{ __('subscriptions.extended_until', ['date' => \Illuminate\Support\Carbon::parse($extendedUntil)->translatedFormat('d M Y')]) }}

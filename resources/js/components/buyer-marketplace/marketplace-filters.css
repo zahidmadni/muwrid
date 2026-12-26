@@ -1,0 +1,36 @@
+.bmf-group { min-inline-size: 0; padding: 0; border: 0; }
+.bmf-group legend { margin-block-end: 8px; padding: 0; color: #294a3b; font-size: 13px; font-weight: 650; }
+.bmf-options { display: grid; max-block-size: 236px; overflow-y: auto; }
+.bmf-options label {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    min-block-size: 34px;
+    color: var(--bm-ink);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.bmf-options .is-child { padding-inline-start: 25px; }
+.bmf-price { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; color: var(--bm-muted); }
+
+.bmf-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block-end: 10px; }
+.bmf-chips > button:not(.text-link) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-block-size: 28px;
+    padding: 3px 10px;
+    border: 1px solid #d4e7db;
+    border-radius: 99px;
+    background: var(--bm-soft);
+    color: var(--bm-green);
+    font-size: 12px;
+}
+.bmf-chips > button:not(.text-link):hover { background: #dcefe3; }
+.bmf-chips svg { inline-size: 11px; block-size: 11px; }
+.bmf-chips .text-link { padding: 3px 6px; border: 0; background: transparent; }
+
+/* The toolbar tints its buttons green; the drawer sits inside it. */
+.bm-toolbar .btn.dashboard-filter-apply { color: #fff; }

@@ -5,12 +5,14 @@ import MarketplaceDetailIcon from './MarketplaceDetailIcon.js';
 import MarketplaceProductGallery from './MarketplaceProductGallery.js';
 import MarketplacePromotionPrice from './MarketplacePromotionPrice.js';
 import MarketplaceQuantity from './MarketplaceQuantity.js';
+import MyListButton from './MyListButton.js';
+import { showToast } from './toast.js';
 import { requestCatalog, requestError } from '../catalog/api.js';
 
 export default {
-    components: { MarketplacePromotionPrice, OrderAmount, OrderIcon, MarketplaceDetailIcon, MarketplaceProductGallery, MarketplaceQuantity },
-    props: ['product', 'labels', 'amountProps', 'number', 'locale', 'inCart', 'busy', 'adding', 'added', 'fallbackArt', 'csrf', 'catalogUrl', 'error', 'notice'],
-    emits: ['add'],
+    components: { MarketplacePromotionPrice, OrderAmount, OrderIcon, MarketplaceDetailIcon, MarketplaceProductGallery, MarketplaceQuantity, MyListButton },
+    props: ['product', 'labels', 'amountProps', 'number', 'locale', 'inCart', 'busy', 'adding', 'added', 'fallbackArt', 'csrf', 'catalogUrl', 'error', 'notice', 'myList'],
+    emits: ['add', 'list'],
     setup(props, { emit }) {
         const { product, labels } = props;
         const pack = ref('each');
@@ -162,8 +164,10 @@ export default {
                 });
                 wishlisted.value = result.saved;
                 wishlistStatus.value = result.saved ? labels.wishlist_saved : labels.wishlist_removed;
+                showToast(wishlistStatus.value, { name: product.name, type: result.saved ? '' : 'removed' });
             } catch (error) {
                 wishlistError.value = requestError(error, labels);
+                showToast(wishlistError.value, { name: product.name, type: 'error' });
             } finally {
                 wishlistBusy.value = false;
             }
@@ -220,11 +224,6 @@ export default {
                                     <option v-if="product.packs.carton" value="carton">{{ labels.carton_size.replace('{count}', number(product.packs.carton)) }}</option>
                                 </select>
                             </label>
-                            <div>
-                                <p class="bmp-control-label">{{ labels.quantity }}</p>
-                                <marketplace-quantity :value="quantity" :minimum="min" :maximum="max"
-                                    :disabled="busy || max < min" :labels="labels" :name="product.name" :live="true" @update="quantity = $event" />
-                            </div>
                             <div v-if="valid" class="bmp-count">
                                 <marketplace-detail-icon name="pack" />
                                 <div><strong>{{ labels.order_quantity }}<template v-if="product.bottlesPerBox"> · {{ orderedBoxes }}</template></strong>
@@ -242,7 +241,21 @@ export default {
                     </div>
                     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
                     <p v-else-if="notice" class="sr-only" role="status">{{ notice.message }}</p>
-                    <div class="bmp-actions" :class="{ 'can-add': product.add }">
+                    <div class="bmp-actions">
+                        <div v-if="product.add || myList" class="bmp-buy">
+                            <div class="bmp-buy-row">
+                                <marketplace-quantity v-if="product.add" :value="quantity" :minimum="min" :maximum="max"
+                                    :disabled="busy || max < min" :labels="labels" :name="product.name" :live="true" @update="quantity = $event" />
+                                <button v-if="product.add" class="btn btn-primary bm-add-button" :class="{ 'is-added': added }" type="button"
+                                    :disabled="busy || !valid" :aria-busy="adding" @click="add">
+                                    <span v-if="adding" class="bm-add-spinner" aria-hidden="true"></span>
+                                    <order-icon v-else-if="added" name="check" />
+                                    <marketplace-detail-icon v-else name="cart" />
+                                    <span class="bm-add-label">{{ adding ? labels.adding : added ? labels.added : labels.add }}</span>
+                                </button>
+                                <my-list-button v-if="myList" class="bmp-outline-action" :product="product" :my-list="myList" @list="$emit('list', $event)" />
+                            </div>
+                        </div>
                         <a v-if="product.editUrl" class="btn btn-primary bmp-admin-edit" :href="product.editUrl">{{ labels.edit_product }}</a>
                         <form :action="product.quoteUrl" method="POST">
                             <input type="hidden" name="_token" :value="csrf">
@@ -252,13 +265,6 @@ export default {
                         <a class="btn btn-light bmp-outline-action" :href="catalogUrl" :aria-label="labels.browse_marketplace_catalog">
                             <marketplace-detail-icon name="catalog" />{{ labels.catalog }}
                         </a>
-                        <button v-if="product.add" class="btn btn-primary bm-add-button" :class="{ 'is-added': added }" type="button"
-                            :disabled="busy || !valid" :aria-busy="adding" @click="add">
-                            <span v-if="adding" class="bm-add-spinner" aria-hidden="true"></span>
-                            <order-icon v-else-if="added" name="check" />
-                            <marketplace-detail-icon v-else name="cart" />
-                            {{ adding ? labels.adding : added ? labels.added : labels.add }}
-                        </button>
                     </div>
                 </div>
             </div>

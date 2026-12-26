@@ -158,6 +158,7 @@ export default {
         function compareValue(field, value) {
             if (value == null || value === '') return '—';
             if (['price', 'vendor_cost'].includes(field)) return (Number(value) / 100).toFixed(2);
+            if (field === 'tags') return value.map(tag => '#' + tag).join('  ');
             if (typeof value === 'boolean') return value ? labels.yes : labels.no;
             return typeof value === 'object' ? JSON.stringify(value) : value;
         }

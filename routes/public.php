@@ -32,7 +32,9 @@ Route::post('/inquiries/{type}', [HomepageController::class, 'submit'])
     ->whereIn('type', ['contact', 'quote', 'demo', 'supplier'])
     ->middleware('throttle:6,1')
     ->name('home.inquiries');
-Route::get('/terms', [HomepageController::class, 'terms'])->name('terms');
+foreach (['terms', 'privacy-policy', 'return-policy'] as $page) {
+    Route::get('/'.$page, [HomepageController::class, 'legal'])->name($page);
+}
 Route::middleware('guest')->group(function () {
     Route::view('/login', 'auth.login')->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');

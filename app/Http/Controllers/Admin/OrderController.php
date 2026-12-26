@@ -9,6 +9,8 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\AdminOrderImport;
+use App\Services\BuyerOrderPricing;
+use App\Services\BuyerPrices;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -149,17 +151,24 @@ class OrderController extends Controller
     /** Catalogue search for the SKU cell of the import grid. */
     public function importProducts(Request $request)
     {
-        $term = trim($request->validate(['q' => 'nullable|string|max:100'])['q'] ?? '');
-
-        return response()->json(Product::visibleToCustomers()
+        $data = $request->validate([
+            'q' => 'nullable|string|max:100', 'buyer_id' => 'nullable|integer|min:1',
+            'skus' => 'nullable|array|list|max:'.BuyerOrderPricing::MAX_LINES, 'skus.*' => 'required|string|max:100',
+        ]);
+        $term = trim($data['q'] ?? '');
+        $products = Product::visibleToCustomers()
+            ->when(isset($data['skus']), fn ($products) => $products->whereIn('sku', $data['skus']))
             ->when($term !== '', fn ($products) => $products->where(fn ($match) => $match
                 ->whereLike('sku', '%'.$term.'%')->orWhereLike('name', '%'.$term.'%')))
-            ->with('galleryImages:id,product_id,path')->orderBy('sku')->limit(12)->get()
-            ->map(fn (Product $product) => [
-                'sku' => $product->sku, 'name' => $product->catalogText('name'), 'image' => $product->catalogueThumbnailUrl(),
-                'price' => number_format($product->price / 100, 2, '.', ''), 'stock' => $product->stock_quantity,
-                'vat' => (int) $product->vat_basis_points, 'minimum' => max(1, (int) $product->minimum_order),
-            ]));
+            ->with('galleryImages:id,product_id,path')->orderBy('sku')->limit(isset($data['skus']) ? BuyerOrderPricing::MAX_LINES : 12)->get();
+        // The chosen customer's Muwrid prices, so the form starts from what they would pay.
+        app(BuyerPrices::class)->apply($products, isset($data['buyer_id']) ? User::find($data['buyer_id']) : null);
+
+        return response()->json($products->map(fn (Product $product) => [
+            'sku' => $product->sku, 'name' => $product->catalogText('name'), 'image' => $product->catalogueThumbnailUrl(),
+            'price' => number_format($product->price / 100, 2, '.', ''), 'stock' => $product->stock_quantity,
+            'vat' => (int) $product->vat_basis_points, 'minimum' => max(1, (int) $product->minimum_order),
+        ]));
     }
 
     public function importReference()

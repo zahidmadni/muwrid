@@ -6,8 +6,10 @@ use App\Models\CatalogBrand;
 use App\Models\CatalogCategory;
 use App\Models\Product;
 use App\Models\ProductApprovalSetting;
+use App\Models\PromotionalOffer;
 use App\Models\User;
 use App\Services\WorkspaceService;
+use App\Services\ProductCatalogue\ProductTags;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -77,6 +79,99 @@ class BuyerMarketplaceTest extends TestCase
         $this->get('/ar/marketplace')->assertOk()->assertViewIs('dashboard.buyer-marketplace')->assertSee('dir="rtl"', false);
     }
 
+    public function test_marketplace_filters_combine_and_offer_only_choices_in_use(): void
+    {
+        $buyer = $this->buyer('buyer@example.test');
+        $category = fn (string $name, array $extra = []) => CatalogCategory::create($extra + [
+            'translations' => ['en' => ['name' => $name], 'ar' => ['name' => 'ع '.$name]], 'active' => true,
+        ]);
+        $brand = fn (string $name) => CatalogBrand::create(['translations' => ['en' => ['name' => $name]], 'active' => true]);
+        $packaging = $category('Packaging');
+        $cartons = $category('Cartons', ['parent_id' => $packaging->id]);
+        $drinks = $category('Drinks');
+        $category('Unused');
+        [$packlabs, $baja, $unused] = [$brand('Packlabs'), $brand('Baja'), $brand('Unused')];
+        $carton = $this->product('F-CARTON', ['subcategory_id' => $cartons->id, 'brand_id' => $packlabs->id]);
+        $tea = $this->product('F-TEA', ['primary_category_id' => $drinks->id, 'brand_id' => $baja->id, 'price' => 900]);
+        $coffee = $this->product('F-COFFEE', ['primary_category_id' => $drinks->id, 'brand_id' => $packlabs->id, 'stock_quantity' => 0]);
+        $this->product('F-HIDDEN', ['brand_id' => $unused->id, 'active' => false]);
+
+        $found = function (string $query) {
+            $ids = $this->getJson('/en/marketplace?'.$query)->assertOk()->json('products.*.id');
+            sort($ids);
+
+            return $ids;
+        };
+        $this->actingAs($buyer);
+        $this->assertSame([$carton->id, $tea->id, $coffee->id], $found("category_id={$packaging->id},{$drinks->id}"));
+        $this->assertSame([$carton->id, $coffee->id], $found("brand={$packlabs->id}"));
+        $this->assertSame([$carton->id, $tea->id, $coffee->id], $found("brand={$packlabs->id},{$baja->id}"));
+        $this->assertSame([$carton->id], $found("brand={$packlabs->id}&availability=stock"));
+        $this->assertSame([$tea->id], $found("category_id={$drinks->id}&brand={$packlabs->id},{$baja->id}&max=10&q=F-&sort=price_low&collection=new"));
+        $this->assertSame([$carton->id, $tea->id, $coffee->id], $found('supplier=999'));
+        $this->getJson('/en/marketplace?brand=1,x')->assertUnprocessable();
+
+        $this->get('/en/marketplace')->assertViewHas('config', function (array $config) use ($packaging, $cartons) {
+            $options = $config['filterOptions'];
+
+            return ! isset($options['suppliers']) && $options['categories']->pluck('label')->all() === ['Drinks', 'Packaging', 'Cartons']
+                && $options['categories']->last()['parent'] === (string) $packaging->id
+                && $options['categories']->last()['id'] === (string) $cartons->id
+                && $options['brands']->pluck('label')->all() === ['Baja', 'Packlabs']
+                && $options['stock'] === true;
+        });
+        ProductApprovalSetting::current()->fill(['require_stock' => true])->save();
+        $this->get('/en/marketplace')->assertViewHas('config', fn (array $config) => $config['filterOptions']['stock'] === false);
+    }
+
+    public function test_marketplace_search_finds_visible_products_by_tag(): void
+    {
+        $tag = fn (Product $product, array $names) => ProductTags::save($product, ProductTags::normalize($names));
+        $tea = $this->product('T-1');
+        $teapot = $this->product('T-2', ['price' => 5000]);
+        $hidden = $this->product('T-3', ['active' => false]);
+        $tag($tea, ['#Tea', 'قَهْوَة', 'Office Supplies']);
+        $tag($teapot, ['teapot', 'office_supplies']);
+        $tag($hidden, ['tea', 'secret']);
+        $this->actingAs($this->buyer('tags@example.test'));
+        $found = fn (string $q, string $more = '') => collect($this->getJson('/en/marketplace?q='.rawurlencode($q).$more)->assertOk()->json('products'))->pluck('id')->sort()->values()->all();
+
+        $this->assertSame([$tea->id], $found('#tea'));
+        $this->assertSame([$tea->id], $found('#TEA'));
+        $this->assertSame([$tea->id, $teapot->id], $found('tea'));
+        $this->assertSame([$teapot->id], $found('#teap'));
+        $this->assertSame([$tea->id], $found('#قهوة'));
+        $this->assertSame([$tea->id], $found('قهوة'));
+        $this->assertSame([$tea->id, $teapot->id], $found('#office supplies'));
+        $this->assertSame([$teapot->id], $found('#office_supplies', '&min=40'));
+        $this->assertSame([$tea->id], $found('#office_supplies #tea'));
+        $this->assertSame([$tea->id], $found('T-1 #office_supplies'));
+        $this->assertSame([$tea->id, $teapot->id], $found('#'));
+        $this->assertSame([], $found('#secret'));
+    }
+
+    public function test_price_filter_uses_the_promotional_price_the_buyer_sees(): void
+    {
+        $buyer = $this->buyer('buyer@example.test');
+        $outsider = $this->buyer('outsider@example.test');
+        $promoted = $this->product('PROMO', ['price' => 2000]);
+        $regular = $this->product('REGULAR', ['price' => 1700]);
+        PromotionalOffer::create([
+            'type' => 'percentage', 'translations' => ['en' => ['name' => 'Company deal']],
+            'starts_at' => now()->subHour(), 'ends_at' => now()->addDay(), 'published_at' => now(), 'enabled' => true, 'show_badge' => true,
+            'targets' => ['mode' => 'selected', 'products' => [$promoted->id], 'categories' => [], 'brands' => [], 'excluded' => []],
+            'audience' => ['mode' => 'companies', 'companies' => [$buyer->company_id], 'groups' => []],
+            'rules' => ['value' => 2500, 'stack' => false, 'exclude_promoted' => false], 'priority' => 0,
+        ]);
+
+        $this->actingAs($buyer)->getJson('/en/marketplace?max=16')->assertJsonPath('pagination.total', 1)
+            ->assertJsonPath('products.0.id', $promoted->id)->assertJsonPath('products.0.price', 1500);
+        $this->getJson('/en/marketplace?min=16')->assertJsonPath('pagination.total', 1)->assertJsonPath('products.0.id', $regular->id);
+        $this->getJson('/en/marketplace?min=15&max=17')->assertJsonPath('pagination.total', 2);
+        $this->actingAs($outsider)->getJson('/en/marketplace?max=16')->assertJsonPath('pagination.total', 0);
+        $this->getJson('/en/marketplace?min=18')->assertJsonPath('products.0.id', $promoted->id);
+    }
+
     public function test_product_details_return_catalog_packaging_and_cart_checks_stale_values(): void
     {
         $buyer = $this->buyer('buyer@example.test');
@@ -123,6 +218,46 @@ class BuyerMarketplaceTest extends TestCase
         $this->actingAs($second)->get($url)->assertViewHas('config', fn (array $config) => $config['product']['wishlisted'] === false);
         $this->actingAs($first)->putJson($url.'/wishlist', ['saved' => false])->assertOk()->assertJsonPath('saved', false);
         $this->assertDatabaseCount('buyer_product_wishlist', 0);
+    }
+
+    public function test_my_list_keeps_each_buyers_products_and_shows_their_page(): void
+    {
+        $first = $this->buyer('first@example.test');
+        $second = $this->buyer('second@example.test');
+        $product = $this->product('LIST-01', ['barcode' => '6280001']);
+        $other = $this->product('LIST-02');
+        $hidden = $this->product('LIST-HIDDEN', ['active' => false]);
+
+        $this->actingAs($first)->putJson('/en/my-list/'.$product->id)->assertOk()->assertJsonPath('listed', true);
+        $this->putJson('/en/my-list/'.$product->id)->assertOk();
+        $this->travel(1)->minutes();
+        $this->putJson('/en/my-list/'.$other->id)->assertOk();
+        $this->putJson('/en/my-list/'.$hidden->id)->assertNotFound();
+        $this->assertDatabaseCount('buyer_list_items', 2);
+        $this->assertDatabaseCount('buyer_product_wishlist', 0);
+
+        $this->get('/en/marketplace')->assertSee('/en/my-list')
+            ->assertViewHas('config', fn (array $config) => $config['myList']['ids']->sort()->values()->all() === [$product->id, $other->id]);
+        $this->get('/en/my-list')->assertOk()->assertSee('My List')->assertViewHas('config', function (array $config) use ($product, $other) {
+            $rows = $config['listPage']['rows'];
+
+            return array_column($rows, 'id') === [$other->id, $product->id] && $rows[1]['barcode'] === '6280001'
+                && $rows[1]['price'] === 1500 && ! array_intersect(['supplier', 'vendor_cost'], array_keys($rows[1]));
+        });
+        $this->get('/ar/my-list')->assertOk()->assertSee('قائمتي');
+
+        $other->update(['active' => false]);
+        $this->get('/en/my-list')->assertViewHas('config', fn (array $config) => array_column($config['listPage']['rows'], 'id') === [$product->id]);
+
+        $this->actingAs($second)->deleteJson('/en/my-list', ['ids' => [$product->id]])->assertOk();
+        $this->get('/en/my-list')->assertViewHas('config', fn (array $config) => $config['listPage']['rows'] === []);
+        $this->assertDatabaseCount('buyer_list_items', 2);
+        $this->actingAs($first)->deleteJson('/en/my-list', ['ids' => [$product->id, $other->id]])->assertOk()->assertJsonPath('listed', false);
+        $this->assertDatabaseCount('buyer_list_items', 0);
+
+        $viewer = $this->buyer('viewer@example.test', 'Viewer');
+        $this->actingAs($viewer)->get('/en/my-list')->assertNotFound();
+        $this->get('/en/marketplace')->assertOk()->assertDontSee('/en/my-list');
     }
 
     public function test_buyer_ajax_cart_reuses_session_quantities_prices_and_checkout(): void

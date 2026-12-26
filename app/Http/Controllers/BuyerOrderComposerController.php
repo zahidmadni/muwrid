@@ -6,8 +6,10 @@ use App\Models\BuyerOrderDraft;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\BuyerOrderPricing;
+use App\Services\BuyerPrices;
 use App\Services\ProductCatalogue\CatalogueTotals;
 use App\Services\ProductCatalogue\CatalogueWorkbook;
+use App\Services\WorkspaceService;
 use Illuminate\Database\Eloquent\Builder;
 use App\Models\Order;
 use Illuminate\Http\Request;
@@ -60,7 +62,7 @@ class BuyerOrderComposerController extends Controller
 
     public function products(Request $request)
     {
-        $this->buyer($request);
+        $buyer = $this->buyer($request);
         $data = $this->validated($request, ['q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1|max:10000'], 'invalid_search');
         $term = $data['q'] ?? '';
         $products = Product::visibleToCustomers()->with('catalogUnit:id,translations')
@@ -70,6 +72,7 @@ class BuyerOrderComposerController extends Controller
                 ->orWhereHas('primaryCategory', fn (Builder $category) => $category->matchingCatalogText($term))
                 ->orWhereHas('subcategory', fn (Builder $category) => $category->matchingCatalogText($term))))
             ->orderByCatalogName()->simplePaginate(12);
+        app(BuyerPrices::class)->apply($products->getCollection(), $buyer);
         $requiresStock = CatalogueTotals::requiresStock();
 
         return $this->json([
@@ -186,7 +189,7 @@ class BuyerOrderComposerController extends Controller
 
     private function buyer(Request $request): User
     {
-        abort_unless($request->user()->hasRole('Buyer'), 403);
+        abort_unless($request->user()->hasRole(WorkspaceService::BUYER_PAGE_ROLES), 403);
 
         return $request->user();
     }

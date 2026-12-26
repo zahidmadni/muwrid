@@ -51,9 +51,10 @@ class HomepageController extends Controller
         return view('public.'.$page, $content + ['quoteCategories' => $this->selectedCategories($request, $content)]);
     }
 
-    public function terms(HomepageContent $homepage): View
+    /** Terms, privacy and return policy share one view. The route name is the language file. */
+    public function legal(Request $request, HomepageContent $homepage): View
     {
-        return view('terms', $homepage->get());
+        return view('terms', $homepage->get() + ['document' => $request->route()->getName()]);
     }
 
     public function help(Request $request, HomepageContent $homepage, HelpContent $helpContent): View|JsonResponse

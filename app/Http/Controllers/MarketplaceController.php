@@ -4,18 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Services\BuyerMarketplace;
+use App\Services\BuyerList;
+use App\Services\BuyerPrices;
 use App\Services\ProductCatalogue\CatalogueTotals;
+use App\Services\ProductCatalogue\ProductTags;
+use App\Services\WorkspaceService;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class MarketplaceController extends Controller
 {
-    public function __construct(private readonly BuyerMarketplace $marketplace) {}
+    public function __construct(private readonly BuyerMarketplace $marketplace, private readonly BuyerPrices $buyerPrices) {}
 
     public function index(Request $request)
     {
-        if ($request->user()->hasRole('Buyer')) {
+        if ($request->user()->hasRole(WorkspaceService::BUYER_PAGE_ROLES)) {
             try {
                 $listing = $this->marketplace->listing($request);
             } catch (ValidationException $exception) {
@@ -30,23 +34,27 @@ class MarketplaceController extends Controller
             }
             return $this->buyerPage($request, [
                 'initial' => $listing,
+                'filterOptions' => $this->marketplace->filterOptions(),
             ])->header('Vary', 'Accept');
         }
 
         $query = Product::visibleToCustomers();
         if ($request->filled('q')) {
-            $query->matchingCatalogText($request->string('q')->limit(200)->toString());
+            ProductTags::search($query, $request->string('q')->limit(200)->toString(), fn ($products, string $term) => $products->matchingCatalogText($term));
         }
         if ($request->filled('category')) {
             $query->where('category', $request->string('category'));
         }
 
-        return view('dashboard.marketplace', ['products' => $query->paginate(9)->withQueryString(), 'categories' => Product::visibleToCustomers()->distinct()->pluck('category')]);
+        $products = $query->paginate(9)->withQueryString();
+        $this->buyerPrices->apply($products->getCollection(), $request->user());
+
+        return view('dashboard.marketplace', ['products' => $products, 'categories' => Product::visibleToCustomers()->distinct()->pluck('category')]);
     }
 
     public function show(Request $request, int $product)
     {
-        abort_unless($request->user()->hasRole('Buyer'), 404);
+        abort_unless($request->user()->hasRole(WorkspaceService::BUYER_PAGE_ROLES), 404);
 
         $page = $this->marketplace->details($product, $request->user()->can('place orders'), $request->user());
         $page['product']['wishlisted'] = DB::table('buyer_product_wishlist')->where($this->wishlistKey($request, $product))->exists();
@@ -57,7 +65,7 @@ class MarketplaceController extends Controller
 
     public function saveWishlist(Request $request, int $product)
     {
-        abort_unless($request->user()->hasRole('Buyer'), 404);
+        abort_unless($request->user()->hasRole(WorkspaceService::BUYER_PAGE_ROLES), 404);
         Product::visibleToCustomers()->findOrFail($product);
         $request->validate(['saved' => 'required|boolean']);
         $saved = $request->boolean('saved');
@@ -82,25 +90,15 @@ class MarketplaceController extends Controller
 
     private function buyerPage(Request $request, array $page)
     {
-        $canBuy = $request->user()->can('place orders');
-
-        return response()->view('dashboard.buyer-marketplace', ['config' => $page + [
-            'labels' => __('buyer-marketplace'),
-            'art' => $this->marketplace->fallbackArt(),
-            'cart' => $canBuy ? $this->marketplace->cart($request->session()->get('cart', []), $request->user()) : null,
-            'canBuy' => $canBuy,
-            'url' => route('marketplace'),
-            'cartUrl' => $canBuy ? route('cart') : null,
-            'cartRemoveUrl' => $canBuy ? route('cart.remove-items') : null,
-            'csrf' => csrf_token(),
-            'currency' => asset('images/saudi-riyal.svg'),
-            'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA',
+        return response()->view('dashboard.buyer-marketplace', ['config' => $page + $this->marketplace->pageConfig($request) + [
+            'myList' => app(BuyerList::class)->config($request->user()),
         ]])->header('Cache-Control', 'private, no-store');
     }
 
     public function add(Request $request, Product $product)
     {
         $product = Product::visibleToCustomers()->findOrFail($product->id);
+        $this->buyerPrices->apply([$product], $request->user());
         $data = $request->validate(['quantity' => 'required|integer|min:1|max:1000000']);
         $added = (int) $data['quantity'];
         if ($this->buyerJson($request) && $request->has('pack')) {
@@ -141,6 +139,7 @@ class MarketplaceController extends Controller
             return $this->privateJson($this->marketplace->cart($cart, $request->user()))->header('Vary', 'Accept');
         }
         $products = Product::visibleToCustomers()->whereIn('id', array_keys($cart))->get();
+        $this->buyerPrices->apply($products, $request->user());
         $quote = $this->marketplace->cart($cart, $request->user());
         $lines = collect($quote['lines'])->keyBy('id');
         $fingerprint = $quote['fingerprint'];
@@ -191,7 +190,7 @@ class MarketplaceController extends Controller
 
     private function buyerJson(Request $request): bool
     {
-        return $request->expectsJson() && $request->user()->hasRole('Buyer');
+        return $request->expectsJson() && $request->user()->hasRole(WorkspaceService::BUYER_PAGE_ROLES);
     }
 
     private function privateJson(array $data)

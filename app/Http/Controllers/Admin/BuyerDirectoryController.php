@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdminAction;
-use App\Models\BuyerRegistrationVerification;
 use App\Models\Company;
 use App\Models\Order;
+use App\Models\PricingPlan;
 use App\Models\User;
 use App\Services\BuyerRegistrationOtp;
 use App\Services\PlatformAccess;
+use App\Support\TemporaryPassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\ForeignKeyConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -28,12 +30,18 @@ final class BuyerDirectoryController extends Controller
         'registered' => 'users.created_at', 'orders' => 'orders_count', 'spend' => 'total_spend',
     ];
 
+    private const ACTIVITY = [
+        'created' => ['user.created'], 'updated' => ['user.updated', 'user.verification_resent'], 'password' => ['user.password_changed', 'user.password_reset', 'user.temporary_password_viewed'],
+        'subscription' => ['subscription.updated', 'subscription.renewed', 'subscription.plan_changed', 'subscription.portal_opened'],
+        'price' => ['user.price_changed'], 'deleted' => ['user.deleted'],
+    ];
+
     public function index(Request $request)
     {
         $filters = $this->filters($request);
         if (! $request->expectsJson()) {
             return response()->view('admin.users.buyer-directory', ['config' => [
-                'url' => route('admin.buyers.index'), 'csrf' => csrf_token(), 'filters' => $filters,
+                'url' => route('admin.buyers.index'), 'createUrl' => route('admin.buyers.create'), 'activityUrl' => route('admin.buyers.activity'), 'csrf' => csrf_token(), 'filters' => $filters,
                 'labels' => __('buyer-directory'), 'locale' => app()->isLocale('ar') ? 'ar-SA' : 'en-SA', 'timezone' => config('app.timezone'),
                 'companies' => Company::whereIn('id', $this->buyers()->select('company_id'))->orderBy('name')->orderBy('id')->get(['id', 'name']),
             ]])->header('Cache-Control', 'private, no-store');
@@ -47,6 +55,48 @@ final class BuyerDirectoryController extends Controller
 
         return response()->json(['buyers' => $buyers, 'counts' => array_map('intval', $counts->getAttributes())])
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Who did what to customer accounts, newest first. Package entries follow the subscription permissions. */
+    public function activity(Request $request)
+    {
+        $filters = $request->validate([
+            'type' => ['nullable', Rule::in(array_keys(self::ACTIVITY))],
+            'buyer' => 'nullable|integer|min:1', 'q' => 'nullable|string|max:120',
+        ]);
+        $users = (new User)->getMorphClass();
+        $companies = (new Company)->getMorphClass();
+        $customers = $this->buyers()
+            ->when($filters['buyer'] ?? null, fn (Builder $query, $id) => $query->whereKey($id))
+            ->when($filters['q'] ?? null, function (Builder $query, string $term) {
+                $like = '%'.$term.'%';
+                $query->where(fn (Builder $search) => $search->whereLike('users.name', $like)->orWhereLike('users.email', $like)
+                    ->orWhereHas('company', fn (Builder $company) => $company->whereLike('name', $like)));
+            });
+        $entries = AdminAction::query()
+            ->where(function (Builder $query) use ($request, $customers, $filters, $users, $companies) {
+                $query->where(fn (Builder $entry) => $entry->where('subject_type', $users)->where('action', 'like', 'user.%')
+                    ->whereIn('subject_id', (clone $customers)->select('users.id')));
+                if (empty($filters['buyer'])) {
+                    // Deleted customers no longer have an account to match, only what the entry kept.
+                    $query->orWhere(fn (Builder $entry) => $entry->where('subject_type', $users)->where('action', 'user.deleted')
+                        ->whereNotNull('changes->customer')
+                        ->when($filters['q'] ?? null, fn (Builder $deleted, string $term) => $deleted->where(fn (Builder $search) => $search
+                            ->whereLike('changes->customer', '%'.$term.'%')->orWhereLike('changes->company', '%'.$term.'%'))));
+                }
+                if ($request->user()->can('view-platform-subscriptions')) {
+                    $query->orWhere(fn (Builder $entry) => $entry->where('subject_type', $companies)->where('action', 'like', 'subscription.%')
+                        ->whereIn('subject_id', (clone $customers)->select('users.company_id')));
+                }
+            })
+            ->when($filters['type'] ?? null, fn (Builder $query, string $type) => $query->whereIn('action', self::ACTIVITY[$type]))
+            ->with(['actor:id,name', 'subject'])->latest('id')->paginate(25)->withQueryString();
+
+        return response()->view('admin.users.buyer-activity', [
+            'entries' => $entries, 'filters' => $filters, 'types' => array_keys(self::ACTIVITY), 'packages' => PricingPlan::packages(),
+            'showPackages' => $request->user()->can('view-platform-subscriptions'),
+            'buyer' => isset($filters['buyer']) ? $this->buyers()->findOrFail($filters['buyer']) : null,
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function export(Request $request)
@@ -73,30 +123,66 @@ final class BuyerDirectoryController extends Controller
         }, 'mawrid-buyers.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
 
+    /** The email is the sign-in name, so staff see it but cannot change it here. */
     public function update(Request $request, int $buyer)
     {
         $fields = $request->validate([
             'name' => 'required|string|max:100',
-            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($buyer)],
             'mobile' => 'nullable|string|max:32', 'address' => 'nullable|string|max:2000',
+            'company' => 'sometimes|required|string|max:150',
         ]);
-        DB::transaction(function () use ($request, $buyer, $fields) {
+        $changed = DB::transaction(function () use ($request, $buyer, $fields) {
             $user = $this->buyers()->lockForUpdate()->findOrFail($buyer);
             abort_if($user->id === $request->user()->id || $user->canAccessPlatform(), 403);
-            $before = $user->only(array_keys($fields));
-            $user->fill($fields);
-            if ($user->isDirty('email') && $user->registration_verification_required) {
-                $user->email_verified_at = null;
-                BuyerRegistrationVerification::where('user_id', $user->id)->delete();
-                $this->revokeSessions($user);
+            $current = $user->only(['name', 'mobile', 'address']) + ['company' => $user->company->name];
+            // Browsers send line breaks as CRLF and empty fields as null; neither is an edit.
+            $text = fn (?string $value) => str_replace("\r\n", "\n", (string) $value);
+            $after = array_filter($fields, fn (?string $value, string $field) => $text($value) !== $text($current[$field]), ARRAY_FILTER_USE_BOTH);
+            if ($after === []) {
+                return false;
             }
-            $user->save();
-            AdminAction::record('user.updated', $user, 'Updated buyer details.', [
-                'before' => $before, 'after' => $user->only(array_keys($fields)),
-            ]);
+            $user->update(Arr::except($after, 'company'));
+            if (isset($after['company'])) {
+                $user->company->update(['name' => $after['company']]);
+            }
+            AdminAction::record('user.updated', $user, 'Updated buyer details.', ['before' => Arr::only($current, array_keys($after)), 'after' => $after]);
+
+            return true;
         }, 3);
 
-        return response()->noContent();
+        $message = __($changed ? 'buyer-directory.saved' : 'buyer-directory.no_changes');
+
+        return $request->expectsJson() ? response()->json(['message' => $message])
+            : to_route('admin.buyers.show', $buyer)->with('success', $message);
+    }
+
+    /** Gives the customer a new temporary password, which signs them out everywhere. */
+    public function resetPassword(Request $request, int $buyer)
+    {
+        $password = DB::transaction(function () use ($request, $buyer) {
+            $user = $this->buyers()->lockForUpdate()->findOrFail($buyer);
+            abort_if($user->id === $request->user()->id || $user->canAccessPlatform(), 403);
+            $password = TemporaryPassword::generate();
+            $user->forceFill(['password' => $password, 'temporary_password' => $password, 'password_change_required' => true]);
+            $this->revokeSessions($user);
+            $user->save();
+            AdminAction::record('user.password_reset', $user, 'Reset the password to a temporary one.');
+
+            return $password;
+        }, 3);
+
+        return response()->json(['password' => $password])->header('Cache-Control', 'private, no-store');
+    }
+
+    /** The password staff gave the customer, available only until the customer replaces it. */
+    public function temporaryPassword(Request $request, int $buyer)
+    {
+        $user = $this->buyers()->findOrFail($buyer);
+        abort_if($user->id === $request->user()->id || $user->canAccessPlatform(), 403);
+        abort_unless($user->hasTemporaryPassword(), 404, __('buyer-directory.temporary_password_used'));
+        AdminAction::record('user.temporary_password_viewed', $user, 'Viewed the temporary password.');
+
+        return response()->json(['password' => $user->temporary_password])->header('Cache-Control', 'private, no-store');
     }
 
     public function statusUpdates(Request $request)
@@ -159,7 +245,7 @@ final class BuyerDirectoryController extends Controller
                     throw ValidationException::withMessages(['ids' => __('buyer-directory.history_protected')]);
                 }
                 foreach ($rows as $buyer) {
-                    AdminAction::record('user.deleted', $buyer, 'Deleted buyer account.');
+                    AdminAction::record('user.deleted', $buyer, 'Deleted buyer account.', ['customer' => $buyer->email, 'company' => $buyer->company?->name]);
                     foreach (['model_has_roles', 'model_has_permissions'] as $table) {
                         DB::table($table)->where('model_type', $buyer->getMorphClass())->where('model_id', $buyer->id)->delete();
                     }

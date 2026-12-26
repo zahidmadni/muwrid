@@ -1,6 +1,6 @@
 @php
     $company = $member->company;
-    $plan = config('subscriptions.plans')[$company->plan]['name'] ?? $company->plan;
+    $plan = \App\Models\PricingPlan::packages()[$company->plan]['name'] ?? $company->plan;
     $role = $member->assignedRoles->firstWhere('company_id', $company->id);
     $hasManualAccess = $company->access_granted_until?->isFuture() && !$company->is_suspended;
     $scopedStatus = match (true) {
@@ -21,16 +21,18 @@
     <section class="buyer-account-grid" aria-label="{{ __('buyers.contact_details') }}">
         <section class="buyer-contact-card" aria-label="{{ __('buyers.contact_details') }}">
             <div class="buyer-contact-topline">
-                <div class="buyer-contact-identity">
+                <div class="buyer-contact-identity" data-customer-live="identity">
                     <span class="buyer-mark" aria-hidden="true"><x-user-avatar :user="$member"/></span>
                     <span class="buyer-name">
                         <strong>{{ $member->name }}</strong>
                         <small>{{ __('buyers.member_since', ['date' => $member->created_at?->translatedFormat('F Y') ?? '—']) }}</small>
                     </span>
                 </div>
-                <a class="buyer-contact-action" href="mailto:{{ $member->email }}" aria-label="{{ __('dashboard.email_address') }}"><x-icon name="mail" size="20"/></a>
+                @if($canManage)
+                    <button type="button" class="buyer-manage-button" data-dialog-open="customer-manage" aria-label="{{ __('buyer-directory.manage') }}" title="{{ __('buyer-directory.manage') }}"><x-icon name="pencil" size="22"/></button>
+                @endif
             </div>
-            <div class="buyer-contact-bottomline">
+            <div class="buyer-contact-bottomline" data-customer-live="contact">
                 <div class="buyer-contact-primary">
                     <a class="buyer-contact-email" href="mailto:{{ $member->email }}" title="{{ $member->email }}"><x-icon name="mail" size="18"/><bdi>{{ $member->email }}</bdi></a>
                     <span class="buyer-contact-compact buyer-contact-address" title="{{ $member->address ?: __('buyers.no_address') }}"><x-icon name="pin" size="19"/>{{ $member->address ?: __('buyers.no_address') }}</span>
@@ -111,6 +113,27 @@
     </section>
 
     <aside class="buyer-rail">
+        <section class="buyer-surface buyer-list" id="buyer-my-list">
+            <header class="buyer-surface-header">
+                <h2><a href="{{ route('admin.buyers.my-list', $member->id) }}">{{ __('my-list.title') }}</a></h2>
+                <span class="buyer-list-count"><x-localized-number :value="$myList['total']"/></span>
+            </header>
+            @forelse($myList['products'] as $product)
+                <div class="buyer-list-entry">
+                    <span class="buyer-product-art">
+                        @if($image = $product->catalogueThumbnailUrl())
+                            <img src="{{ $image }}" alt="" loading="lazy" decoding="async">
+                        @else
+                            <x-product-art :type="$product->illustration"/>
+                        @endif
+                    </span>
+                    <span class="buyer-list-name"><strong><bdi>{{ $product->catalogText('name') }}</bdi></strong><small><bdi>{{ $product->sku }}</bdi></small></span>
+                    <x-riyal-amount :amount="$product->price / 100" :decimals="2"/>
+                </div>
+            @empty
+                <p class="buyer-rfq-empty">{{ __('buyer-prices.empty') }}</p>
+            @endforelse
+        </section>
         <section class="buyer-surface buyer-rfqs" id="buyer-rfqs">
             <header class="buyer-surface-header">
                 <div><h2>{{ __('buyers.open_rfqs') }}</h2><p>{{ __('buyers.rfqs_by_email') }}</p></div>

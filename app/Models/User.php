@@ -17,11 +17,28 @@ class User extends Authenticatable
 
     protected $fillable = ['name', 'email', 'password', 'company_id', 'mobile', 'address'];
 
-    protected $hidden = ['password', 'remember_token', 'catalogue_preferences'];
+    protected $hidden = ['password', 'temporary_password', 'remember_token', 'catalogue_preferences'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'registration_verification_required' => 'boolean', 'password' => 'hashed', 'is_active' => 'boolean', 'catalogue_preferences' => 'array'];
+        return ['email_verified_at' => 'datetime', 'registration_verification_required' => 'boolean', 'password_change_required' => 'boolean', 'password' => 'hashed', 'temporary_password' => 'encrypted', 'is_active' => 'boolean', 'catalogue_preferences' => 'array'];
+    }
+
+    protected static function booted(): void
+    {
+        // The readable copy never outlives the temporary password it belongs to.
+        static::saving(function (User $user) {
+            if ($user->hasTemporaryPassword()
+                && (! $user->password_change_required || ($user->isDirty('password') && ! $user->isDirty('temporary_password')))) {
+                $user->temporary_password = null;
+            }
+        });
+    }
+
+    /** True while staff can still look up the password they gave this customer. */
+    public function hasTemporaryPassword(): bool
+    {
+        return isset($this->attributes['temporary_password']);
     }
 
     public function needsRegistrationVerification(): bool

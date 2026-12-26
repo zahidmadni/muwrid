@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdminAction;
 use App\Models\User;
 use App\Services\BuyerRegistrationOtp;
 use App\Services\WorkspaceService;
@@ -67,7 +68,11 @@ class AuthController extends Controller
     {
         $data = $request->validate(['token' => 'required', 'email' => 'required|email', 'password' => ['required', 'confirmed', PasswordRule::min(8)->mixedCase()->numbers()]]);
         $status = Password::reset($data, function (User $user, string $password) {
-            $user->forceFill(['password' => Hash::make($password), 'remember_token' => Str::random(60)])->save();
+            $temporary = $user->password_change_required;
+            $user->forceFill(['password' => Hash::make($password), 'remember_token' => Str::random(60), 'password_change_required' => false])->save();
+            if ($temporary) {
+                AdminAction::record('user.password_changed', $user, 'Replaced the temporary password.');
+            }
             event(new PasswordReset($user));
         });
 

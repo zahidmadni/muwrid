@@ -11,6 +11,7 @@
         @php($buyerMenu = [
             ['grid', 'Dashboard', 'workspace.overview', 'view dashboard'],
             ['bag', 'Marketplace', 'marketplace', 'browse marketplace'],
+            ['bookmark', 'My List', 'my-list', 'browse marketplace'],
             ['box', 'Orders', 'orders', 'view dashboard'],
             ['file', 'RFQ', null, null],
             ['file', 'Quotations', null, null],
@@ -27,6 +28,33 @@
 
         @foreach ($buyerMenu as [$icon, $label, $destination, $permission])
             @continue($permission && auth()->user()->cannot($permission))
+            @continue($destination === 'my-list' && ! auth()->user()->hasRole(\App\Services\WorkspaceService::BUYER_PAGE_ROLES))
+
+            @if ($destination === 'settings' && auth()->user()->canAny(['manage team', 'manage roles']))
+                @php($companyOpen = request()->routeIs('settings', 'settings.*', 'team', 'team.*', 'roles', 'roles.*'))
+                <div>
+                    <button type="button" @class(['nav-link', 'admin-nav-toggle', 'active' => $companyOpen]) data-nav-disclosure aria-controls="company-subnav" aria-expanded="{{ $companyOpen ? 'true' : 'false' }}">
+                        <x-icon :name="$icon" />
+                        <span>{{ __('dashboard.company_management') }}</span>
+                        <x-icon class="admin-nav-chevron" name="chevron" size="15" />
+                    </button>
+                    <div class="admin-subnav-panel" id="company-subnav" @unless ($companyOpen) inert @endunless>
+                        <div class="admin-subnav-clip">
+                            <div class="admin-subnav" aria-label="{{ __('dashboard.company_management') }}">
+                                @foreach ([['team', 'users', 'team_members', 'manage team'], ['roles', 'shield', 'roles_permissions', 'manage roles'], ['settings', 'settings', 'settings', null]] as [$childRoute, $childIcon, $childLabel, $childPermission])
+                                    @continue($childPermission && auth()->user()->cannot($childPermission))
+                                    @php($childActive = request()->routeIs($childRoute, $childRoute.'.*'))
+                                    <a href="{{ route($childRoute) }}" @class(['admin-subnav-link', 'active' => $childActive]) @if ($childActive) aria-current="page" @endif>
+                                        <x-icon :name="$childIcon" size="15" />
+                                        <span>{{ __('dashboard.'.$childLabel) }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @continue
+            @endif
 
             @if ($destination)
                 @php($navUrl = $destination === 'help' ? route('help', ['siteLocale' => app()->getLocale()]) : route($destination))

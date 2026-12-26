@@ -50,6 +50,22 @@ class WorkspaceTest extends TestCase
         return $user->company->orders()->create(['user_id' => $user->id, 'number' => 'TEST-'.uniqid(), 'status' => 'pending', 'department' => 'Operations', 'delivery_address' => 'Riyadh', 'subtotal' => 10000, 'tax' => 1500, 'total' => 11500]);
     }
 
+    public function test_company_owner_gets_the_buyer_sidebar_with_translated_team_links(): void
+    {
+        $owner = $this->owner();
+
+        foreach (['en' => 'Team members', 'ar' => 'أعضاء الفريق'] as $locale => $label) {
+            $this->actingAs($owner)->get("/$locale/team")->assertOk()
+                ->assertSee('buyer-sidebar')->assertSee('aria-controls="company-subnav" aria-expanded="true"', false)
+                ->assertSee('<span>'.$label.'</span>', false)
+                ->assertSee("/$locale/roles")->assertSee("/$locale/settings")
+                ->assertDontSee(':count');
+        }
+
+        $this->actingAs($this->member($owner))->get('/en/workspace-overview')->assertOk()
+            ->assertDontSee('company-subnav')->assertDontSee('/en/team')->assertDontSee(':count');
+    }
+
     public function test_buyer_sidebar_uses_the_shared_account_controls_and_buyer_navigation(): void
     {
         $buyer = $this->member($this->owner());

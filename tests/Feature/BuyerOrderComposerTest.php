@@ -97,6 +97,32 @@ class BuyerOrderComposerTest extends TestCase
         $this->assertSame('approved', $order->fresh()->status);
     }
 
+    public function test_company_owner_uses_the_buyer_pages_and_can_still_approve(): void
+    {
+        $owner = $this->account('owner@example.test', 'Owner');
+        $product = $this->product();
+        $this->actingAs($owner);
+
+        foreach (['en', 'ar'] as $locale) {
+            $this->get('/'.$locale.'/marketplace')->assertOk()->assertViewIs('dashboard.buyer-marketplace');
+            $this->get('/'.$locale.'/marketplace/products/'.$product->id)->assertOk()->assertViewIs('dashboard.buyer-marketplace');
+            $this->get('/'.$locale.'/orders')->assertOk()->assertViewIs('dashboard.buyer-orders')
+                ->assertViewHas('config', fn (array $config) => $config['newOrderUrl'] === route('buyer.orders.create'));
+            $this->get('/'.$locale.'/orders/create')->assertOk()->assertViewIs('dashboard.buyer-order-create');
+        }
+        $this->postJson('/en/cart/'.$product->id, ['quantity' => 2])->assertOk();
+        $this->putJson('/en/marketplace/products/'.$product->id.'/wishlist', ['saved' => true])->assertOk()->assertJsonPath('saved', true);
+
+        $data = $this->orderData($product);
+        $quote = $this->postJson(self::URL.'/quote', ['lines' => $data['lines']])->assertOk();
+        $this->postJson(self::URL, $data + ['fingerprint' => $quote->json('fingerprint')])->assertOk();
+        $order = Order::sole();
+        $this->get('/en/orders/'.$order->id)->assertOk()->assertViewIs('dashboard.buyer-order-details')
+            ->assertViewHas('config', fn (array $config) => $config['review']['url'] === route('orders.update', $order));
+        $this->patch('/en/orders/'.$order->id, ['status' => 'approved'])->assertSessionHas('success');
+        $this->assertSame('approved', $order->fresh()->status);
+    }
+
     public function test_page_uses_the_admin_layout_without_buyer_picker_and_ignores_admin_only_fields(): void
     {
         $buyer = $this->account('buyer@example.test');
@@ -144,8 +170,8 @@ class BuyerOrderComposerTest extends TestCase
     {
         $this->getJson(self::URL.'/reference')->assertUnauthorized();
         $buyer = $this->account('buyer@example.test');
-        $owner = $this->account('owner@example.test', 'Owner');
-        $this->actingAs($owner)->getJson(self::URL.'/reference')->assertForbidden();
+        $manager = $this->account('manager@example.test', 'Manager');
+        $this->actingAs($manager)->getJson(self::URL.'/reference')->assertForbidden();
 
         $this->actingAs($buyer)->get(self::URL)->assertOk()
             ->assertViewHas('config', fn (array $config) => $config['urls']['reference'] === route('buyer.orders.reference'));
@@ -172,8 +198,8 @@ class BuyerOrderComposerTest extends TestCase
         $this->excel([['HIDDEN', 4]])->assertUnprocessable();
         $this->excel([['SUP-01', '2.5']])->assertUnprocessable();
 
-        $owner = $this->account('owner@example.test', 'Owner');
-        $this->actingAs($owner)->get(self::URL)->assertForbidden();
+        $manager = $this->account('manager@example.test', 'Manager');
+        $this->actingAs($manager)->get(self::URL)->assertForbidden();
         $this->postJson(self::URL.'/quote', ['lines' => []])->assertForbidden();
     }
 

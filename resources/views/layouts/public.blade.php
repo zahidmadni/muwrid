@@ -122,8 +122,8 @@
             <span>{{ __('site.value1_mawrid', ['value1' => date('Y')]) }}</span>
             <nav aria-label="{{ __('site.ui_footer_legal_information') }}">
                 <a href="{{ route('terms') }}">{{ __('site.terms_conditions') }}</a>
-                @if($settings['privacy_url'])<a href="{{ $settings['privacy_url'] }}">{{ __('site.privacy_policy') }}</a>@endif
-                @if($settings['returns_url'])<a href="{{ $settings['returns_url'] }}">{{ __('site.return_refund_policy') }}</a>@endif
+                <a href="{{ $settings['privacy_url'] ?: route('privacy-policy') }}">{{ __('site.privacy_policy') }}</a>
+                <a href="{{ $settings['returns_url'] ?: route('return-policy') }}">{{ __('site.return_refund_policy') }}</a>
             </nav>
         </div>
     </div>

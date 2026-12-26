@@ -7,6 +7,7 @@ use App\Models\CatalogCategory;
 use App\Models\CatalogUnit;
 use App\Models\Product;
 use App\Models\ProductApprovalSetting;
+use App\Models\ProductAuditEntry;
 use App\Models\ProductChangeRequest;
 use App\Models\ProductImportBatch;
 use App\Models\User;
@@ -316,6 +317,27 @@ class ProductCatalogueWorkflowTest extends TestCase
         $record = Product::findOrFail($product['id']);
         $totals = \App\Services\ProductCatalogue\CatalogueTotals::calculate([$record], [$record->id => 1]);
         $this->assertSame(['subtotal' => 4000, 'tax' => 600, 'total' => 4600], $totals);
+    }
+
+    public function test_admin_tags_are_shared_normalized_and_only_logged_when_changed(): void
+    {
+        $this->actingAs($this->admin());
+        $url = self::ADMIN.'/products';
+        $id = $this->postJson($url, $this->complete(['tags' => ['#Coffee', 'coffee ', 'Office Chair', 'قهوة']]))
+            ->assertCreated()->assertJsonPath('tags', ['coffee', 'office_chair', 'قهوة'])->json('id');
+        $other = $this->postJson($url, $this->complete(['vendor_sku' => '00002', 'tags' => ['COFFEE']]))->assertCreated()->json('id');
+        $this->assertDatabaseCount('tags', 3);
+        $log = fn () => ProductAuditEntry::where(['product_id' => $id, 'field' => 'tags', 'action' => 'updated'])->count();
+
+        $this->putJson("$url/$id", ['tags' => ['قهوة', 'Office_Chair', '#coffee']])->assertOk();
+        $this->assertSame(0, $log());
+        $this->putJson("$url/$id", ['name_en' => 'Renamed'])->assertOk()->assertJsonCount(3, 'tags');
+        $this->putJson("$url/$id", ['tags' => []])->assertOk()->assertJsonPath('tags', null);
+        $this->assertSame(1, $log());
+        $this->getJson(self::ADMIN.'/options')->assertOk()->assertJsonPath('tags', ['coffee']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.id', $other)->assertJsonPath('data.0.tags', ['coffee']);
+        $this->putJson("$url/$id", ['tags' => array_map(fn ($i) => "t$i", range(1, 21))])->assertJsonValidationErrors('tags');
+        $this->putJson("$url/$id", ['tags' => [str_repeat('a', 51)]])->assertJsonValidationErrors('tags.0');
     }
 
     public function test_variant_skus_prices_and_stock_follow_workflow_permissions(): void

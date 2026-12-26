@@ -55,7 +55,7 @@ class AdminBuyerDirectoryTest extends TestCase
 
         $this->actingAs($buyer)->getJson(self::URL)->assertForbidden();
         $this->actingAs($this->admin())->get(self::URL)->assertOk()->assertViewIs('admin.users.buyer-directory')
-            ->assertViewHas('config', fn ($config) => ! isset($config['createUrl']));
+            ->assertViewHas('config', fn ($config) => $config['createUrl'] === route('admin.buyers.create'));
         $this->getJson(self::URL.'?sort=spend&direction=desc')->assertOk()
             ->assertJsonPath('counts', ['total' => 4, 'companies' => 2, 'active' => 2, 'pending' => 1, 'inactive' => 1])
             ->assertJsonPath('buyers.data.0.id', $buyer->id)->assertJsonPath('buyers.data.0.spend', 11500)
@@ -75,7 +75,7 @@ class AdminBuyerDirectoryTest extends TestCase
         $buyer->forceFill(['registration_verification_required' => true])->save();
         $this->actingAs($this->admin());
         $this->putJson(self::URL.'/'.$buyer->id.'/details', ['name' => 'Updated Buyer', 'email' => $buyer->email])
-            ->assertNoContent();
+            ->assertOk()->assertExactJson(['message' => 'Buyer updated.']);
         $this->assertSame('Updated Buyer', $buyer->fresh()->name);
         $this->patchJson(self::URL.'/status', ['ids' => [$buyer->id, $owner->id], 'active' => false])->assertNoContent();
         $this->assertFalse($buyer->fresh()->is_active);

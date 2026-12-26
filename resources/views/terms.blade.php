@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', __('terms.meta_title'))
+@section('title', __($document.'.meta_title'))
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/terms.css') }}?v={{ filemtime(public_path('css/terms.css')) }}">
@@ -10,27 +10,27 @@
 <main id="main" class="mawrid-terms">
     <header class="mawrid-terms-hero">
         <div class="mawrid-shell">
-            <span class="mawrid-slogan">{{ __('terms.brand') }}</span>
-            <h1>{{ __('terms.title') }}</h1>
-            <p class="mawrid-terms-updated"><x-icon name="calendar" size="17"/> {{ __('terms.updated') }}</p>
+            <span class="mawrid-slogan">{{ __($document.'.brand') }}</span>
+            <h1>{{ __($document.'.title') }}</h1>
+            <p class="mawrid-terms-updated"><x-icon name="calendar" size="17"/> {{ __($document.'.updated') }}</p>
         </div>
     </header>
     <div class="mawrid-shell mawrid-terms-layout">
         <details class="mawrid-terms-contents" open>
-            <summary><x-icon name="menu" size="18"/> {{ __('terms.contents') }}</summary>
-            <nav aria-label="{{ __('terms.contents') }}">
-                @foreach(__('terms.sections') as $section)
+            <summary><x-icon name="menu" size="18"/> {{ __($document.'.contents') }}</summary>
+            <nav aria-label="{{ __($document.'.contents') }}">
+                @foreach(__($document.'.sections') as $section)
                     <a href="#section-{{ $loop->iteration }}">{{ $section['heading'] }}</a>
                 @endforeach
             </nav>
         </details>
         <div class="mawrid-terms-body">
             <div class="mawrid-terms-intro">
-                @foreach(__('terms.intro') as $paragraph)
+                @foreach(__($document.'.intro') as $paragraph)
                     <p>{{ $paragraph }}</p>
                 @endforeach
             </div>
-            @foreach(__('terms.sections') as $section)
+            @foreach(__($document.'.sections') as $section)
                 <section id="section-{{ $loop->iteration }}" aria-labelledby="section-{{ $loop->iteration }}-heading">
                     <h2 id="section-{{ $loop->iteration }}-heading">
                         <span class="mawrid-terms-number">{{ $loop->iteration }}</span>
@@ -71,7 +71,7 @@
             @endforeach
             <div class="mawrid-terms-closing">
                 <div>
-                    @foreach(__('terms.closing') as $paragraph)
+                    @foreach(__($document.'.closing') as $paragraph)
                         <p>{{ $paragraph }}</p>
                     @endforeach
                 </div>

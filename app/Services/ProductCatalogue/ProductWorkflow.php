@@ -31,9 +31,11 @@ final class ProductWorkflow
             if (str_contains($field, '.')) {
                 continue;
             }
-            $values[$field] = in_array($field, ProductInput::TEXT, true)
-                ? self::translation($product, $field)
-                : $product->getAttribute($field);
+            $values[$field] = match (true) {
+                in_array($field, ProductInput::TEXT, true) => self::translation($product, $field),
+                $field === 'tags' => ProductTags::of($product),
+                default => $product->getAttribute($field),
+            };
         }
 
         return $values;
@@ -196,7 +198,7 @@ final class ProductWorkflow
                         $this->apply($product, $changes);
                         ProductAudit::record($product, $before, $request->proposed_values, $actor, 'admin', 'committed', 'approval', $request->id);
                     } else {
-                        foreach (Arr::except($request->proposed_values, ['stock_quantity', 'available', 'vendor_remarks', 'admin_notes', 'variant_stock']) as $field => $submitted) {
+                        foreach (Arr::except($request->proposed_values, ['stock_quantity', 'available', 'vendor_remarks', 'admin_notes', 'variant_stock', 'tags']) as $field => $submitted) {
                             if ($before[$field] !== $submitted) {
                                 throw ValidationException::withMessages(['product' => __('product-workflow.review_conflict')]);
                             }
@@ -272,7 +274,7 @@ final class ProductWorkflow
             }
         }
         $product->translations = $translations;
-        $product->fill(Arr::except($values, ProductInput::TEXT));
+        $product->fill(Arr::except($values, [...ProductInput::TEXT, 'tags']));
         if ($product->variants) {
             $product->stock_quantity = null;
         }
@@ -286,6 +288,9 @@ final class ProductWorkflow
         $product->save();
         if ($syncCategories) {
             $product->categories()->sync(array_filter([$product->primary_category_id, $product->subcategory_id]));
+        }
+        if (array_key_exists('tags', $values)) {
+            ProductTags::save($product, $values['tags']);
         }
     }
 

@@ -40,11 +40,7 @@ class WorkspaceContext
         $platformArea = ! $vendor && ($request->routeIs('admin.*')
             || ($request->routeIs('dashboard', 'notifications', 'orders', 'orders.show', 'pickups.*') && $account?->canAccessPlatform()));
         $vendorArea = (bool) $vendor && ! $platformArea;
-        $companyHasBuyer = $account?->company?->users()
-            ->whereHas('roles', fn ($query) => $query->where('name', 'Buyer'))
-            ->exists() ?? false;
-        $buyerArea = ! $platformArea && ! $vendorArea
-            && ((bool) $account?->hasRole('Buyer') || $companyHasBuyer);
+        $buyerArea = ! $platformArea && ! $vendorArea;
         $courierArea = $platformArea && (bool) $account?->isCourier();
         $roleLabel = match (true) {
             $courierArea => __('pickups.driver'),

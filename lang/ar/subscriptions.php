@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'free_package' => ':name (مجانية)',
     'history_button' => 'السجل',
     'latest_three' => 'آخر ثلاثة تعديلات',
     'see_all' => 'عرض الكل',

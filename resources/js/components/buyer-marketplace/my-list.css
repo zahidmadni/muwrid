@@ -1,0 +1,9 @@
+.ml-buy { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.cw-table .ml-buy { flex-wrap: nowrap; }
+.ml-buy .cw-btn { min-height: 30px; font-size: 11px; }
+.ml-buy .bm-quantity input { min-height: 28px; }
+.ml-old-price { margin-inline-start: 5px; color: var(--cw-muted); font-size: 11px; }
+.cw a.cw-product-name { font-size: 12px; }
+.ml-grid .cw-card-body .ml-buy { width: 100%; }
+.ml-grid .ml-buy .cw-btn { flex: 1; }
+.cw-table .ml-buy .cw-btn { min-width: 108px; }

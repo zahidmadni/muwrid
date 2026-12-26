@@ -52,7 +52,7 @@ final class PromotionPricing
             $quantity = $quantities[$product->id] ?? 0;
             $net = $product->price * $quantity;
             $applied = [];
-            foreach ($offers as $offer) {
+            foreach ($product->hasBuyerPrice ? [] : $offers as $offer) {
                 $rules = $offer->rules;
                 if (($offer->type === 'fixed' && ($rules['value'] ?? 0) > $product->price)
                     || ! $this->targets->matches($product, $offer->targets)
@@ -129,7 +129,7 @@ final class PromotionPricing
 
     public function conditionalOffer(Product $product, Collection $offers, int $quantity, int $maximum): ?array
     {
-        foreach ($offers as $offer) {
+        foreach ($product->hasBuyerPrice ? [] : $offers as $offer) {
             if (! $offer->show_badge || ! $this->targets->matches($product, $offer->targets)) {
                 continue;
             }

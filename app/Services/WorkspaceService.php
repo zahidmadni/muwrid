@@ -12,11 +12,15 @@ class WorkspaceService
 {
     public const PERMISSIONS = ['view dashboard', 'browse marketplace', 'place orders', 'approve orders', 'manage team', 'manage roles', 'manage subscription', 'manage settings'];
 
-    public function create(array $data, bool $requireVerification = false): User
+    /** Roles that order through the buyer pages: Orders, Create order and Marketplace. */
+    public const BUYER_PAGE_ROLES = ['Owner', 'Buyer'];
+
+    /** Sign-ups become Buyers; pass a role to choose it directly. */
+    public function create(array $data, bool $requireVerification = false, ?string $role = null): User
     {
         $previous = getPermissionsTeamId();
         try {
-            return DB::transaction(function () use ($data, $requireVerification) {
+            return DB::transaction(function () use ($data, $requireVerification, $role) {
                 $company = Company::create(['name' => $data['company'], 'trial_ends_at' => $requireVerification ? now() : now()->addDays(14)]);
                 setPermissionsTeamId($company->id);
                 foreach (self::PERMISSIONS as $p) {
@@ -29,14 +33,14 @@ class WorkspaceService
                     'Viewer' => ['view dashboard', 'browse marketplace'],
                 ];
                 foreach ($roles as $name => $permissions) {
-                    $role = Role::create(['name' => $name, 'guard_name' => 'web', 'company_id' => $company->id]);
-                    $role->syncPermissions($permissions);
+                    $created = Role::create(['name' => $name, 'guard_name' => 'web', 'company_id' => $company->id]);
+                    $created->syncPermissions($permissions);
                 }
                 $user = $company->users()->create(collect($data)->only(['name', 'email', 'password'])->all());
                 if ($requireVerification) {
                     $user->forceFill(['registration_verification_required' => true])->save();
                 }
-                $user->assignRole($requireVerification ? 'Buyer' : 'Owner');
+                $user->assignRole($role ?? ($requireVerification ? 'Buyer' : 'Owner'));
 
                 return $user;
             });

@@ -146,6 +146,7 @@ return [
         'height_cm' => 'الارتفاع (سم)',
         'vendor_remarks' => 'ملاحظات البائع',
         'admin_notes' => 'ملاحظات الإدارة الداخلية',
+        'tags' => 'الوسوم',
         'approval_status' => 'حالة الموافقة',
         'operational_status' => 'حالة التشغيل',
         'request_status' => 'حالة المراجعة',

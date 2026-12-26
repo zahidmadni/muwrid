@@ -157,6 +157,33 @@
 @media (prefers-reduced-motion: reduce) {
     .bm-add-button.is-added svg, .bm-add-spinner { animation: none; }
 }
+/* With My List, quantity, Add to Cart and My List always share one row; labels give way to icons when it is narrow. */
+.bm-product-content:has(> .has-list) { container-type: inline-size; }
+.bm-buy.has-list { flex-wrap: nowrap; align-items: center; }
+.has-list > .btn { min-inline-size: 0; block-size: 31px; white-space: nowrap; }
+.has-list > .btn svg { flex: none; inline-size: 14px; block-size: 14px; }
+.bm-buy.has-list > .bm-add-button { flex: 1 1 0; overflow: hidden; }
+.bm-buy.has-list > .bm-list-button { flex: none; }
+.has-list > p { flex: 1; min-inline-size: 0; }
+.has-list .bm-add-icon { display: none; }
+@container (max-width: 349px) {
+    .has-list > .bm-list-button:not(:only-child) { inline-size: 33px; padding: 0; }
+    .has-list > .bm-list-button:not(:only-child) > span,
+    .has-list > :is(.is-added, [aria-busy="true"]) > .bm-add-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (max-width: 199px) {
+    .has-list .bm-add-icon { display: block; }
+    .has-list > .bm-add-button { padding: 0; }
+    .has-list > .bm-add-button > .bm-add-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (min-width: 350px) {
+    .has-list > .btn { padding-inline: 12px; }
+    .bm-buy.has-list > .bm-add-button { flex: none; }
+}
+@container (max-width: 145px) {
+    .has-list > .bm-quantity button { display: none; }
+}
+.buyer-marketplace .is-listed.btn { background: #edf6f0; border-color: #c1e2ce; color: #145b3e; }
 .bm-buy > p { color: var(--bm-muted); font-size: 10px; }
 .bm-quantity { display: inline-flex; flex: none; border: 1px solid var(--bm-line); border-radius: 6px; background: #fff; }
 .bm-quantity button { min-inline-size: 20px; border: 0; background: transparent; color: var(--bm-green); padding: 0 3px; }

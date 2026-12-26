@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\SubscriptionPackageCode;
 use App\Models\AdminAction;
 use App\Models\Company;
+use App\Models\PricingPlan;
 use App\Models\SubscriptionPackageChallenge;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -34,14 +35,14 @@ class SubscriptionController extends Controller
             $query->where('is_suspended', true);
         }
 
-        return view('admin.subscriptions.index', ['companies' => $query->paginate(15)->withQueryString(), 'plans' => config('subscriptions.plans')]);
+        return view('admin.subscriptions.index', ['companies' => $query->paginate(15)->withQueryString(), 'plans' => PricingPlan::packages()]);
     }
 
     public function edit(Request $request, Company $company)
     {
         return view('admin.subscriptions.edit', [
             'company' => $company,
-            'plans' => config('subscriptions.plans'),
+            'plans' => PricingPlan::packages(),
             'packageChallenge' => $request->user()->canAny(['subscriptions.renew', 'subscriptions.change-plan'])
                 ? SubscriptionPackageChallenge::forWorkspace($request->user(), $company)->first()
                 : null,
@@ -65,7 +66,7 @@ class SubscriptionController extends Controller
 
     public function update(Request $request, Company $company)
     {
-        $data = $request->validate(['name' => 'required|string|max:150', 'plan' => ['required', Rule::in(array_keys(config('subscriptions.plans')))], 'trial_ends_at' => 'required|date', 'access_granted_until' => 'nullable|date|after:now', 'is_suspended' => 'required|boolean', 'reason' => 'required|string|min:5|max:500']);
+        $data = $request->validate(['name' => 'required|string|max:150', 'plan' => ['required', Rule::in(array_keys(PricingPlan::packages()))], 'trial_ends_at' => 'required|date', 'access_granted_until' => 'nullable|date|after:now', 'is_suspended' => 'required|boolean', 'reason' => 'required|string|min:5|max:500']);
         DB::transaction(function () use ($company, $data) {
             $locked = Company::whereKey($company->id)->lockForUpdate()->firstOrFail();
             if ($data['plan'] !== $locked->plan) {
@@ -104,7 +105,7 @@ class SubscriptionController extends Controller
     public function sendPackageCode(Request $request, Company $company)
     {
         $data = $request->validate([
-            'package' => ['nullable', Rule::in(array_keys(config('subscriptions.plans')))],
+            'package' => ['nullable', Rule::in(array_keys(PricingPlan::packages()))],
             'renew_until' => ['nullable', 'date_format:Y-m-d'],
             'package_reason' => ['required', 'string', 'min:5', 'max:500'],
             'start_fresh' => ['sometimes', 'boolean'],
