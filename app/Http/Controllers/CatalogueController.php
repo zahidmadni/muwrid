@@ -237,8 +237,9 @@ class CatalogueController extends Controller
 
     public function bulkDestroy(Request $request)
     {
+        // As many as one import file can add.
         $data = $request->validate([
-            'ids' => 'required|array|min:1|max:50', 'ids.*' => 'required|integer|distinct|min:1',
+            'ids' => 'required|array|min:1|max:100', 'ids.*' => 'required|integer|distinct|min:1',
         ]);
         abort_unless($request->user()->can('catalog.products.delete'), 403);
 

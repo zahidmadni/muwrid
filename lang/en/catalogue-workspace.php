@@ -128,7 +128,7 @@ return [
     'confirm_bulk' => 'Apply this action to :count selected products?',
     'reason' => 'Reason',
     'confirm' => 'Confirm',
-    'bulk_limit' => 'Bulk changes are limited to 50 products. Narrow the filters or select fewer products.',
+    'bulk_limit' => 'This action is limited to :max products at a time. Narrow the filters or select fewer products.',
     'pending_only' => 'Each selected product must have one pending approval request.',
     'variant_bulk' => 'Open the product editor to change prices or inventory for individual variants.',
     'choose_action' => 'Choose an action',

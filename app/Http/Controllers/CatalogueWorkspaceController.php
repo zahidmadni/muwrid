@@ -152,7 +152,7 @@ class CatalogueWorkspaceController extends Controller
             }
             $products = $query->orderBy('id')->limit(51)->lockForUpdate()->get();
             if ($products->count() > 50) {
-                throw ValidationException::withMessages(['ids' => __('catalogue-workspace.bulk_limit')]);
+                throw ValidationException::withMessages(['ids' => __('catalogue-workspace.bulk_limit', ['max' => 50])]);
             }
             if ($products->isEmpty() || isset($data['ids']) && $products->count() !== count($data['ids'])) {
                 throw ValidationException::withMessages(['ids' => __('product-workflow.selection_changed')]);

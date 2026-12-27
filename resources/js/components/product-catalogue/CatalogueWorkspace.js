@@ -304,8 +304,9 @@ export default {
         }
         async function commitBulk() {
             if (busy.value || !selectionCount.value) return;
-            if (selectionCount.value > 50) {
-                dialogError.value = copy.bulk_limit;
+            const limit = bulkAction.value === 'delete' ? 100 : 50;
+            if (selectionCount.value > limit) {
+                dialogError.value = copy.bulk_limit.replace(':max', number(limit));
                 return;
             }
             busy.value = true;
