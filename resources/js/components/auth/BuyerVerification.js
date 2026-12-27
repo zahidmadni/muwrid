@@ -6,6 +6,9 @@ function digitsOnly(value) {
         .replace(/[^0-9]/g, '');
 }
 
+// Longer than the server's own mail limit, so its clearer message normally arrives first.
+const REQUEST_TIMEOUT = 30000;
+
 export default {
     props: { config: { type: Object, required: true } },
     setup({ config }) {
@@ -85,6 +88,7 @@ export default {
                 method: 'POST', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': config.csrf },
                 body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(REQUEST_TIMEOUT),
             });
             if (response.status === 401 || response.status === 419) {
                 throw new Error(labels.session_expired);
@@ -95,6 +99,11 @@ export default {
                 throw new Error(Object.values(result.errors ?? {}).flat()[0] || result.message || labels.network);
             }
             return result;
+        }
+
+        function errorMessage(exception) {
+            if (exception.name === 'TimeoutError') return labels.timeout;
+            return exception instanceof SyntaxError || exception instanceof TypeError ? labels.network : exception.message;
         }
 
         async function submit() {
@@ -114,7 +123,7 @@ export default {
                 verified = true;
                 window.location.assign(result.redirect);
             } catch (exception) {
-                error.value = exception instanceof SyntaxError || exception instanceof TypeError ? labels.network : exception.message;
+                error.value = errorMessage(exception);
                 digits.value = Array(6).fill('');
             } finally {
                 if (!verified) {
@@ -141,7 +150,7 @@ export default {
                 feedback.value = result.message;
                 digits.value = Array(6).fill('');
             } catch (exception) {
-                error.value = exception instanceof SyntaxError || exception instanceof TypeError ? labels.network : exception.message;
+                error.value = errorMessage(exception);
             } finally {
                 if (!redirecting) {
                     busy.value = '';

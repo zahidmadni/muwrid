@@ -186,6 +186,11 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
             Route::patch('/{banner}/status', 'updateStatus')->whereNumber('banner')->name('status');
             Route::delete('/{banner}', 'destroy')->whereNumber('banner')->name('destroy');
         });
+    Route::controller(\App\Http\Controllers\Admin\PaymentMethodController::class)->prefix('settings/payment-methods')
+        ->name('settings.payment-methods.')->middleware('can:admin.subscriptions')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::put('/', 'update')->name('update');
+        });
     Route::prefix('settings')->name('settings.')->middleware('can:admin.view')->group(function () {
         Route::get('/warehouse/options', [WarehouseController::class, 'options'])->name('warehouse.options');
         Route::patch('/warehouse/{warehouse}/status', [WarehouseController::class, 'updateStatus'])

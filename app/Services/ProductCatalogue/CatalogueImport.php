@@ -22,6 +22,13 @@ final class CatalogueImport
 
     public function __construct(private ProductWorkflow $workflow) {}
 
+    /** Vendors an admin can import new products for. */
+    public static function vendorChoices(): array
+    {
+        return Vendor::eligibleForCatalogue()->orderBy(app()->isLocale('ar') ? 'name_ar' : 'name_en')->get()
+            ->map(fn ($vendor) => ['id' => $vendor->id, 'name' => app()->isLocale('ar') ? $vendor->name_ar : $vendor->name_en])->all();
+    }
+
     public function withActor(ProductImportBatch $batch, callable $work): mixed
     {
         $user = User::findOrFail($batch->uploaded_by);
@@ -165,6 +172,17 @@ final class CatalogueImport
             }
         }
         unset($value);
+        if ($new) {
+            // New products are available unless an older template says 0; a stock count typed there also means available.
+            $available = $input['available'] ?? '1';
+            $input['available'] = preg_match('/\A0*[1-9][0-9]*\z/', $available) ? '1' : $available;
+        }
+        if ($new && $batch->target_vendor_id) {
+            if (isset($input['vendor_id']) && $input['vendor_id'] !== (string) $batch->target_vendor_id) {
+                throw ValidationException::withMessages(['vendor_id' => __('product-workflow.import_vendor_mismatch')]);
+            }
+            $input['vendor_id'] = (string) $batch->target_vendor_id;
+        }
         $rules = ProductInput::rules($vendor !== null);
         if (! $new) {
             foreach (CatalogueWorkbook::IDENTIFIERS as $field) {
@@ -174,7 +192,12 @@ final class CatalogueImport
             }
         }
         $rules['operational_status'] = $vendor ? 'prohibited' : ['sometimes', 'required', Rule::in(ProductWorkflow::OPERATIONS)];
-        $data = Validator::make($input, $rules)->validate();
+        $data = Validator::make($input, $rules, [
+            'primary_category_id.exists' => __('product-workflow.import_unknown_id', ['sheet' => 'Categories']),
+            'subcategory_id.exists' => __('product-workflow.import_unknown_id', ['sheet' => 'Categories']),
+            'brand_id.exists' => __('product-workflow.import_unknown_id', ['sheet' => 'Brands']),
+            'unit_id.exists' => __('product-workflow.import_unknown_id', ['sheet' => 'Units']),
+        ])->validate();
         if (in_array('#CLEAR', $data, true)) {
             throw ValidationException::withMessages(['_row' => __('product-workflow.invalid_clear')]);
         }

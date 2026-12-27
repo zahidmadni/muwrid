@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\ProductApprovalSetting;
 use App\Services\ProductCatalogue\ProductAudit;
 use App\Services\ProductCatalogue\ProductInput;
+use App\Services\ProductCatalogue\ProductDeletion;
 use App\Services\ProductCatalogue\ProductMedia;
 use App\Services\CatalogRules;
 use Illuminate\Http\Request;
@@ -209,15 +210,11 @@ class ProductController extends Controller
         $deleted = DB::transaction(function () use ($product) {
             CatalogRules::lock();
             $product = Product::lockForUpdate()->findOrFail($product->id);
-            if ($product->vendor_id !== null || $product->creation_source !== 'legacy' || $product->orders()->exists() || \App\Models\ProductImage::where('product_id', $product->id)->exists()) {
-                return null;
-            }
-            AdminAction::record('product.deleted', $product, $product->name);
-            $product->delete();
+            $products = $product->newCollection([$product]);
 
-            return $product;
+            return ProductDeletion::inUse($products)->isEmpty() ? ProductDeletion::delete($products) : null;
         });
-        if (! $deleted) {
+        if ($deleted === null) {
             $message = __('catalog.products_in_use');
             if ($request->expectsJson()) {
                 throw ValidationException::withMessages(['record' => $message]);
@@ -225,7 +222,7 @@ class ProductController extends Controller
 
             return back()->with('error', $message);
         }
-        ProductMedia::deleteProductImage($deleted->image_path);
+        ProductDeletion::discardFiles($deleted);
 
         return $request->expectsJson() ? response()->noContent() : back()->with('success', __('Product deleted.'));
     }

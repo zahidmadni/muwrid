@@ -7,6 +7,7 @@ use App\Models\CatalogBrand;
 use App\Models\CatalogCategory;
 use App\Models\CatalogUnit;
 use App\Models\ProductImportBatch;
+use App\Models\Vendor;
 use App\Services\ProductCatalogue\CatalogueImport;
 use App\Services\ProductCatalogue\CatalogueWorkbook;
 use App\Services\UploadStorage;
@@ -41,7 +42,9 @@ class CatalogueImportController extends Controller
             'workflow' => [
                 'mode' => $mode, 'csrf' => csrf_token(), 'labels' => __('product-workflow'),
                 'download' => $vendor ? $request->attributes->get('catalogueVendorRole') === 'admin' : $request->user()->can('catalogue.download-import'),
+                'vendors' => $mode === 'new' && ! $vendor ? CatalogueImport::vendorChoices() : null,
                 'atomicLimit' => config('product_catalogue.atomic_rows'),
+                'limits' => ['mb' => intdiv(config('product_catalogue.upload_kilobytes'), 1024), 'rows' => config('product_catalogue.max_rows')],
                 'urls' => ['index' => route($name.'index'), 'template' => route($name.'template'), 'store' => route($name.'store')],
             ],
         ]);
@@ -71,12 +74,34 @@ class CatalogueImportController extends Controller
         ]);
         $this->authorizeImport($request, $data['kind']);
         $file = $data['file'];
+        $targetVendorId = null;
+        if ($data['kind'] === 'new' && ! $request->attributes->has('catalogueVendor')) {
+            $targetVendorId = (int) $request->validate(['vendor_id' => 'required|integer'], attributes: ['vendor_id' => __('product-workflow.fields.vendor_id')])['vendor_id'];
+            if (! Vendor::eligibleForCatalogue()->whereKey($targetVendorId)->exists()) {
+                throw ValidationException::withMessages(['vendor_id' => __('product-workflow.vendor_ineligible')]);
+            }
+        }
         $checksum = hash_file('sha256', $file->getRealPath());
+        if ($targetVendorId) {
+            // The same file for another vendor is a different import.
+            $checksum = hash('sha256', $checksum.':'.$targetVendorId);
+        }
         $key = ['uploaded_by' => $request->user()->id, 'kind' => $data['kind'], 'checksum' => $checksum];
         $vendorId = $request->attributes->get('catalogueVendor')?->id;
         $existing = ProductImportBatch::where($key)->first();
+        if ($existing && $existing->vendor_id === $vendorId && (in_array($existing->status, ['completed', 'partial', 'failed', 'cancelled'], true)
+            || ($existing->status === 'validation_failed' && ! $existing->file_path))) {
+            // A finished import stays in the history; uploading the file again starts a new one.
+            $existing->update(['checksum' => hash('sha256', $checksum.':'.$existing->id)]);
+            $existing = null;
+        }
         if ($existing) {
             abort_unless($existing->vendor_id === $vendorId, 409);
+            // Reference data may have changed, or rows may have been removed, since the last check, so check the same file again.
+            if ($existing->file_path && in_array($existing->status, ['uploaded', 'validation_failed', 'ready'], true)) {
+                $existing->update(['status' => 'uploaded', 'processing_error' => null, 'finished_at' => null]);
+                RunCatalogueImport::dispatchAfterResponse($existing->id, 'validate');
+            }
             return response()->json($existing);
         }
 
@@ -87,6 +112,7 @@ class CatalogueImportController extends Controller
         try {
             $batch = ProductImportBatch::create($key + [
                 'vendor_id' => $vendorId,
+                'target_vendor_id' => $targetVendorId,
                 'version' => CatalogueWorkbook::VERSION,
                 'filename' => mb_substr(basename($file->getClientOriginalName()), 0, 255),
                 'file_path' => $path, 'status' => 'uploaded',
@@ -100,7 +126,7 @@ class CatalogueImportController extends Controller
             Storage::disk('local')->delete($path);
             throw $exception;
         }
-        RunCatalogueImport::dispatch($batch->id, 'validate');
+        RunCatalogueImport::dispatchAfterResponse($batch->id, 'validate');
 
         return response()->json($batch->fresh(), 202);
     }
@@ -109,8 +135,18 @@ class CatalogueImportController extends Controller
     {
         $record = $this->record($request, $batch);
         $rows = $record->rows()->orderBy('number')->paginate(30)->through(fn ($row) => $this->redactRow($request, $row));
+        if ($record->kind === 'new') {
+            $this->nameReferences($rows);
+        }
+        $this->resumeIfStalled($record);
+        if ($target = $record->targetVendor) {
+            $record->setAttribute('target_vendor_name', app()->isLocale('ar') ? $target->name_ar : $target->name_en);
+            $record->unsetRelation('targetVendor');
+        }
 
-        return response()->json(['batch' => $record, 'rows' => $rows]);
+        $invalid = in_array($record->status, ['ready', 'validation_failed'], true) ? $record->rows()->where('status', 'invalid')->orderBy('number')->pluck('id') : [];
+
+        return response()->json(['batch' => $record, 'rows' => $rows, 'invalid_ids' => $invalid]);
     }
 
     public function confirm(Request $request, int $batch)
@@ -125,10 +161,37 @@ class CatalogueImportController extends Controller
                 throw ValidationException::withMessages(['mode' => __('product-workflow.import_not_ready')]);
             }
             $record->update(['status' => 'queued', 'mode' => $data['mode']]);
-            RunCatalogueImport::dispatch($record->id, 'process')->afterCommit();
         });
+        RunCatalogueImport::dispatchAfterResponse($record->id, 'process');
 
         return response()->json($record->fresh(), 202);
+    }
+
+    /** Leaves the chosen rows out of an import that has been checked but not confirmed. The uploaded file is unchanged. */
+    public function removeRows(Request $request, int $batch)
+    {
+        $data = $request->validate(['ids' => 'required|array|min:1|max:'.config('product_catalogue.max_rows'), 'ids.*' => 'required|integer|distinct']);
+        $record = $this->record($request, $batch);
+        $this->authorizeImport($request, $record->kind);
+        abort_unless($record->uploaded_by === $request->user()->id, 403);
+        $record = DB::transaction(function () use ($record, $data) {
+            $record = ProductImportBatch::lockForUpdate()->findOrFail($record->id);
+            if (! in_array($record->status, ['ready', 'validation_failed'], true)) {
+                throw ValidationException::withMessages(['ids' => __('product-workflow.import_not_ready')]);
+            }
+            $record->rows()->whereIn('id', $data['ids'])->delete();
+            $counts = $record->rows()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+            $total = (int) $counts->sum();
+            $record->update([
+                'total' => $total, 'failed' => (int) ($counts['invalid'] ?? 0), 'skipped' => (int) ($counts['skipped'] ?? 0),
+                'status' => $total === 0 ? 'cancelled' : (($counts['valid'] ?? 0) > 0 ? 'ready' : 'validation_failed'),
+                'finished_at' => $total === 0 ? now() : null,
+            ]);
+
+            return $record;
+        });
+
+        return response()->json($record);
     }
 
     public function cancel(Request $request, int $batch)
@@ -174,6 +237,31 @@ class CatalogueImportController extends Controller
             });
             fclose($out);
         }, "MUWRID-import-{$record->id}-errors.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** New-product rows are shown with category and unit names instead of the IDs typed in the file. */
+    private function nameReferences($rows): void
+    {
+        $names = fn (string $model, string $field) => $model::whereIn('id', $rows->pluck('input.'.$field)->filter(fn ($id) => ctype_digit((string) $id)))
+            ->get()->mapWithKeys(fn ($entry) => [$entry->id => $entry->catalogText('name')]);
+        $categories = $names(CatalogCategory::class, 'primary_category_id');
+        $units = $names(CatalogUnit::class, 'unit_id');
+        foreach ($rows as $row) {
+            $row->setAttribute('category_name', $categories[$row->input['primary_category_id'] ?? ''] ?? null);
+            $row->setAttribute('unit_name', $units[$row->input['unit_id'] ?? ''] ?? null);
+        }
+    }
+
+    /** Imports run in the web process after the response; pick one up again if that process was interrupted. */
+    private function resumeIfStalled(ProductImportBatch $record): void
+    {
+        $wait = match ($record->status) {
+            'uploaded', 'queued' => 30, 'validating', 'processing' => 120, default => null,
+        };
+        if ($wait && $record->updated_at->lt(now()->subSeconds($wait))) {
+            $record->touch();
+            RunCatalogueImport::dispatchAfterResponse($record->id, in_array($record->status, ['uploaded', 'validating'], true) ? 'validate' : 'process');
+        }
     }
 
     private function spreadsheetCell(string $value): string

@@ -76,3 +76,9 @@ Artisan::command('procurement:tick', function (\App\Services\ProcurementReminder
 })->purpose('Process vendor notifications and pending WhatsApp retries');
 
 \Illuminate\Support\Facades\Schedule::command('procurement:tick')->everyMinute()->withoutOverlapping(15);
+
+Artisan::command('payments:reconcile', function (\App\Services\SubscriptionCheckoutService $checkout) {
+    $this->info($checkout->reconcile().' pending payments checked.');
+})->purpose('Confirm payments whose customer or gateway notification never came back');
+
+\Illuminate\Support\Facades\Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping(15);

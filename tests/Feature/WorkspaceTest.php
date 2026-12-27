@@ -179,7 +179,7 @@ class WorkspaceTest extends TestCase
         $this->get('/en/dashboard')->assertRedirect('/en/subscription');
     }
 
-    public function test_buyer_cannot_manage_team_roles_billing_or_approve_orders(): void
+    public function test_buyer_cannot_manage_team_roles_or_approve_orders(): void
     {
         $owner = $this->owner();
         $buyer = $this->member($owner);
@@ -191,7 +191,6 @@ class WorkspaceTest extends TestCase
         }
         $this->post('/en/team', ['name' => 'Bad'])->assertForbidden();
         $this->post('/en/roles', [])->assertForbidden();
-        $this->post('/en/subscription/checkout', ['plan' => 'growth'])->assertForbidden();
         $this->patch('/en/orders/'.$order->id, ['status' => 'approved'])->assertForbidden();
     }
 

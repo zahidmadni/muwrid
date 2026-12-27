@@ -17,6 +17,7 @@ use App\Services\UploadStorage;
 use App\Services\ProductCatalogue\CatalogueListing;
 use App\Services\ProductCatalogue\ProductApprovalPolicy;
 use App\Services\ProductCatalogue\ProductInput;
+use App\Services\ProductCatalogue\ProductDeletion;
 use App\Services\ProductCatalogue\ProductMedia;
 use App\Services\ProductCatalogue\ProductTags;
 use App\Services\ProductCatalogue\ProductVariants;
@@ -247,23 +248,16 @@ class CatalogueController extends Controller
             if ($products->count() !== count($data['ids'])) {
                 throw ValidationException::withMessages(['ids' => __('product-workflow.selection_changed')]);
             }
-            foreach ($products as $product) {
-                if ($product->vendor_id !== null || $product->creation_source !== 'legacy'
-                    || $product->orders()->exists() || ProductImage::where('product_id', $product->id)->exists()) {
-                    throw ValidationException::withMessages(['ids' => __('product-workflow.bulk_delete_unavailable')]);
-                }
-            }
-            $paths = $products->pluck('image_path')->filter()->values()->all();
-            foreach ($products as $product) {
-                AdminAction::record('product.deleted', $product, $product->catalogText('name'));
-                $product->delete();
+            $used = ProductDeletion::inUse($products);
+            if ($used->isNotEmpty()) {
+                throw ValidationException::withMessages(['ids' => __('product-workflow.bulk_delete_unavailable', [
+                    'products' => $used->map(fn ($product) => $product->sku ?: $product->catalogText('name'))->implode(', '),
+                ])]);
             }
 
-            return $paths;
+            return ProductDeletion::delete($products);
         }, 3);
-        foreach ($images as $path) {
-            ProductMedia::deleteProductImage($path);
-        }
+        ProductDeletion::discardFiles($images);
 
         return response()->noContent();
     }
@@ -397,7 +391,9 @@ class CatalogueController extends Controller
                 'currencySymbol' => asset('images/saudi-riyal.svg'),
                 'imports' => [
                     'csrf' => csrf_token(), 'labels' => __('product-workflow'),
+                    'vendors' => $vendor ? null : \App\Services\ProductCatalogue\CatalogueImport::vendorChoices(),
                     'atomicLimit' => config('product_catalogue.atomic_rows'),
+                    'limits' => ['mb' => intdiv(config('product_catalogue.upload_kilobytes'), 1024), 'rows' => config('product_catalogue.max_rows')],
                     'download' => $manage || (! $vendor && $user->can('catalogue.download-import')),
                     'urls' => [
                         'index' => route($names.'imports.index'),

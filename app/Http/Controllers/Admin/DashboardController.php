@@ -174,7 +174,8 @@ class DashboardController extends Controller
         $monthVat = (int) (clone $monthOrders)->sum('tax');
         $monthOrderCount = (int) (clone $monthOrders)->count();
         $now = now();
-        $paid = Company::query()->where('is_suspended', false)->whereNotNull('stripe_subscription_id')
+        $paid = Company::query()->where('is_suspended', false)
+            ->where(fn ($query) => $query->whereNotNull('stripe_subscription_id')->orWhereNotNull('subscription_ends_at'))
             ->where('subscription_status', 'active')
             ->where(fn ($query) => $query->whereNull('subscription_ends_at')->orWhere('subscription_ends_at', '>', $now))->count();
         $trials = Company::query()->where('is_suspended', false)->whereNull('stripe_subscription_id')->where('trial_ends_at', '>', $now)->count();

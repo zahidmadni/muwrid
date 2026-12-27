@@ -362,7 +362,8 @@ final class ProductWorkflow
         $settings = ProductApprovalSetting::current();
         $comparison = [];
         foreach ($after as $field => $value) {
-            $old = $before[$field] ?? null;
+            // A new product's SKU is a random placeholder, so it would differ between an import's preview and its confirmation.
+            $old = $new && $field === 'sku' ? null : $before[$field] ?? null;
             $approval = $vendorId && ($new || ProductApprovalPolicy::requiresApproval($settings, $field, $old, $value));
             if (! $new && $old !== $value && $approval && ($product->approval_status === 'pending' || $this->hasPending($product))) {
                 throw ValidationException::withMessages([$field => __('product-workflow.pending_or_submit')]);

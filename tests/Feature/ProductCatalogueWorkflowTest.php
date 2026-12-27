@@ -175,6 +175,223 @@ class ProductCatalogueWorkflowTest extends TestCase
             unlink($path);
         }
     }
+
+    public function test_admin_import_assigns_every_product_to_the_selected_vendor(): void
+    {
+        Bus::fake();
+        Storage::fake('local');
+        $vendor = $this->vendor()->vendor;
+        $other = $this->vendor()->vendor;
+        $columns = CatalogueWorkbook::columns('new', false);
+        $this->assertNotContains('vendor_id', $columns);
+        $input = $this->complete(['available' => '1']);
+        $row = fn (array $columns, array $extra) => array_map(fn ($column) => ($extra + $input)[$column] ?? null, $columns);
+        $older = ['vendor_id', ...$columns];
+        $new = CatalogueWorkbook::write(['Products' => [['Template', 'MUWRID-1:new'], $columns, $row($columns, ['sku' => 'NEW-1'])]]);
+        $old = CatalogueWorkbook::write(['Products' => [['Template', 'MUWRID-1:new'], $older,
+            $row($older, ['sku' => 'OLD-1', 'vendor_sku' => 'O1', 'vendor_id' => $other->id]), $row($older, ['sku' => 'OLD-2', 'vendor_sku' => 'O2'])]]);
+        $upload = fn (string $path, array $extra) => $this->postJson(self::ADMIN.'/imports', $extra + [
+            'kind' => 'new', 'file' => new UploadedFile($path, 'products.xlsx', null, null, true),
+        ]);
+        try {
+            $this->actingAs($this->admin());
+            $upload($new, [])->assertUnprocessable()->assertJsonValidationErrors('vendor_id');
+            $upload($new, ['vendor_id' => 999])->assertUnprocessable()->assertJsonValidationErrors('vendor_id');
+            $batch = $upload($new, ['vendor_id' => $vendor->id])->assertAccepted()->json('id');
+            $upload($new, ['vendor_id' => $vendor->id])->assertOk()->assertJsonPath('id', $batch);
+            $this->assertNotSame($batch, $upload($new, ['vendor_id' => $other->id])->assertAccepted()->json('id'));
+
+            (new RunCatalogueImport($batch, 'validate'))->handle(app(CatalogueImport::class));
+            $this->getJson(self::ADMIN.'/imports/'.$batch)->assertOk()->assertJsonPath('batch.status', 'ready')
+                ->assertJsonPath('batch.target_vendor_name', 'Supplier')
+                ->assertJsonPath('rows.data.0.category_name', 'Office')->assertJsonPath('rows.data.0.unit_name', 'Piece');
+            $this->postJson(self::ADMIN.'/imports/'.$batch.'/confirm', ['mode' => 'partial'])->assertAccepted();
+            (new RunCatalogueImport($batch, 'process'))->handle(app(CatalogueImport::class));
+            $this->assertDatabaseHas('products', ['sku' => 'NEW-1', 'vendor_id' => $vendor->id]);
+
+            $product = Product::where('sku', 'NEW-1')->firstOrFail();
+            $this->deleteJson(self::ADMIN.'/products/selected', ['ids' => [$product->id]])->assertNoContent();
+            $this->assertDatabaseMissing('products', ['id' => $product->id]);
+            $this->assertNotSame($batch, $upload($new, ['vendor_id' => $vendor->id])->assertAccepted()->json('id'));
+
+            $batch = $upload($old, ['vendor_id' => $vendor->id])->assertAccepted()->json('id');
+            (new RunCatalogueImport($batch, 'validate'))->handle(app(CatalogueImport::class));
+            $rows = ProductImportBatch::findOrFail($batch)->rows()->orderBy('number')->get();
+            $this->assertSame(['invalid', 'valid'], $rows->pluck('status')->all());
+            $this->assertArrayHasKey('vendor_id', $rows[0]->errors);
+            $this->assertSame($vendor->id, $rows[1]->comparison['vendor_id']['new']);
+        } finally {
+            unlink($new);
+            unlink($old);
+        }
+    }
+
+    public function test_admin_import_runs_without_a_queue_worker(): void
+    {
+        config(['queue.default' => 'database']);
+        Storage::fake('local');
+        $vendor = $this->vendor()->vendor;
+        $columns = CatalogueWorkbook::columns('new', false);
+        $input = $this->complete(['available' => '1']);
+        $rows = array_map(fn ($number) => array_map(fn ($column) => (['sku' => 'RUN-'.$number, 'vendor_sku' => 'R'.$number] + $input)[$column] ?? null, $columns), range(1, 60));
+        $path = CatalogueWorkbook::write(['Products' => [['Template', 'MUWRID-1:new'], $columns, ...$rows]]);
+        $upload = fn () => $this->postJson(self::ADMIN.'/imports', [
+            'kind' => 'new', 'vendor_id' => $vendor->id, 'file' => new UploadedFile($path, 'products.xlsx', null, null, true),
+        ]);
+        try {
+            CatalogUnit::query()->update(['deleted_at' => now()]);
+            $this->actingAs($this->admin());
+            $id = $upload()->assertAccepted()->json('id');
+            $url = self::ADMIN.'/imports/'.$id;
+            $this->getJson($url)->assertJsonPath('batch.status', 'validation_failed')->assertJsonPath('batch.failed', 60);
+
+            CatalogUnit::withTrashed()->update(['deleted_at' => null]);
+            $upload()->assertOk()->assertJsonPath('id', $id);
+            $this->getJson($url)->assertJsonPath('batch.status', 'ready')->assertJsonPath('batch.failed', 0);
+
+            $this->postJson($url.'/confirm', ['mode' => 'partial'])->assertAccepted();
+            $this->getJson($url)->assertJsonPath('batch.status', 'completed')->assertJsonPath('batch.created_products', 60);
+            $this->assertDatabaseCount('jobs', 0);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_new_product_imports_default_to_available(): void
+    {
+        Storage::fake('local');
+        $user = $this->admin();
+        $vendor = $this->vendor()->vendor;
+        $this->assertNotContains('available', CatalogueWorkbook::columns('new', false));
+        $this->assertNotContains('available', CatalogueWorkbook::columns('new', true));
+        $this->assertContains('available', CatalogueWorkbook::columns('light', false));
+        $columns = CatalogueWorkbook::columns('new', false);
+        $older = $columns;
+        array_splice($older, array_search('stock_quantity', $older) + 1, 0, ['available']);
+        $input = $this->complete();
+        unset($input['available']);
+        $validate = function (array $columns, array $values) use ($user, $vendor, $input) {
+            $rows = array_map(fn ($value) => array_map(fn ($column) => (['sku' => 'A'.$value, 'vendor_sku' => 'V'.$value, 'available' => $value] + $input)[$column] ?? null, $columns), $values);
+            $path = CatalogueWorkbook::write(['Products' => [['Template', 'MUWRID-1:new'], $columns, ...$rows]]);
+            Storage::disk('local')->put('import.xlsx', file_get_contents($path));
+            unlink($path);
+            $batch = ProductImportBatch::create([
+                'uploaded_by' => $user->id, 'target_vendor_id' => $vendor->id, 'kind' => 'new', 'version' => CatalogueWorkbook::VERSION,
+                'filename' => 'import.xlsx', 'file_path' => 'import.xlsx', 'checksum' => hash('sha256', implode($columns)), 'status' => 'uploaded', 'mode' => 'partial',
+            ]);
+            app(CatalogueImport::class)->validateFile($batch);
+
+            return $batch->refresh();
+        };
+
+        $batch = $validate($columns, ['x']);
+        $this->assertSame('ready', $batch->status);
+        app(CatalogueImport::class)->process($batch);
+        $this->assertDatabaseHas('products', ['sku' => 'Ax', 'available' => true]);
+
+        $rows = $validate($older, ['', '48', '1', '0', 'maybe'])->rows()->orderBy('number')->get();
+        $this->assertSame([true, true, true, false], $rows->take(4)->map(fn ($row) => $row->comparison['available']['new'])->all());
+        $this->assertArrayHasKey('available', $rows[4]->errors);
+    }
+
+    public function test_products_with_orders_cannot_be_deleted_but_reviewed_vendor_products_can(): void
+    {
+        $this->actingAs($this->admin());
+        $vendor = $this->vendor()->vendor;
+        $data = $this->complete(['vendor_id' => $vendor->id]);
+        $used = $this->postJson(self::ADMIN.'/products', ['sku' => 'USED', 'vendor_sku' => 'U'] + $data)->assertCreated()->json('id');
+        $free = $this->postJson(self::ADMIN.'/products', ['sku' => 'FREE', 'vendor_sku' => 'F'] + $data)->assertCreated()->json('id');
+        ProductChangeRequest::create(['product_id' => $free, 'vendor_id' => $vendor->id, 'submitted_by' => $vendor->user_id,
+            'kind' => 'update', 'existing_values' => [], 'proposed_values' => []]);
+        $buyer = User::factory()->create();
+        $company = \App\Models\Company::forceCreate(['name' => 'Buyer', 'trial_ends_at' => now()->addDay()]);
+        \App\Models\Order::create(['company_id' => $company->id, 'user_id' => $buyer->id, 'number' => 'DEL-1', 'department' => 'Ops', 'delivery_address' => 'Riyadh',
+            'subtotal' => 1, 'total' => 1, 'tax' => 0, 'status' => 'pending'])->items()->create(['product_id' => $used, 'name' => 'Paper', 'quantity' => 1, 'price' => 1]);
+
+        $this->deleteJson(self::ADMIN.'/products/selected', ['ids' => [$used, $free]])->assertUnprocessable()
+            ->assertJsonPath('errors.ids.0', __('product-workflow.bulk_delete_unavailable', ['products' => 'USED']));
+        $this->assertDatabaseCount('products', 2);
+        $this->deleteJson(self::ADMIN.'/products/selected', ['ids' => [$free]])->assertNoContent();
+        $this->assertDatabaseMissing('products', ['id' => $free]);
+        $this->assertDatabaseHas('admin_actions', ['action' => 'product.deleted']);
+    }
+
+    public function test_rows_can_be_removed_from_a_checked_import(): void
+    {
+        Bus::fake();
+        Storage::fake('local');
+        $vendor = $this->vendor()->vendor;
+        $columns = CatalogueWorkbook::columns('new', false);
+        $input = $this->complete();
+        $row = fn (array $extra) => array_map(fn ($column) => ($extra + $input)[$column] ?? null, $columns);
+        $path = CatalogueWorkbook::write(['Products' => [['Template', 'MUWRID-1:new'], $columns,
+            $row(['sku' => 'GOOD', 'vendor_sku' => 'G']), $row(['sku' => 'BAD-1', 'vendor_sku' => 'B1', 'unit_id' => 999]), $row(['sku' => 'BAD-2', 'vendor_sku' => 'B2', 'unit_id' => 999])]]);
+        $upload = fn () => $this->postJson(self::ADMIN.'/imports', [
+            'kind' => 'new', 'vendor_id' => $vendor->id, 'file' => new UploadedFile($path, 'products.xlsx', null, null, true),
+        ]);
+        $validate = fn (int $id) => (new RunCatalogueImport($id, 'validate'))->handle(app(CatalogueImport::class));
+        try {
+            $admin = $this->admin();
+            $this->actingAs($admin);
+            $id = $upload()->assertAccepted()->json('id');
+            $url = self::ADMIN.'/imports/'.$id;
+            $validate($id);
+            $bad = $this->getJson($url)->assertJsonPath('batch.failed', 2)->assertJsonCount(2, 'invalid_ids')->json('invalid_ids');
+            $this->actingAs($this->admin())->postJson($url.'/remove-rows', ['ids' => $bad])->assertForbidden();
+            $this->actingAs($admin)->postJson($url.'/remove-rows', ['ids' => $bad])->assertOk()
+                ->assertJsonPath('status', 'ready')->assertJsonPath('total', 1)->assertJsonPath('failed', 0);
+
+            $upload()->assertOk()->assertJsonPath('id', $id);
+            $validate($id);
+            $good = ProductImportBatch::findOrFail($id)->rows()->where('status', 'valid')->value('id');
+            $this->postJson($url.'/remove-rows', ['ids' => [$good]])->assertOk()->assertJsonPath('status', 'validation_failed')->assertJsonPath('total', 2);
+            $rest = $this->getJson($url)->json('invalid_ids');
+            $this->postJson($url.'/remove-rows', ['ids' => $rest])->assertOk()->assertJsonPath('status', 'cancelled')->assertJsonPath('total', 0);
+            $this->postJson($url.'/remove-rows', ['ids' => $rest])->assertUnprocessable();
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_import_files_are_limited_to_100_products(): void
+    {
+        $columns = CatalogueWorkbook::columns('new', false);
+        $file = fn (int $count) => CatalogueWorkbook::write(['Products' => [['Template', 'MUWRID-1:new'], $columns,
+            ...array_map(fn ($number) => ['S'.$number], range(1, $count))]]);
+        $allowed = $file(100);
+        $tooMany = $file(101);
+        try {
+            $this->assertCount(100, iterator_to_array(CatalogueWorkbook::rows($allowed, 'new', false)));
+            $this->expectExceptionMessage(__('product-workflow.import_too_many', ['max' => 100]));
+            iterator_to_array(CatalogueWorkbook::rows($tooMany, 'new', false));
+        } finally {
+            unlink($allowed);
+            unlink($tooMany);
+        }
+    }
+
+    public function test_viewing_a_stalled_import_picks_it_up_again(): void
+    {
+        Bus::fake();
+        $user = $this->admin();
+        $batch = ProductImportBatch::create([
+            'uploaded_by' => $user->id, 'kind' => 'new', 'version' => CatalogueWorkbook::VERSION,
+            'filename' => 'products.xlsx', 'file_path' => 'catalogue-imports/products.xlsx', 'checksum' => str_repeat('a', 64), 'status' => 'uploaded',
+        ]);
+        $url = self::ADMIN.'/imports/'.$batch->id;
+        $this->actingAs($user)->getJson($url)->assertOk();
+        Bus::assertNotDispatchedAfterResponse(RunCatalogueImport::class);
+        $this->travel(31)->seconds();
+        $this->getJson($url)->assertOk();
+        $this->getJson($url)->assertOk();
+        Bus::assertDispatchedAfterResponseTimes(RunCatalogueImport::class, 1);
+
+        $batch->update(['status' => 'processing']);
+        $this->travel(121)->seconds();
+        $this->getJson($url)->assertOk();
+        Bus::assertDispatchedAfterResponse(fn (RunCatalogueImport $job) => $job->phase === 'process');
+    }
+
     public function test_bulk_updates_compare_live_prices_and_atomic_conflicts_roll_back(): void
     {
         Bus::fake();

@@ -34,5 +34,9 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="TAP_SECRET_KEY" value="" force="true"/>
+        <env name="NOON_APP_KEY" value="" force="true"/>
+        <env name="GEIDEA_PUBLIC_KEY" value="" force="true"/>
+        <env name="GEIDEA_API_PASSWORD" value="" force="true"/>
     </php>
 </phpunit>

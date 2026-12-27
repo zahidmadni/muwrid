@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
+use App\Models\PaymentTransaction;
+use App\Services\PaymentManager;
+use App\Services\SubscriptionCheckoutService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Stripe\Exception\ApiErrorException;
@@ -9,9 +13,25 @@ use Stripe\StripeClient;
 
 class SubscriptionController extends Controller
 {
-    public function index()
+    public function __construct(private readonly PaymentManager $payments, private readonly SubscriptionCheckoutService $checkout) {}
+
+    public function index(Request $request)
     {
-        return view('dashboard.subscription', ['plans' => config('subscriptions.plans')]);
+        $reference = $request->query('payment');
+
+        return view('dashboard.subscription', [
+            'plans' => config('subscriptions.plans'),
+            'gateway' => $this->onStripe($request->user()->company) ? null : $this->payments->defaultMethod(),
+            'payment' => is_string($reference)
+                ? PaymentTransaction::where('company_id', $request->user()->company_id)->where('reference', $reference)->first()
+                : null,
+        ]);
+    }
+
+    private function onStripe(Company $company): bool
+    {
+        return $company->stripe_subscription_id
+            && in_array($company->subscription_status, ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused']);
     }
 
     public function checkout(Request $request)
@@ -22,10 +42,19 @@ class SubscriptionController extends Controller
         if ($company->is_suspended) {
             return back()->with('error', __('Your workspace is suspended. Contact the platform administrator before subscribing.'));
         }
+        $onStripe = $this->onStripe($company);
+        if (! $onStripe && $method = $this->payments->defaultMethod()) {
+            if (! $this->checkout->canBuy($company, $data['plan'])) {
+                return back()->with('error', __('payments.cheaper_plan'));
+            }
+            $payment = $this->checkout->start($request->user(), $data['plan'], $method);
+
+            return isset($payment['redirect_url']) ? redirect()->away($payment['redirect_url']) : back()->with('error', $payment['message']);
+        }
         if (! config('subscriptions.secret') || ! $plan['stripe_price']) {
             return back()->with('error', __('Online billing is not configured yet. Your free trial works without a payment method. Contact your administrator to enable payments.'));
         }
-        if ($company->stripe_subscription_id && in_array($company->subscription_status, ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'])) {
+        if ($onStripe) {
             return $this->portal($request);
         }
         try {

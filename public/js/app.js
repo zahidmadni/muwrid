@@ -133,6 +133,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const button = form.querySelector('button[type="submit"], button:not([type])');
     if (button) {
       button.disabled = true;
+      if (form.dataset.busyLabel) {
+        // Slow steps, such as opening a payment page, say so and stay locked until the page changes.
+        button.textContent = form.dataset.busyLabel;
+        button.setAttribute('aria-busy', 'true');
+        document.querySelectorAll('form[data-busy-label] button').forEach(other => { other.disabled = true; });
+        return;
+      }
       setTimeout(() => { button.disabled = false; }, 6000);
     }
   });
@@ -319,4 +326,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const interval = setInterval(tick, 250);
     tick();
   });
+});
+
+// Coming back from a payment page can restore the locked button from the browser's cache.
+window.addEventListener('pageshow', event => {
+  if (event.persisted && document.querySelector('form[data-busy-label] [aria-busy="true"]')) window.location.reload();
 });

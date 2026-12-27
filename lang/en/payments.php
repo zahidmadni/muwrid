@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'title' => 'Payment Methods',
+    'subtitle' => 'Choose the gateway that collects new subscription payments.',
+    'default' => 'Default',
+    'gateway' => 'Gateway',
+    'keys' => 'Account keys',
+    'ready' => 'Ready',
+    'missing_keys' => 'Keys missing',
+    'keys_hint' => 'Account keys are kept in the server settings. A gateway collects payments once its keys are added. Payments already started finish on their original gateway.',
+    'needs_keys' => 'Add this gateway’s account keys on the server before making it the default.',
+    'save' => 'Save',
+    'default_saved' => ':name is now the default payment method.',
+    'description' => ':app :plan plan, 1 month',
+    'checkout_failed' => 'The payment page could not be opened. You have not been charged. Please try again later.',
+    'opening' => 'Opening payment page…',
+    'unavailable' => 'The payment service is not responding. You have not been charged. Please try again in a few minutes.',
+    'not_completed' => 'The payment was not completed.',
+    'cheaper_plan' => 'Your current plan is already paid for. You can move to a smaller plan when it ends.',
+    'result_paid' => 'Payment received. Your subscription is active.',
+    'result_failed' => 'The payment was not completed. You can choose a plan and try again.',
+    'result_pending' => 'Your payment is being confirmed. Refresh this page in a few minutes to see the result.',
+    'monthly_terms' => 'Prices are in Saudi riyals. Each payment covers one month and does not renew automatically.',
+    'total_with_vat' => 'Total with :percent% VAT:',
+];

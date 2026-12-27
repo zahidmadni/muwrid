@@ -26,6 +26,7 @@ return [
     'resend_limited' => 'You have reached the resend limit. Try again when the countdown ends.',
     'delivery_failed' => 'We couldn’t send a code. Try resending in a moment.',
     'network' => 'Something went wrong. Try again.',
+    'timeout' => 'This is taking too long. Check your inbox, or try again in a moment.',
     'session_expired' => 'Your session expired. Reload this page and sign in again if prompted.',
     'incomplete' => 'Enter all six digits.',
     'required' => 'Verify your work email to access your workspace.',

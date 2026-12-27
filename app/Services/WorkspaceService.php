@@ -29,7 +29,8 @@ class WorkspaceService
                 $roles = [
                     'Owner' => self::PERMISSIONS,
                     'Manager' => ['view dashboard', 'browse marketplace', 'place orders', 'approve orders'],
-                    'Buyer' => ['view dashboard', 'browse marketplace', 'place orders'],
+                    // Sign-ups are Buyers, so they pay for their own plan.
+                    'Buyer' => ['view dashboard', 'browse marketplace', 'place orders', 'manage subscription'],
                     'Viewer' => ['view dashboard', 'browse marketplace'],
                 ];
                 foreach ($roles as $name => $permissions) {

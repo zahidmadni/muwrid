@@ -31,17 +31,18 @@ class RunCatalogueImport implements ShouldQueue
 
     public function handle(CatalogueImport $imports): void
     {
+        if (! app()->runningInConsole()) {
+            set_time_limit(600);
+        }
         $batch = ProductImportBatch::findOrFail($this->batch);
         if ($this->phase === 'validate' && in_array($batch->status, ['uploaded', 'validating'], true)) {
             $imports->validateFile($batch);
         } elseif ($this->phase === 'process' && in_array($batch->status, ['queued', 'processing'], true)) {
-            $imports->process($batch);
-            $batch->refresh();
-            if ($batch->status === 'processing') {
-                static::dispatch($this->batch, 'process');
-            } else {
-                $this->notifyUploader($batch);
-            }
+            do {
+                $imports->process($batch);
+                $batch->refresh();
+            } while ($batch->status === 'processing');
+            $this->notifyUploader($batch);
         }
     }
 

@@ -135,6 +135,12 @@ if (app()->environment('local', 'testing')) {
         ->name('pricing.preview');
 }
 Route::post('/stripe/webhook', StripeWebhookController::class)->name('stripe.webhook');
+// Outside the web group: a cross-site POST carries no session cookie, and starting a new session would sign the customer out.
+Route::controller(\App\Http\Controllers\PaymentCallbackController::class)->prefix('payments/{reference}/{token}')->name('payments.')
+    ->withoutMiddleware('web')->middleware('throttle:120,1')->whereUuid('reference')->whereAlphaNumeric('token')->group(function () {
+        Route::match(['get', 'post'], '/return', 'returned')->name('return');
+        Route::post('/notify', 'notify')->name('notify');
+    });
 Route::get('/dashboard', fn () => to_route('dashboard'));
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('localization.supported'))])

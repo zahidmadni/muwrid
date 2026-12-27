@@ -35,4 +35,25 @@ return [
         ],
     ],
 
+    // The default gateway is chosen in the payment_methods table; only the keys live here.
+    'payment' => [
+        'tap' => [
+            'base_url' => env('TAP_BASE_URL', 'https://api.tap.company/v2'),
+            'secret_key' => env('TAP_SECRET_KEY'),
+        ],
+        'noon' => [
+            'base_url' => env('NOON_BASE_URL', 'https://api.sa.noonpayments.com'),
+            'business_id' => env('NOON_BUSINESS_ID'),
+            'app_id' => env('NOON_APP_ID'),
+            'app_key' => env('NOON_APP_KEY'),
+            'category' => env('NOON_CATEGORY', 'pay'),
+        ],
+        'geidea' => [
+            'base_url' => env('GEIDEA_BASE_URL', 'https://api.ksamerchant.geidea.net'),
+            'checkout_url' => env('GEIDEA_CHECKOUT_URL', 'https://www.ksamerchant.geidea.net/hpp/checkout'),
+            'public_key' => env('GEIDEA_PUBLIC_KEY'),
+            'api_password' => env('GEIDEA_API_PASSWORD'),
+        ],
+    ],
+
 ];

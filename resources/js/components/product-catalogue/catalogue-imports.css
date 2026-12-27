@@ -1,0 +1,37 @@
+/* Product import popup. Shares the order import popup's .boi-* styles. */
+.pim-dialog { margin: auto; padding: 0; border: 0; border-radius: 14px; width: min(760px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); background: #fff; box-shadow: 0 24px 64px rgba(16, 40, 30, .28); overflow: hidden; }
+.pim-dialog[open] { display: flex; flex-direction: column; }
+.pim-dialog:has(.pim-table) { width: min(1120px, calc(100vw - 32px)); }
+.pim-dialog::backdrop { background: rgba(14, 33, 26, .45); backdrop-filter: blur(2px); }
+.pim > .boi-head, .pim > .boi-steps, .pim .boi-foot, .pim .boi-body > * { flex-shrink: 0; }
+.pim-form { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; }
+.pim h3 label { display: inline; font: inherit; color: inherit; }
+.pim .pim-select { width: 100%; min-height: 40px; margin-block-start: 10px; appearance: none; padding-inline: 12px 36px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2350605a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px; }
+[dir=rtl] .pim .pim-select { background-position: left 12px center; }
+.pim .pim-template { margin-block-start: 4px; }
+.pim .boi-foot-hint select { width: auto; min-height: 34px; margin-inline-start: 6px; }
+.pim-links { display: flex; gap: 14px; margin-inline-start: auto; }
+.pim-links a { color: var(--ow-green); font-weight: 650; }
+.pim-wait { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.pim .pim-success { padding: 10px 12px; border: 1px solid #a4cdb8; border-radius: 9px; background: var(--boi-green-soft); color: var(--ow-green); font-size: 13px; }
+.pim .boi-alert { margin: 0; color: var(--boi-red); }
+.pim-table-wrap { overflow-x: auto; flex: none; background: #fff; border: 1px solid var(--boi-line); border-radius: 10px; }
+.pim-table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 12px; }
+.pim-table th, .pim-table td { padding: 9px 12px; border-block-end: 1px solid var(--boi-line); text-align: start; vertical-align: top; white-space: nowrap; color: var(--ow-ink); }
+.pim-table th { background: #f3f6f4; font-weight: 700; }
+.pim-table tr:last-child td { border-block-end: 0; }
+.pim-table .pim-wide { white-space: normal; min-width: 210px; }
+.pim-table small { display: block; color: var(--ow-muted); margin-block-start: 2px; }
+.pim-table .boi-status { margin: 0; }
+.pim-table .pim-error { color: var(--boi-red); white-space: normal; }
+.pim input[type=checkbox] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--ow-green); vertical-align: middle; cursor: pointer; }
+.pim .pim-remove label { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 650; }
+.pim .pim-remove small { flex-basis: 100%; color: var(--ow-muted); font-size: 12px; }
+@media (max-width: 720px) {
+    .pim .boi-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .pim .boi-metric { padding: 9px; }
+    .pim .boi-metric-icon { display: none; }
+    .pim .boi-foot { flex-wrap: wrap; }
+    .pim .boi-foot-hint { flex-basis: 100%; }
+    .pim .boi-foot .ow-btn { flex: 1; }
+}

@@ -75,6 +75,7 @@ export default {
         const activityLast = ref(0);
         const activityLoading = ref(false);
         const importMode = ref('new');
+        const importRun = ref(0);
         const importDialog = ref(null);
         const importMenu = ref(null);
         const settingsDialog = ref(null);
@@ -464,7 +465,7 @@ export default {
             tabs, activeTab, tabName, stockStates, statuses, chips, sections: SECTIONS, lookupFields: LOOKUPS, fieldName, lookup,
             number, money, date, image, editUrl, duplicateUrl, load, loadOptions, openPanel, applyFilters, clearFilters, removeChip,
             activateTab, sortBy, setPageSize, allMatching, allPage, selected, selectionCount, pageNumbers, clearSelection, togglePage,
-            toggleProduct, selectMatching, expanded, toggleVariants, importDialog, importMenu, closeImportMenuFromKeyboard, importMode, activeImport, openImport, previewDialog,
+            toggleProduct, selectMatching, expanded, toggleVariants, importDialog, importMenu, closeImportMenuFromKeyboard, importMode, importRun, activeImport, openImport, previewDialog,
             activityDialog, currentProduct, preview, activity, activityRows, activityPage, activityLast, activityLoading, formatAudit,
             bulkDialog, bulkAction, bulkValue, bulkReason, bulkActions, statusActions, bulkField, needsReason, actionName, openBulk, commitBulk, exportUrl,
             settingsDialog, preferencesDraft, preferenceOrder, openSettings, setColumn, moveColumn, savePreferences, resetPreferences,
@@ -663,9 +664,8 @@ export default {
             </div>
         </footer>
 
-        <dialog ref="importDialog" class="catalogue-import-dialog cw-dialog cw-import">
-            <div class="cw-dialog-head"><h3>{{ importMode==='new'?labels.import_new:importMode==='bulk'?labels.import_bulk:copy.import_history }}</h3><button type="button" class="cw-btn" @click="importDialog.close()">{{ labels.close }}</button></div>
-            <CatalogueImports :key="importMode" :config="activeImport" />
+        <dialog ref="importDialog" class="pim-dialog" :aria-label="importMode==='new'?labels.import_new:importMode==='bulk'?labels.import_bulk:copy.import_history" @close="importRun++">
+            <CatalogueImports :key="importMode+importRun" :config="activeImport" closable @close="importDialog.close()" @imported="load(page)" />
         </dialog>
         <dialog ref="settingsDialog" class="cw-dialog" aria-labelledby="cw-settings-title">
             <form @submit.prevent="savePreferences">

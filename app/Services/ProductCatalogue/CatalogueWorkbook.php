@@ -18,11 +18,11 @@ final class CatalogueWorkbook
     {
         if ($kind === 'new') {
             return [
-                ...($vendor ? [] : ['vendor_id', 'sku']),
+                ...($vendor ? [] : ['sku']),
                 'vendor_sku', 'barcode', 'name_en', 'name_ar', 'description_en', 'description_ar',
                 'primary_category_id', 'subcategory_id', 'brand_id', 'unit_id', 'vendor_cost', 'price',
                 ...($vendor ? [] : ['vat_basis_points']),
-                'stock_quantity', 'available', 'minimum_order', 'units_per_carton', 'weight_kg',
+                'stock_quantity', 'minimum_order', 'units_per_carton', 'weight_kg',
                 'length_cm', 'width_cm', 'height_cm', 'vendor_remarks',
             ];
         }
@@ -47,7 +47,7 @@ final class CatalogueWorkbook
                 [__('product-workflow.import_instruction')],
                 [__('product-workflow.import_required')],
                 [__('product-workflow.import_identity')],
-                [__('product-workflow.import_values')],
+                [__($kind === 'new' ? 'product-workflow.import_values_new' : 'product-workflow.import_values')],
                 [__('product-workflow.import_clear')],
             ],
             'Example' => [$columns, array_map(fn ($column) => $sample[$column] ?? null, $columns)],
@@ -185,7 +185,19 @@ final class CatalogueWorkbook
                     }
                     if ($number === 2) {
                         $header = array_column($cells, 'value');
-                        if (! $versionSeen || $header !== self::columns($kind, $vendor) || array_keys($cells) !== range(0, count($header) - 1)
+                        $columns = self::columns($kind, $vendor);
+                        // Older new-product templates also had available after stock_quantity and, for admins, vendor_id first.
+                        $layout = $header;
+                        if ($kind === 'new') {
+                            if (! $vendor && ($layout[0] ?? null) === 'vendor_id') {
+                                array_shift($layout);
+                            }
+                            $stock = array_search('stock_quantity', $layout, true);
+                            if ($stock !== false && ($layout[$stock + 1] ?? null) === 'available') {
+                                array_splice($layout, $stock + 1, 1);
+                            }
+                        }
+                        if (! $versionSeen || $layout !== $columns || array_keys($cells) !== range(0, count($header) - 1)
                             || in_array(true, array_column($cells, 'formula'), true)) {
                             self::invalid();
                         }
@@ -212,7 +224,7 @@ final class CatalogueWorkbook
                         continue;
                     }
                     if (++$seen > config('product_catalogue.max_rows')) {
-                        self::invalid();
+                        throw ValidationException::withMessages(['file' => __('product-workflow.import_too_many', ['max' => config('product_catalogue.max_rows')])]);
                     }
 
                     yield $number => [$data, $errors];
