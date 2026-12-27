@@ -392,6 +392,7 @@ class CatalogueController extends Controller
                 'imports' => [
                     'csrf' => csrf_token(), 'labels' => __('product-workflow'),
                     'vendors' => $vendor ? null : \App\Services\ProductCatalogue\CatalogueImport::vendorChoices(),
+                    'editor' => \App\Services\ProductCatalogue\CatalogueImport::editor((bool) $vendor, $vendor || $user->can('catalogue.vendor-cost')),
                     'atomicLimit' => config('product_catalogue.atomic_rows'),
                     'limits' => ['mb' => intdiv(config('product_catalogue.upload_kilobytes'), 1024), 'rows' => config('product_catalogue.max_rows')],
                     'download' => $manage || (! $vendor && $user->can('catalogue.download-import')),

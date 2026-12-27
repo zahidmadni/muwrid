@@ -336,7 +336,7 @@ class ProductCatalogueWorkflowTest extends TestCase
             $id = $upload()->assertAccepted()->json('id');
             $url = self::ADMIN.'/imports/'.$id;
             $validate($id);
-            $bad = $this->getJson($url)->assertJsonPath('batch.failed', 2)->assertJsonCount(2, 'invalid_ids')->json('invalid_ids');
+            $bad = $this->getJson($url)->assertJsonPath('batch.failed', 2)->assertOk()->collect('rows.data')->where('status', 'invalid')->pluck('id')->values()->all();
             $this->actingAs($this->admin())->postJson($url.'/remove-rows', ['ids' => $bad])->assertForbidden();
             $this->actingAs($admin)->postJson($url.'/remove-rows', ['ids' => $bad])->assertOk()
                 ->assertJsonPath('status', 'ready')->assertJsonPath('total', 1)->assertJsonPath('failed', 0);
@@ -345,9 +345,82 @@ class ProductCatalogueWorkflowTest extends TestCase
             $validate($id);
             $good = ProductImportBatch::findOrFail($id)->rows()->where('status', 'valid')->value('id');
             $this->postJson($url.'/remove-rows', ['ids' => [$good]])->assertOk()->assertJsonPath('status', 'validation_failed')->assertJsonPath('total', 2);
-            $rest = $this->getJson($url)->json('invalid_ids');
+            $rest = $this->getJson($url)->collect('rows.data')->where('status', 'invalid')->pluck('id')->values()->all();
             $this->postJson($url.'/remove-rows', ['ids' => $rest])->assertOk()->assertJsonPath('status', 'cancelled')->assertJsonPath('total', 0);
             $this->postJson($url.'/remove-rows', ['ids' => $rest])->assertUnprocessable();
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_rows_with_errors_can_be_corrected_in_the_popup(): void
+    {
+        Bus::fake();
+        Storage::fake('local');
+        $vendor = $this->vendor()->vendor;
+        $columns = CatalogueWorkbook::columns('new', false);
+        $input = $this->complete();
+        $row = fn (array $extra) => array_map(fn ($column) => ($extra + $input)[$column] ?? null, $columns);
+        $path = CatalogueWorkbook::write(['Products' => [['Template', 'MUWRID-1:new'], $columns,
+            $row(['sku' => 'GOOD', 'vendor_sku' => 'G']), $row(['sku' => 'BAD-1', 'vendor_sku' => 'B1', 'price' => '12.345']), $row(['sku' => 'BAD-2', 'vendor_sku' => 'B2', 'unit_id' => 999])]]);
+        $run = fn (int $id, string $step) => (new RunCatalogueImport($id, $step))->handle(app(CatalogueImport::class));
+        try {
+            $admin = $this->admin();
+            $id = $this->actingAs($admin)->postJson(self::ADMIN.'/imports', [
+                'kind' => 'new', 'vendor_id' => $vendor->id, 'file' => new UploadedFile($path, 'products.xlsx', null, null, true),
+            ])->assertAccepted()->json('id');
+            $url = self::ADMIN.'/imports/'.$id;
+            $run($id, 'validate');
+            [$first, $second] = $this->getJson($url)->assertOk()->collect('rows.data')->where('status', 'invalid')->pluck('id')->values()->all();
+            $good = ProductImportBatch::findOrFail($id)->rows()->where('status', 'valid')->value('id');
+
+            $this->actingAs($this->admin())->postJson("$url/rows/$first", ['input' => ['price' => '1']])->assertForbidden();
+            $this->actingAs($admin)->postJson("$url/rows/$first", ['input' => ['price' => 'abc']])->assertOk()
+                ->assertJsonPath('row.status', 'invalid')->assertJsonPath('row.input.price', 'abc')->assertJsonStructure(['row' => ['errors' => ['price']]]);
+            $this->postJson("$url/rows/$first", ['input' => ['price' => '69.60', 'sku' => 'GOOD']])->assertOk()->assertJsonStructure(['row' => ['errors' => ['sku']]]);
+            $this->postJson("$url/rows/$first", ['input' => ['sku' => 'FIXED-1', 'vendor_id' => '999']])->assertOk()->assertJsonPath('row.status', 'valid');
+            // A corrected row stays editable until it is added.
+            $this->postJson("$url/rows/$first", ['input' => ['price' => '69.6x']])->assertOk()->assertJsonPath('row.status', 'invalid');
+            $this->postJson("$url/rows/$first", ['input' => ['price' => '69.60']])->assertOk()->assertJsonPath('row.status', 'valid');
+            $this->getJson($url)->assertJsonPath('batch.status', 'ready')->assertJsonPath('batch.failed', 1);
+
+            // A repeated SKU settles by itself once the other row changes.
+            $this->postJson("$url/rows/$second", ['input' => ['sku' => 'FIXED-1', 'unit_id' => (string) $input['unit_id']]])->assertOk()->assertJsonStructure(['row' => ['errors' => ['sku']]]);
+            $this->postJson("$url/rows/$first", ['input' => ['sku' => 'OTHER']])->assertOk()->assertJsonPath('rechecked.0.id', $second)->assertJsonPath('rechecked.0.status', 'valid');
+            $this->postJson("$url/rows/$second", ['input' => ['sku' => 'BAD-2', 'unit_id' => '999']])->assertOk()->assertJsonPath('row.status', 'invalid');
+            $this->postJson("$url/rows/$first", ['input' => ['sku' => 'FIXED-1']])->assertOk()->assertJsonPath('row.status', 'valid');
+            $this->assertCount(3, $this->getJson($url.'?all=1')->json('rows.data'));
+
+            $this->postJson($url.'/confirm', ['mode' => 'partial'])->assertAccepted();
+            $run($id, 'process');
+            $this->getJson($url)->assertJsonPath('batch.status', 'partial')->assertJsonPath('batch.successful', 2);
+            $fixed = Product::where('sku', 'FIXED-1')->firstOrFail();
+            $this->assertSame([6960, $vendor->id], [(int) $fixed->price, (int) $fixed->vendor_id]);
+
+            $this->postJson("$url/rows/$good", ['input' => ['price' => '1']])->assertUnprocessable();
+            $this->postJson("$url/rows/$second", ['input' => ['unit_id' => (string) $input['unit_id']]])->assertOk()->assertJsonPath('row.status', 'valid');
+            $this->getJson($url)->assertJsonPath('batch.status', 'ready')->assertJsonPath('batch.finished_at', null);
+            $this->postJson($url.'/confirm', ['mode' => 'partial'])->assertAccepted();
+            $run($id, 'process');
+            $this->getJson($url)->assertJsonPath('batch.status', 'completed')->assertJsonPath('batch.successful', 3)->assertJsonPath('batch.failed', 0);
+            $this->assertSame(3, Product::whereIn('sku', ['GOOD', 'FIXED-1', 'BAD-2'])->count());
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_calculated_excel_numbers_are_read_as_shown(): void
+    {
+        $path = CatalogueWorkbook::write(['Products' => [['Template', 'MUWRID-1:new'], CatalogueWorkbook::columns('new', false), ['A']]]);
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('</sheetData>',
+            '<row r="4"><c r="A4" t="inlineStr"><is><t>1.50</t></is></c><c r="L4"><v>57.999999999999993</v></c><c r="M4"><v>69.599999999999994</v></c><c r="O4"><v>1.2E2</v></c><c r="R4"><v>12.345</v></c></row></sheetData>', $sheet));
+        $zip->close();
+        try {
+            $data = iterator_to_array(CatalogueWorkbook::rows($path, 'new', false))[4][0];
+            $this->assertSame(['1.50', '58', '69.6', '120', '12.345'], array_values($data));
         } finally {
             unlink($path);
         }

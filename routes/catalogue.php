@@ -23,6 +23,7 @@ Route::prefix('catalogue')
             Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
             Route::get('/{batch}', 'show')->whereNumber('batch')->name('show');
             Route::post('/{batch}/confirm', 'confirm')->whereNumber('batch')->name('confirm');
+            Route::post('/{batch}/rows/{row}', 'updateRow')->whereNumber(['batch', 'row'])->name('rows.update');
             Route::post('/{batch}/remove-rows', 'removeRows')->whereNumber('batch')->name('remove-rows');
             Route::post('/{batch}/cancel', 'cancel')->whereNumber('batch')->name('cancel');
             Route::get('/{batch}/{file}', 'download')->whereNumber('batch')

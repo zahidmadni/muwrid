@@ -1,6 +1,7 @@
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { catalogUrl, requestCatalog } from '../catalog/api.js';
 import OrderIcon from '../orders/OrderIcon.js';
+import ImportReview from './ImportReview.js';
 import '../orders/order-workspace.css';
 import '../orders/bulk-order-import.css';
 import './catalogue-imports.css';
@@ -8,9 +9,9 @@ import './catalogue-imports.css';
 const running = ['uploaded', 'validating', 'queued', 'processing'];
 
 export default {
-    components: { OrderIcon },
+    components: { ImportReview, OrderIcon },
     props: { config: { type: Object, required: true }, closable: Boolean },
-    emits: ['imported', 'close'],
+    emits: ['imported', 'close', 'busy'],
     setup({ config }, { emit }) {
         const { labels, urls, mode } = config;
         const kind = ref(mode === 'bulk' ? 'light' : 'new');
@@ -36,7 +37,7 @@ export default {
             const record = batch.value;
             const text = isNew.value && !record.processing_error && labels.import_message[record.status];
             if (!text) return '';
-            const values = { ready: record.total - record.failed - record.skipped, total: record.total, added: record.successful, failed: record.failed };
+            const values = { ready: record.total - record.failed - record.skipped - record.successful, total: record.total, added: record.successful, failed: record.failed };
             return text.replace(/:(ready|total|added|failed)/g, (match, key) => values[key]);
         });
         const productName = row => (document.documentElement.lang === 'ar' ? row.input.name_ar || row.input.name_en : row.input.name_en || row.input.name_ar) || '—';
@@ -52,16 +53,13 @@ export default {
             const vendorMissing = needsVendor && !vendorId.value;
             return vendorMissing && !file.value ? ui.need_both : vendorMissing ? ui.need_vendor : !file.value ? ui.need_file : ui.ready_check;
         });
-        const ready = computed(() => batch.value ? batch.value.total - batch.value.failed - batch.value.skipped : 0);
-        const invalidIds = ref([]);
-        const selected = ref([]);
-        const canRemove = computed(() => mode !== 'history' && isNew.value && ['ready', 'validation_failed'].includes(batch.value.status));
-        const has = ids => ids.length > 0 && ids.every(id => selected.value.includes(id));
-        const pageIds = computed(() => rows.value?.data.map(row => row.id) ?? []);
-        const toggle = (ids, checked) => {
-            const rest = selected.value.filter(id => !ids.includes(id));
-            selected.value = checked ? [...rest, ...ids] : rest;
-        };
+        const ready = computed(() => batch.value ? batch.value.total - batch.value.failed - batch.value.skipped - batch.value.successful : 0);
+        // New products that were not added yet are corrected in the grid; everything else is shown as a plain result.
+        const review = computed(() => mode !== 'history' && isNew.value && !!config.editor && !!rows.value?.data.length
+            && ['ready', 'validation_failed', 'partial', 'failed'].includes(batch.value.status));
+        const reviewMessage = computed(() => ['partial', 'failed'].includes(batch.value?.status) ? message.value : '');
+        // Esc must not close the popup while there are corrections that would be lost.
+        watch(review, open => emit('busy', open));
         const dragging = ref(false);
         const size = bytes => bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
@@ -87,12 +85,11 @@ export default {
             clearTimeout(timer);
             const sequence = ++generation;
             try {
-                const result = await api(catalogUrl(`${urls.index}/${id}`, { page }));
+                const result = await api(catalogUrl(`${urls.index}/${id}`, mode === 'new' ? { all: 1 } : { page }));
                 if (sequence !== generation) return;
                 const finished = batch.value?.id === result.batch.id && !batch.value.finished_at && result.batch.finished_at;
                 batch.value = result.batch;
                 rows.value = result.rows;
-                invalidIds.value = result.invalid_ids ?? [];
                 if (isRunning.value) timer = setTimeout(() => show(id, page), 1800);
                 else if (finished && result.batch.successful) emit('imported');
             } catch (exception) {
@@ -104,7 +101,6 @@ export default {
             generation++;
             clearTimeout(timer);
             batch.value = null;
-            selected.value = [];
             rows.value = null;
             file.value = null;
             error.value = '';
@@ -122,22 +118,6 @@ export default {
             try {
                 const record = await api(urls.store, { method: 'POST', body });
                 await show(record.id);
-            } catch (exception) {
-                error.value = fail(exception);
-            } finally {
-                busy.value = false;
-            }
-        }
-
-        async function removeSelected() {
-            if (busy.value || !selected.value.length) return;
-            busy.value = true;
-            error.value = '';
-            try {
-                const record = await api(`${urls.index}/${batch.value.id}/remove-rows`, { method: 'POST', body: { ids: selected.value } });
-                selected.value = [];
-                if (record.total) await show(record.id);
-                else clearBatch();
             } catch (exception) {
                 error.value = fail(exception);
             } finally {
@@ -171,11 +151,11 @@ export default {
 
         return {
             labels, urls, config, mode, kind, needsVendor, vendorId, file, batch, history, rows, execution, busy, error, templateUrl,
-            invalidIds, selected, canRemove, has, pageIds, toggle, removeSelected, ui, fill, title, steps, step, hint, ready, dragging, size, isNew, showCost, message, productName, amount, atomicAvailable, isRunning, attach, loadHistory, show, clearBatch, upload, confirm, value,
+            review, reviewMessage, ui, fill, title, steps, step, hint, ready, dragging, size, isNew, showCost, message, productName, amount, atomicAvailable, isRunning, attach, loadHistory, show, clearBatch, upload, confirm, value,
         };
     },
     template: `
-      <div class="ow boi pim">
+      <div :class="['ow', 'boi', 'pim', { 'boi-wide': review }]">
         <header class="boi-head">
           <span class="boi-head-icon"><OrderIcon :name="mode === 'history' ? 'clock' : 'upload'"/></span>
           <div class="boi-head-copy"><h2>{{ title }}</h2><p>{{ ui['intro_'+mode] }}</p></div>
@@ -226,6 +206,9 @@ export default {
             <button type="button" class="ow-btn" :disabled="history.current_page>=history.last_page" @click="loadHistory(history.current_page+1)">{{ labels.next }}</button></div>
         </div>
 
+        <ImportReview v-else-if="review" :key="batch.id" :config="config" :batch="batch" :initial="rows.data" :url="urls.index+'/'+batch.id" :message="reviewMessage" :error="error" :submitting="busy" :closable="closable"
+          @submit="confirm" @replace="clearBatch" @close="$emit('close')"/>
+
         <template v-else>
           <div class="boi-body">
             <div class="boi-customer-bar"><OrderIcon name="document"/><strong><bdi>{{ batch.filename }}</bdi></strong><span v-if="batch.target_vendor_name">{{ labels.fields.vendor_id }}: <bdi>{{ batch.target_vendor_name }}</bdi></span>
@@ -233,21 +216,16 @@ export default {
             <div v-if="isRunning" class="boi-card pim-wait" role="status"><span class="boi-spinner"></span>{{ ['queued','processing'].includes(batch.status) ? ui.importing : ui.checking }}</div>
             <template v-else>
               <div v-if="error || batch.processing_error" class="boi-alert" role="alert">{{ error || batch.processing_error }}</div>
-              <p v-if="message" :class="batch.failed && batch.status !== 'ready' ? 'boi-alert' : 'pim-success'" role="status">{{ message }}<template v-if="batch.status === 'ready' && batch.failed">{{ ' ' }}{{ ui.skip_note }}</template></p>
+              <p v-if="message" :class="batch.failed && batch.status !== 'ready' ? 'boi-alert' : 'pim-success'" role="status">{{ message }}</p>
               <div class="boi-metrics" v-if="batch.total">
                 <div class="boi-metric boi-metric-valid"><span class="boi-metric-icon"><OrderIcon name="check"/></span><div><strong>{{ batch.status === 'ready' ? ready : batch.successful }}</strong><span>{{ !isNew ? labels.successful : batch.status === 'ready' ? ui.to_add : ui.added }}</span></div></div>
                 <div :class="['boi-metric', { 'boi-metric-error': batch.failed }]"><span class="boi-metric-icon"><OrderIcon name="reject"/></span><div><strong>{{ batch.failed }}</strong><span>{{ ui.errors }}</span></div></div>
                 <div class="boi-metric"><span class="boi-metric-icon"><OrderIcon name="box"/></span><div><strong>{{ batch.total }}</strong><span>{{ ui.total }}</span></div></div>
               </div>
             </template>
-            <div v-if="canRemove && (invalidIds.length || selected.length)" class="boi-bulk pim-remove">
-              <label v-if="invalidIds.length"><input type="checkbox" :checked="has(invalidIds)" :disabled="busy" @change="toggle(invalidIds, $event.target.checked)"> {{ fill(ui.select_errors, { count: invalidIds.length }) }}</label>
-              <button type="button" class="ow-btn ow-danger" :disabled="busy || !selected.length" @click="removeSelected">{{ fill(ui.remove_selected, { count: selected.length }) }}</button>
-              <small>{{ ui.remove_hint }}</small>
-            </div>
-            <div v-if="isNew && rows?.data.length" class="pim-table-wrap"><table class="pim-table"><thead><tr><th v-if="canRemove"><input type="checkbox" :checked="has(pageIds)" :disabled="busy" :aria-label="ui.select_page" :title="ui.select_page" @change="toggle(pageIds, $event.target.checked)"></th><th>{{ labels.row_number }}</th><th>{{ labels.import_product }}</th><th>{{ labels.import_result }}</th><th>{{ labels.fields.primary_category_id }}</th><th>{{ labels.fields.unit_id }}</th>
+            <div v-if="isNew && rows?.data.length" class="pim-table-wrap"><table class="pim-table"><thead><tr><th>{{ labels.row_number }}</th><th>{{ labels.import_product }}</th><th>{{ labels.import_result }}</th><th>{{ labels.fields.primary_category_id }}</th><th>{{ labels.fields.unit_id }}</th>
               <th v-if="showCost">{{ labels.fields.vendor_cost }}</th><th>{{ labels.fields.price }}</th><th>{{ labels.fields.stock_quantity }}</th></tr></thead>
-              <tbody><tr v-for="row in rows.data" :key="row.id"><td v-if="canRemove"><input type="checkbox" :checked="selected.includes(row.id)" :disabled="busy" :aria-label="fill(ui.select_row, { row: row.number })" @change="toggle([row.id], $event.target.checked)"></td><td>{{ row.number }}</td><td class="pim-wide"><strong><bdi>{{ productName(row) }}</bdi></strong><small><bdi>{{ row.input.sku || row.input.vendor_sku }}</bdi></small></td>
+              <tbody><tr v-for="row in rows.data" :key="row.id"><td>{{ row.number }}</td><td class="pim-wide"><strong><bdi>{{ productName(row) }}</bdi></strong><small><bdi>{{ row.input.sku || row.input.vendor_sku }}</bdi></small></td>
                 <td :class="{ 'pim-wide': row.status === 'invalid' }"><span :class="['boi-status', row.status === 'invalid' ? 'boi-status-error' : 'boi-status-valid']">{{ labels.import_row_result[row.status] }}</span>
                   <small v-for="(messages,field) in row.errors" :key="field" class="pim-error"><template v-if="field !== '_row'">{{ labels.fields[field] ?? field }}: </template>{{ messages.join(' · ') }}</small></td>
                 <td>{{ row.category_name ?? '—' }}</td><td>{{ row.unit_name ?? '—' }}</td><td v-if="showCost">{{ amount(row.input.vendor_cost) }}</td><td>{{ amount(row.input.price) }}</td><td>{{ row.input.stock_quantity ?? '—' }}</td></tr></tbody></table></div>

@@ -25,13 +25,24 @@
 .pim-table .boi-status { margin: 0; }
 .pim-table .pim-error { color: var(--boi-red); white-space: normal; }
 .pim input[type=checkbox] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--ow-green); vertical-align: middle; cursor: pointer; }
-.pim .pim-remove label { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 650; }
-.pim .pim-remove small { flex-basis: 100%; color: var(--ow-muted); font-size: 12px; }
+.pim-dialog:has(.boi-wide) { width: min(1440px, calc(100vw - 32px)); height: calc(100dvh - 32px); }
+.pim.boi-wide .boi-body > .boi-grid-wrap { flex: 1 1 0; }
+.ow.pim .boi-cell select { width: 100%; min-width: 170px; min-height: 30px; margin: 0; border: 1px solid transparent; border-radius: 6px; padding: 4px 24px 4px 7px; appearance: none; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2350605a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 7px center / 13px; font-size: 12px; }
+[dir=rtl] .ow.pim .boi-cell select { padding: 4px 7px 4px 24px; background-position: left 7px center; }
+.ow.pim .boi-cell select:hover { border-color: var(--boi-line); background-color: #fff; }
+.ow.pim .boi-cell select:focus { border-color: var(--ow-green); background-color: #fff; outline: none; box-shadow: 0 0 0 3px rgba(17, 104, 63, .12); }
+.ow.pim .boi-cell-invalid select { border-color: var(--boi-red-line); background-color: #fff; color: var(--boi-red); }
+.ow.pim .boi-cell:not(.boi-cell-invalid) :is(.et, select) { color: var(--ow-ink); }
+.pim .boi-issue-list .pim-error { color: var(--boi-red); font-size: 11px; white-space: normal; }
+.pim .pim-skip { color: var(--ow-muted); font-size: 12px; }
 @media (max-width: 720px) {
     .pim .boi-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .pim .boi-metric { padding: 9px; }
     .pim .boi-metric-icon { display: none; }
     .pim .boi-foot { flex-wrap: wrap; }
-    .pim .boi-foot-hint { flex-basis: 100%; }
+    .pim .boi-foot-hint, .pim .boi-foot-status { flex-basis: 100%; flex-wrap: wrap; }
+    .pim .boi-foot .boi-next-error { flex: none; }
+    .pim.boi-wide .boi-body { overflow: auto; }
+    .pim.boi-wide .boi-body > .boi-grid-wrap { flex: none; height: 60dvh; }
     .pim .boi-foot .ow-btn { flex: 1; }
 }

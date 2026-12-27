@@ -43,6 +43,7 @@ class CatalogueImportController extends Controller
                 'mode' => $mode, 'csrf' => csrf_token(), 'labels' => __('product-workflow'),
                 'download' => $vendor ? $request->attributes->get('catalogueVendorRole') === 'admin' : $request->user()->can('catalogue.download-import'),
                 'vendors' => $mode === 'new' && ! $vendor ? CatalogueImport::vendorChoices() : null,
+                'editor' => $mode === 'new' ? CatalogueImport::editor((bool) $vendor, $vendor || $request->user()->can('catalogue.vendor-cost')) : null,
                 'atomicLimit' => config('product_catalogue.atomic_rows'),
                 'limits' => ['mb' => intdiv(config('product_catalogue.upload_kilobytes'), 1024), 'rows' => config('product_catalogue.max_rows')],
                 'urls' => ['index' => route($name.'index'), 'template' => route($name.'template'), 'store' => route($name.'store')],
@@ -90,7 +91,7 @@ class CatalogueImportController extends Controller
         $vendorId = $request->attributes->get('catalogueVendor')?->id;
         $existing = ProductImportBatch::where($key)->first();
         if ($existing && $existing->vendor_id === $vendorId && (in_array($existing->status, ['completed', 'partial', 'failed', 'cancelled'], true)
-            || ($existing->status === 'validation_failed' && ! $existing->file_path))) {
+            || $existing->successful > 0 || ($existing->status === 'validation_failed' && ! $existing->file_path))) {
             // A finished import stays in the history; uploading the file again starts a new one.
             $existing->update(['checksum' => hash('sha256', $checksum.':'.$existing->id)]);
             $existing = null;
@@ -134,7 +135,7 @@ class CatalogueImportController extends Controller
     public function show(Request $request, int $batch)
     {
         $record = $this->record($request, $batch);
-        $rows = $record->rows()->orderBy('number')->paginate(30)->through(fn ($row) => $this->redactRow($request, $row));
+        $rows = $record->rows()->orderBy('number')->paginate($record->kind === 'new' && $request->boolean('all') ? 2000 : 30)->through(fn ($row) => $this->redactRow($request, $row));
         if ($record->kind === 'new') {
             $this->nameReferences($rows);
         }
@@ -144,9 +145,7 @@ class CatalogueImportController extends Controller
             $record->unsetRelation('targetVendor');
         }
 
-        $invalid = in_array($record->status, ['ready', 'validation_failed'], true) ? $record->rows()->where('status', 'invalid')->orderBy('number')->pluck('id') : [];
-
-        return response()->json(['batch' => $record, 'rows' => $rows, 'invalid_ids' => $invalid]);
+        return response()->json(['batch' => $record, 'rows' => $rows]);
     }
 
     public function confirm(Request $request, int $batch)
@@ -168,30 +167,52 @@ class CatalogueImportController extends Controller
     }
 
     /** Leaves the chosen rows out of an import that has been checked but not confirmed. The uploaded file is unchanged. */
-    public function removeRows(Request $request, int $batch)
+    public function removeRows(Request $request, CatalogueImport $import, int $batch)
     {
         $data = $request->validate(['ids' => 'required|array|min:1|max:'.config('product_catalogue.max_rows'), 'ids.*' => 'required|integer|distinct']);
         $record = $this->record($request, $batch);
         $this->authorizeImport($request, $record->kind);
         abort_unless($record->uploaded_by === $request->user()->id, 403);
-        $record = DB::transaction(function () use ($record, $data) {
+        $record = DB::transaction(function () use ($record, $data, $import) {
             $record = ProductImportBatch::lockForUpdate()->findOrFail($record->id);
             if (! in_array($record->status, ['ready', 'validation_failed'], true)) {
                 throw ValidationException::withMessages(['ids' => __('product-workflow.import_not_ready')]);
             }
-            $record->rows()->whereIn('id', $data['ids'])->delete();
-            $counts = $record->rows()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
-            $total = (int) $counts->sum();
-            $record->update([
-                'total' => $total, 'failed' => (int) ($counts['invalid'] ?? 0), 'skipped' => (int) ($counts['skipped'] ?? 0),
-                'status' => $total === 0 ? 'cancelled' : (($counts['valid'] ?? 0) > 0 ? 'ready' : 'validation_failed'),
-                'finished_at' => $total === 0 ? now() : null,
-            ]);
+            $record->rows()->whereIn('id', $data['ids'])->where('status', '!=', 'applied')->delete();
+            $rechecked = $import->recheckDuplicates($record);
+            $import->recount($record);
 
-            return $record;
+            return $record->toArray() + ['rechecked' => $rechecked];
         });
 
         return response()->json($record);
+    }
+
+    /** Corrects one new product that was not added yet, before the import is confirmed or after the rest was added. */
+    public function updateRow(Request $request, CatalogueImport $import, int $batch, int $row)
+    {
+        $data = $request->validate(['input' => 'required|array|max:40', 'input.*' => 'nullable|string|max:5000']);
+        $record = $this->record($request, $batch);
+        $this->authorizeImport($request, $record->kind);
+        abort_unless($record->uploaded_by === $request->user()->id, 403);
+        $vendor = $request->attributes->has('catalogueVendor');
+        $cost = $vendor || $request->user()->can('catalogue.vendor-cost');
+        $fields = [...array_diff(CatalogueWorkbook::columns('new', $vendor), $cost ? [] : ['vendor_cost']), 'available'];
+        $values = array_intersect_key($data['input'], array_flip($fields));
+        [$entry, $rechecked] = DB::transaction(function () use ($record, $row, $values, $import) {
+            $record = ProductImportBatch::lockForUpdate()->findOrFail($record->id);
+            $entry = $record->rows()->lockForUpdate()->findOrFail($row);
+            if ($record->kind !== 'new' || ! in_array($entry->status, ['invalid', 'valid'], true) || ! in_array($record->status, ['ready', 'validation_failed', 'partial', 'failed'], true)) {
+                throw ValidationException::withMessages(['input' => __('product-workflow.import_row_locked')]);
+            }
+            $import->correctRow($record, $entry, $values);
+            $rechecked = $import->recheckDuplicates($record, $entry->id);
+            $import->recount($record);
+
+            return [$entry, $rechecked];
+        });
+
+        return response()->json(['row' => $this->redactRow($request, $entry), 'rechecked' => $rechecked]);
     }
 
     public function cancel(Request $request, int $batch)

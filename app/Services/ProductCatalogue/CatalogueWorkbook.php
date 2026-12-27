@@ -451,7 +451,12 @@ final class CatalogueWorkbook
                 'inlineStr' => implode('', array_map('strval', $cell->xpath('.//*[local-name()="t"]') ?: [])),
                 default => $content,
             };
-            $cells[$index] = ['value' => trim($value), 'text' => in_array($type, ['s', 'inlineStr', 'str'], true),
+            $text = in_array($type, ['s', 'inlineStr', 'str'], true);
+            if (! $text && preg_match('/\A-?[0-9]+(?:\.[0-9]+)?(?:E[+-]?[0-9]{1,2})?\z/i', $value) && preg_match('/[.E]/i', $value)) {
+                // Excel stores a calculated 69.60 as 69.599999999999994; read the number it shows.
+                $value = rtrim(rtrim(sprintf('%.9F', (float) $value), '0'), '.');
+            }
+            $cells[$index] = ['value' => trim($value), 'text' => $text,
                 'formula' => (bool) $cell->xpath('./*[local-name()="f"]')];
         }
         ksort($cells);
