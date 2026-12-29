@@ -44,7 +44,7 @@ return [
         'noon' => [
             // Noon has a separate Saudi server for live and for test keys.
             'base_url' => env('NOON_BASE_URL') ?: (strtolower((string) env('NOON_PAYMENTS_MODE', 'Live')) === 'live'
-                ? 'https://api.sa.noonpayments.com' : 'https://api-test.sa.noonpayments.com'),
+                ? 'https://api-test.sa.noonpayments.com' : 'https://api-test.sa.noonpayments.com'),
             // The base64 of "business.application:key".
             'auth_key' => env('NOON_PAYMENTS_AUTH_KEY_KSA'),
             'category' => env('NOON_PAYMENTS_CATEGORY', 'pay'),
