@@ -70,7 +70,7 @@
         <button class="ow-btn ow-primary">{{ __('order-workspace.apply') }}</button>
         <a class="ow-btn" href="{{ route('orders', request()->only('queue')) }}">{{ __('order-workspace.clear') }}</a>
     </form>
-    <div class="ow-filter-meta">{{ __('vendors.order_menu.'.$queue) }} ({{ $orders->total() }})</div>
+    <div class="ow-filter-meta">{{ __('vendors.order_menu.'.$queue) }} ({{ $orders->total() }})@if($uncosted) · {{ trans_choice('vendors.uncosted_orders', $uncosted) }}@endif</div>
     <div class="ow-table-wrap" role="region" aria-label="{{ __('order-workspace.all_orders') }}" tabindex="0">
         <table class="ow-table">
             <thead><tr>
@@ -94,7 +94,7 @@
                     <tr>
                         <td data-column="order"><a class="ow-text ow-number" href="{{ route('orders.show', $order) }}"><bdi>{{ $order->number }}</bdi></a></td>
                         <td>{{ $order->items->count() }}</td>
-                        <td><x-riyal-amount class="ow-money" :amount="$order->vendor_amount/100" :decimals="2"/></td>
+                        <td>@if($order->vendor_amount === null)<span class="muted">{{ __('procurement-actions.not_set') }}</span>@else<x-riyal-amount class="ow-money" :amount="$order->vendor_amount/100" :decimals="2"/>@endif</td>
                         <td><span class="ow-status ow-{{ $order->status }}">{{ $statuses[$order->status] ?? $order->status }}</span></td>
                         <td data-column="date"><time class="ow-date" datetime="{{ $order->created_at->toAtomString() }}">{{ $order->created_at->translatedFormat('d M Y') }}<small>{{ $order->created_at->format('H:i') }}</small></time></td>
                         <td><div class="ow-row-actions">
@@ -123,7 +123,7 @@
                 <div class="ow-drawer-body">
                     <div class="ow-order-hero">
                         <div><strong><bdi>{{ $order->number }}</bdi></strong><small>{{ $order->created_at->translatedFormat('d M Y · H:i') }}</small></div>
-                        <div><x-riyal-amount class="ow-money" :amount="$order->vendor_amount/100" :decimals="2"/><span class="ow-status ow-{{ $order->status }}">{{ $statuses[$order->status] ?? $order->status }}</span></div>
+                        <div>@if($order->vendor_amount === null)<span class="muted">{{ __('procurement-actions.not_set') }}</span>@else<x-riyal-amount class="ow-money" :amount="$order->vendor_amount/100" :decimals="2"/>@endif<span class="ow-status ow-{{ $order->status }}">{{ $statuses[$order->status] ?? $order->status }}</span></div>
                     </div>
                     <section class="ow-drawer-section">
                         <h4>{{ __('order-workspace.items') }} ({{ $order->items->count() }})</h4>
@@ -132,7 +132,7 @@
                                 <li>
                                     <div class="ow-item-image"><x-icon name="box"/></div>
                                     <div><strong>{{ $item->name }}</strong><small><bdi>{{ $item->product->sku }}</bdi> × {{ $item->requestedQuantity() }}</small></div>
-                                    <x-riyal-amount class="ow-money" :amount="$item->lineTotal()/100" :decimals="2"/>
+                                    @if($item->vendorCostTotal() === null)<span class="muted">{{ __('procurement-actions.not_set') }}</span>@else<x-riyal-amount class="ow-money" :amount="$item->vendorCostTotal()/100" :decimals="2"/>@endif
                                 </li>
                             @endforeach
                         </ul>

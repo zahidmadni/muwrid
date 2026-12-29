@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Vendor;
 use Illuminate\Support\Facades\DB;
@@ -15,15 +16,11 @@ class VendorDashboard
         $today = today()->toImmutable();
         $start = $today->subDays($days - 1);
         $products = Product::where('vendor_id', $vendor->id);
-        $lines = DB::table('order_items as i')
-            ->joinSub(Order::vendorListing($vendor), 'o', 'o.id', '=', 'i.order_id')
-            ->whereIn('i.product_id', (clone $products)->select('id'))
+        $recent = DB::query()->fromSub(Order::vendorListing($vendor), 'o')
+            ->joinSub(OrderItem::vendorTotals($vendor), 'i', 'i.order_id', '=', 'o.id')
             ->where('o.created_at', '>=', $start)
-            ->where('o.created_at', '<', $today->addDay());
-        $value = 'SUM(i.price * i.quantity - COALESCE(i.discount_total, 0))';
-        $recent = (clone $lines)->select('o.id', 'o.number', 'o.created_at', 'o.status')
-            ->selectRaw("$value as amount")
-            ->groupBy('o.id', 'o.number', 'o.created_at', 'o.status')
+            ->where('o.created_at', '<', $today->addDay())
+            ->select('o.id', 'o.number', 'o.created_at', 'o.status', 'i.vendor_amount as amount')
             ->latest('o.created_at')->orderByDesc('o.id')->limit(8)->get();
 
         $dashboard = app(DashboardOperations::class);

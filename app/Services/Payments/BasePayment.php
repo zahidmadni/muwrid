@@ -26,6 +26,11 @@ abstract class BasePayment implements PaymentInterface
         return true;
     }
 
+    public function supports(string $option): bool
+    {
+        return $option === 'card';
+    }
+
     protected function config(string $key): mixed
     {
        // dd(config('services.payment.'.static::CODE.'.'.$key));

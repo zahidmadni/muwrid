@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Company;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -12,7 +13,7 @@ use Throwable;
 /** One payment buys one month of a plan. Only a result read from the gateway itself completes it. */
 class SubscriptionCheckoutService
 {
-    public function __construct(private readonly PaymentManager $payments) {}
+    public function __construct(private readonly PaymentManager $payments, private readonly Wallet $wallet) {}
 
     /** @return array{amount: int, vat: int} halalas, VAT included in the amount */
     public static function price(string $plan): array
@@ -30,23 +31,38 @@ class SubscriptionCheckoutService
     }
 
     /** @return array{redirect_url?: string, message?: string} */
-    public function start(User $user, string $plan, string $method): array
+    public function start(User $user, string $plan, string $method, string $option = 'card', ?string $phone = null): array
     {
-        $price = self::price($plan);
-        $open = PaymentTransaction::where('company_id', $user->company_id)->where('user_id', $user->id)
-            ->where('purpose', 'subscription')->where('plan', $plan)->where('payment_method', $method)->where('amount', $price['amount'])
-            ->where('status', 'pending')->whereNotNull('redirect_url')->where('created_at', '>', now()->subMinutes(5))->latest('id')->first();
+        return $this->open($user, self::price($plan) + ['purpose' => 'subscription', 'plan' => $plan, 'payment_method' => $method, 'option' => $option], $phone);
+    }
+
+    /**
+     * Adds money to the company's wallet by card. No VAT here: the plan it later pays for already includes it.
+     *
+     * @param  int  $amount  halalas
+     * @param  string|null  $plan  the plan whose checkout the buyer came from
+     * @return array{redirect_url?: string, message?: string}
+     */
+    public function recharge(User $user, int $amount, string $method, ?string $plan = null): array
+    {
+        return $this->open($user, ['amount' => $amount, 'vat' => 0, 'purpose' => 'wallet', 'plan' => $plan, 'payment_method' => $method, 'option' => 'card']);
+    }
+
+    private function open(User $user, array $details, ?string $phone = null): array
+    {
+        $details += ['company_id' => $user->company_id, 'user_id' => $user->id];
+        $open = PaymentTransaction::where($details)->where('status', 'pending')->whereNotNull('redirect_url')
+            ->where('created_at', '>', now()->subMinutes(5))->latest('id')->first();
         if ($open) {
             return ['redirect_url' => $open->redirect_url];
         }
 
-        $transaction = PaymentTransaction::create($price + [
+        $transaction = PaymentTransaction::create($details + [
             'reference' => (string) Str::uuid(), 'callback_token' => Str::random(64),
-            'company_id' => $user->company_id, 'user_id' => $user->id, 'payment_method' => $method,
-            'purpose' => 'subscription', 'plan' => $plan, 'currency' => 'SAR', 'status' => 'pending', 'locale' => app()->getLocale(),
+            'currency' => 'SAR', 'status' => 'pending', 'locale' => app()->getLocale(),
         ]);
         try {
-            $payment = $this->payments->driver($method)->pay($transaction);
+            $payment = $this->payments->driver($details['payment_method'])->pay($transaction, $phone);
         } catch (Throwable $exception) {
             // The gateway may still have opened the checkout, so the payment stays pending.
             report($exception);
@@ -58,6 +74,46 @@ class SubscriptionCheckoutService
         }
 
         return $payment;
+    }
+
+    /**
+     * Pays from the company's wallet, without a gateway.
+     * The reference comes from the checkout page, so sending the same page twice pays once.
+     *
+     * @return PaymentTransaction|null null when the balance is too low
+     */
+    public function payFromWallet(User $user, string $plan, string $reference): ?PaymentTransaction
+    {
+        return DB::transaction(function () use ($user, $plan, $reference) {
+            $company = Company::whereKey($user->company_id)->lockForUpdate()->firstOrFail();
+            if ($repeated = PaymentTransaction::where('company_id', $company->id)->where('reference', $reference)->first()) {
+                return $repeated;
+            }
+            $price = self::price($plan);
+            if ($company->wallet_balance < $price['amount']) {
+                return null;
+            }
+            $transaction = PaymentTransaction::create($price + [
+                'reference' => $reference, 'callback_token' => Str::random(64),
+                'company_id' => $company->id, 'user_id' => $user->id, 'payment_method' => 'wallet', 'option' => 'wallet',
+                'purpose' => 'subscription', 'plan' => $plan, 'currency' => 'SAR', 'status' => 'pending', 'locale' => app()->getLocale(),
+            ]);
+            $this->wallet->change($company->id, -$price['amount'], $reference, $user->id, null, $transaction->id);
+            $this->complete($transaction);
+
+            return $transaction->fresh();
+        }, 3);
+    }
+
+    /** Free days are kept, and the same plan is extended. A different plan starts today. */
+    public function periodStart(Company $company, string $plan): CarbonInterface
+    {
+        return collect([
+            now(),
+            $company->onTrial() ? $company->trial_ends_at : null,
+            $company->access_granted_until,
+            $this->isPaid($company) && $company->plan === $plan ? $company->subscription_ends_at : null,
+        ])->filter()->max();
     }
 
     /** Reads the result from the gateway the payment was started with, even if the default changed since. */
@@ -109,14 +165,13 @@ class SubscriptionCheckoutService
                 return;
             }
             $transaction->update(['status' => 'paid', 'paid_at' => now(), 'failure_reason' => null]);
+            if ($transaction->purpose === 'wallet') {
+                $this->wallet->change($company->id, $transaction->amount, $transaction->reference, $transaction->user_id, null, $transaction->id);
 
-            // Free days are kept, and the same plan is extended. A different plan starts today.
-            $start = collect([
-                now(),
-                $company->onTrial() ? $company->trial_ends_at : null,
-                $company->access_granted_until,
-                $this->isPaid($company) && $company->plan === $transaction->plan ? $company->subscription_ends_at : null,
-            ])->filter()->max();
+                return;
+            }
+
+            $start = $this->periodStart($company, $transaction->plan);
             $company->update([
                 'plan' => $transaction->plan, 'subscription_status' => 'active', 'cancel_at_period_end' => false,
                 'subscription_ends_at' => $start->copy()->addMonthNoOverflow(),
@@ -130,7 +185,7 @@ class SubscriptionCheckoutService
         PaymentTransaction::whereKey($transaction->id)->where('status', '!=', 'paid')->update(['status' => 'failed', 'failure_reason' => $reason]);
     }
 
-    private function isPaid(Company $company): bool
+    public function isPaid(Company $company): bool
     {
         return $company->subscription_status === 'active' && (bool) $company->subscription_ends_at?->isFuture();
     }

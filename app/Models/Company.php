@@ -10,7 +10,7 @@ class Company extends Model
 
     protected function casts(): array
     {
-        return ['trial_ends_at' => 'datetime', 'subscription_ends_at' => 'datetime', 'cancel_at_period_end' => 'boolean', 'access_granted_until' => 'datetime', 'is_suspended' => 'boolean'];
+        return ['trial_ends_at' => 'datetime', 'subscription_ends_at' => 'datetime', 'cancel_at_period_end' => 'boolean', 'access_granted_until' => 'datetime', 'is_suspended' => 'boolean', 'wallet_balance' => 'integer'];
     }
 
     public function users()
@@ -21,6 +21,11 @@ class Company extends Model
     public function orders()
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function walletEntries()
+    {
+        return $this->hasMany(WalletEntry::class);
     }
 
     public function pricingPlan()

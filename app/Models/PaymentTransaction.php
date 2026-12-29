@@ -31,6 +31,14 @@ class PaymentTransaction extends Model
         return round($this->amount / 100, 2);
     }
 
+    /** What the customer sees on the gateway's page. */
+    public function description(?string $locale = null): string
+    {
+        return $this->purpose === 'wallet'
+            ? __('payments.recharge_description', ['app' => config('app.name')], $locale)
+            : __('payments.description', ['app' => config('app.name'), 'plan' => $this->plan], $locale);
+    }
+
     public function matches(mixed $amount, mixed $currency, mixed $reference): bool
     {
         return is_numeric($amount) && (int) round((float) $amount * 100) === $this->amount

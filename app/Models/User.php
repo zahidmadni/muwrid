@@ -112,6 +112,30 @@ class User extends Authenticatable
     }
 
     /**
+     * The shared /orders pages show a company's own orders to anyone who buys for that company,
+     * including platform staff who also belong to one. Staff reach every order under /order-fulfillment.
+     */
+    public function usesBuyerOrders(): bool
+    {
+        if ($this->company_id === null || $this->isVendorAccount()) {
+            return false;
+        }
+        if (! $this->canAccessPlatform()) {
+            return true;
+        }
+        $previous = getPermissionsTeamId();
+        setPermissionsTeamId($this->company_id);
+        $this->unsetRelation('roles')->unsetRelation('permissions');
+
+        try {
+            return $this->can('view dashboard');
+        } finally {
+            setPermissionsTeamId($previous);
+            $this->unsetRelation('roles')->unsetRelation('permissions');
+        }
+    }
+
+    /**
      * Platform staff whose only job is collecting pickups: they get the courier sidebar and
      * land on their pickup list instead of the admin overview.
      */

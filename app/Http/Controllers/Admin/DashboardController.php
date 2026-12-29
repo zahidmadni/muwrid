@@ -25,8 +25,8 @@ class DashboardController extends Controller
             }
 
             // Operations staff land on their own work queue.
-            foreach (['admin.orders' => 'orders', 'warehouse.receive' => 'admin.inbound.receiving-notes', 'pickups.manage' => 'pickups.index',
-                'orders.view' => 'orders', 'orders.deliver' => 'orders'] as $permission => $route) {
+            foreach (['admin.orders' => 'admin.orders.index', 'warehouse.receive' => 'admin.inbound.receiving-notes', 'pickups.manage' => 'pickups.index',
+                'orders.view' => 'admin.orders.index', 'orders.deliver' => 'admin.orders.index'] as $permission => $route) {
                 if ($request->user()->can($permission)) {
                     return to_route($route);
                 }

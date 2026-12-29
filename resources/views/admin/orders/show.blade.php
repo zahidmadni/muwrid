@@ -12,7 +12,7 @@
 <div id="admin-order-details">
     <div class="page-heading">
         <div>
-            <a class="text-link" href="{{ route('orders') }}">{{ __('order-workspace.all_orders') }}</a>
+            <a class="text-link" href="{{ route('admin.orders.index') }}">{{ __('order-workspace.all_orders') }}</a>
             <h1><bdi>{{ $order->number }}</bdi></h1>
             @if ($order->reference)
                 <p class="muted">{{ __('order-workspace.reference') }} <bdi>{{ $order->reference }}</bdi></p>
@@ -51,7 +51,7 @@
     'currencyLabel' => __('SAR'),
     'canUpdate' => auth()->user()->can('deliver-orders'),
     'urls' => [
-        'index' => route('orders'),
+        'index' => route('admin.orders.index'),
         'show' => route('admin.orders.show', $order),
         'update' => route('admin.orders.update', $order),
         'print' => route('admin.orders.show', [$order, 'print' => 1, 'dialog' => 1]),

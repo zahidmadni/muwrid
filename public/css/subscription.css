@@ -1,0 +1,60 @@
+/* Only what the shared site styles (page-heading, panel, stat-card, checkout-grid, btn) do not cover. */
+.sub-top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:22px}
+.sub-top .subscription-banner{margin:0}
+.sub-top .trial-days{white-space:nowrap;font-size:12px;color:#66784f}
+.sub-plans+.sub-note~.panel>.panel-heading,.checkout-grid>.panel>.panel-heading{border-bottom:1px solid var(--line)}
+.pricing-grid.sub-plans{max-width:none;gap:22px;margin:22px 0 0}
+.sub-plans .pricing-card{display:flex;flex-direction:column}
+.sub-plan-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sub-plans .pricing-card h3{margin:18px 0 6px}
+.sub-plans .plan-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;font-size:34px}
+.sub-plans .plan-features{flex:1;align-content:start}
+.sub-plans .plan-features>div,.sub-plans .pricing-card p{font-size:13px}
+.sub-plans .plan-price>span{font-size:12px}
+.sub-plans .btn{font-size:13px;min-height:44px}
+.sub-locked{cursor:default;white-space:normal}
+.sub-note{margin:14px 0 22px}
+.wallet-entry{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.wallet-entry:first-child{border-top:0;padding-top:0}
+.wallet-entry:last-child{padding-bottom:0}
+.wallet-entry>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.wallet-entry small{font-size:12px;color:#7d8978}
+.wallet-entry small strong{font-weight:500}
+.wallet-entry .mawrid-riyal-symbol{width:.78em;height:.86em}
+.wallet-entry-amount{justify-items:end;text-align:end;flex:none}
+.wallet-entry-amount .plus,.wallet-entry-amount .plus strong{color:#4a8c61}
+
+.pay-methods{display:grid;gap:12px}
+.pay-methods .pay-method{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:14px;margin:0;padding:16px;border:1px solid var(--line);border-radius:9px;cursor:pointer;text-align:start;color:var(--ink)}
+.pay-methods .pay-method:has(>input:checked),.pay-methods .pay-provider:has(input:checked){border-color:var(--green);background:#f5faf6}
+.pay-methods .off{cursor:default}
+.pay-method-text{display:grid;gap:3px;flex:1;min-width:140px;font-size:13px}
+.pay-methods small{font-size:12px;font-weight:400;color:#7d8978}
+.pay-method-side{display:grid;justify-items:end;font-size:13px}
+.pay-methods input[type=radio]{flex:none;width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:var(--green)}
+.pay-cards{display:flex;gap:8px}
+.pay-cards img{width:46px;height:28px;padding:0 6px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px}
+.pay-cards .visa{padding:0 5px;object-fit:cover}
+.pay-cards .mada{padding:0 3px}
+/* The badge files have empty space around them, so the box crops to the badge. */
+.pay-badge{height:28px;object-fit:cover}
+.pay-badge.tabby{width:72px}.pay-badge.tamara{width:90px}
+.pay-providers{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.pay-methods .pay-provider{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px;margin:0;padding:16px;border:1px solid var(--line);border-radius:9px;cursor:pointer;font-size:13px}
+.pay-provider .pill{margin-inline-start:auto}
+.pay-provider.off{color:#7d8978}
+.pay-phone{width:100%}
+.pay-phone[hidden]{display:none}
+.checkout-summary .btn{font-size:13px;min-height:44px;gap:8px}
+.checkout-summary .btn .mawrid-riyal-symbol{filter:brightness(0) invert(1)}
+.pay-small{display:flex;gap:8px;align-items:flex-start;margin-top:14px}
+.pay-small .icon{flex:none;color:var(--green)}
+.recharge-open{min-height:36px;padding:7px 13px;font-size:12px;gap:7px}
+.pay-method .recharge-open{border-color:var(--green);color:var(--green)}
+.sub-top .form-hint{margin:0}
+.recharge-dialog>p{font-size:13px}
+.recharge-dialog .btn-block{font-size:13px;min-height:44px}
+.recharge-pay{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13px}
+@media(max-width:900px){.sub-top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.pricing-grid.sub-plans,.checkout-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.pay-providers{grid-template-columns:minmax(0,1fr)}.pay-method>.pay-cards{width:100%;padding-inline-start:32px}.pay-method>.recharge-open{width:100%}}

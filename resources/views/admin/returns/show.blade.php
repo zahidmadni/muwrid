@@ -91,7 +91,7 @@
                     <div><dt>{{ __('procurement.vendor') }}</dt><dd>{{ $locale === 'ar' ? $return->vendor?->name_ar : $return->vendor?->name_en }}</dd></div>
                     <div><dt>{{ __('dashboard.order') }}</dt><dd>
                         @if($return->procurement?->order && auth()->user()->can('admin.orders'))
-                            <a href="{{ route('orders.show', $return->procurement->order_id) }}"><bdi>{{ $return->procurement->order->number }}</bdi></a> · #{{ $return->procurement_id }}
+                            <a href="{{ route('admin.orders.show', $return->procurement->order_id) }}"><bdi>{{ $return->procurement->order->number }}</bdi></a> · #{{ $return->procurement_id }}
                         @else
                             <bdi>{{ $return->procurement?->order?->number ?? '—' }}</bdi>
                         @endif

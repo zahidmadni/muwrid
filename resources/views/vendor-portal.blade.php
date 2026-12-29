@@ -39,7 +39,7 @@
                             <td><a class="text-link" href="{{ route('orders.show', $order->id) }}"><bdi>{{ $order->number }}</bdi></a></td>
                             <td>{{ Illuminate\Support\Carbon::parse($order->created_at)->translatedFormat('d M Y') }}</td>
                             <td><span class="pill {{ $order->status }}">{{ match ($order->status) { 'ready_for_pickup' => __('vendors.order_menu.ready'), 'warehouse_delivered' => __('vendors.warehouse_delivered'), 'warehouse_received' => __('vendors.warehouse_received'), default => __(ucfirst($order->status)) } }}</span></td>
-                            <td><x-riyal-amount :amount="$order->amount/100" :decimals="2"/></td>
+                            <td>@if($order->amount === null)<span class="muted">{{ __('procurement-actions.not_set') }}</span>@else<x-riyal-amount :amount="$order->amount/100" :decimals="2"/>@endif</td>
                         </tr>
                     @empty
                         <tr><td colspan="4">{{ __('vendor-dashboard.empty') }}</td></tr>

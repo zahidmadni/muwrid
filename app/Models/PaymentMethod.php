@@ -7,11 +7,11 @@ use Illuminate\Support\Facades\DB;
 
 class PaymentMethod extends Model
 {
-    protected $fillable = ['code', 'name_en', 'name_ar', 'is_default'];
+    protected $fillable = ['code', 'name_en', 'name_ar', 'is_default', 'tabby', 'tamara'];
 
     protected function casts(): array
     {
-        return ['is_default' => 'boolean'];
+        return ['is_default' => 'boolean', 'tabby' => 'boolean', 'tamara' => 'boolean'];
     }
 
     public static function defaultCode(): ?string

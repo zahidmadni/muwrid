@@ -48,7 +48,7 @@
                     <div><dt>{{ __('pickups.reference') }}</dt><dd>#{{ $pickup->procurement_id }}</dd></div>
                     <div><dt>{{ __('dashboard.order') }}</dt><dd>
                         @if($manage || request()->attributes->has('catalogueVendor'))
-                            <a class="text-link" href="{{ route('orders.show',$pickup->procurement->order_id) }}">{{ $pickup->procurement->order->number }}</a>
+                            <a class="text-link" href="{{ route($manage ? 'admin.orders.show' : 'orders.show', $pickup->procurement->order_id) }}">{{ $pickup->procurement->order->number }}</a>
                         @else
                             {{ $pickup->procurement->order->number }}
                         @endif

@@ -19,7 +19,7 @@ class AccountOrdersController extends Controller
     {
         $user = $request->user();
         [$middleware, $controller] = match (true) {
-            $user->canAccessPlatform() => [
+            $user->canAccessPlatform() && ! $user->usesBuyerOrders() => [
                 [EnsurePlatformAdmin::class, Authorize::using('view-orders')],
                 PlatformOrders::class,
             ],

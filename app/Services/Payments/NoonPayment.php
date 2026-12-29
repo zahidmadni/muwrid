@@ -20,7 +20,7 @@ class NoonPayment extends BasePayment
         return parent::client()->withHeaders(['Authorization' => 'Key '.$key]);
     }
 
-    public function pay(PaymentTransaction $transaction): array
+    public function pay(PaymentTransaction $transaction, ?string $phone = null): array
     {
         $response = $this->client()->post('/payment/v1/order', [
             'apiOperation' => 'INITIATE',
@@ -29,7 +29,7 @@ class NoonPayment extends BasePayment
                 'amount' => $transaction->decimalAmount(),
                 'currency' => $transaction->currency,
                 // Noon allows 50 characters without repeated or outer spaces.
-                'name' => Str::squish(Str::limit(__('payments.description', ['app' => config('app.name'), 'plan' => $transaction->plan], 'en'), 50, '')),
+                'name' => Str::squish(Str::limit($transaction->description('en'), 50, '')),
                 'channel' => 'WEB',
                 'category' => $this->config('category'),
             ],

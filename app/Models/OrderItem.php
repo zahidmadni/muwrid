@@ -36,10 +36,12 @@ class OrderItem extends Model
         return $this->procurement_quantity ?? $this->vendorShare();
     }
 
+    /** Each order's value to the vendor at its cost price. Null when any of its lines has no cost yet. */
     public static function vendorTotals(Vendor $vendor): Builder
     {
         return static::forVendor($vendor)
-            ->selectRaw('order_id, SUM((price * quantity - COALESCE(discount_total, 0)) * (quantity - warehouse_quantity) / quantity) as vendor_amount')
+            ->selectRaw('order_id, CASE WHEN COUNT(*) = COUNT(vendor_cost)
+                THEN SUM(vendor_cost * COALESCE(procurement_quantity, quantity - warehouse_quantity)) END as vendor_amount')
             ->groupBy('order_id');
     }
 
@@ -48,10 +50,10 @@ class OrderItem extends Model
         return $this->price * $this->quantity - ($this->discount_total ?? 0);
     }
 
-    /** Line value of the units the vendor supplies (discount shared pro rata with the warehouse part). */
-    public function vendorLineTotal(): int
+    /** Units the vendor supplies at its cost price, or null when the line has no cost yet. Never the selling price. */
+    public function vendorCostTotal(): ?int
     {
-        return $this->price * $this->requestedQuantity() - intdiv((int) $this->discount_total * $this->vendorShare(), max(1, (int) $this->quantity));
+        return $this->vendor_cost === null ? null : (int) $this->vendor_cost * $this->requestedQuantity();
     }
 
     public function order()

@@ -13,7 +13,7 @@
 <div class="oa">
     <header class="page-heading">
         <div>
-            <a class="text-link" href="{{ route('orders') }}">{{ __('order-activity.back') }}</a>
+            <a class="text-link" href="{{ route('admin.orders.index') }}">{{ __('order-activity.back') }}</a>
             <h2>{{ __('order-activity.title') }}</h2>
             <p>{{ __('order-activity.intro') }}</p>
         </div>

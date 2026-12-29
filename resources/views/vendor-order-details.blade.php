@@ -78,8 +78,8 @@
                 <div class="bod-table-wrap">
                     <table class="bod-table">
                         <thead><tr>
-                            @foreach(['product','sku','qty','unit_price','line_total'] as $key)
-                                <th scope="col">{{ __('buyer-order-details.'.$key) }}</th>
+                            @foreach(['buyer-order-details.product','buyer-order-details.sku','buyer-order-details.qty','procurement-actions.your_cost','buyer-order-details.line_total'] as $key)
+                                <th scope="col">{{ __($key) }}</th>
                             @endforeach
                         </tr></thead>
                         <tbody>
@@ -97,8 +97,8 @@
                                 </div></td>
                                 <td><span class="bod-mobile-label">{{ __('buyer-order-details.sku') }}</span><bdi class="bod-sku">{{ $item->product?->sku }}</bdi></td>
                                 <td><span class="bod-mobile-label">{{ __('buyer-order-details.qty') }}</span><span class="bod-quantity">{{ $item->requestedQuantity() }}</span></td>
-                                <td><span class="bod-mobile-label">{{ __('buyer-order-details.unit_price') }}</span><x-riyal-amount :amount="$item->price/100" :decimals="2"/></td>
-                                <td><span class="bod-mobile-label">{{ __('buyer-order-details.line_total') }}</span><x-riyal-amount :amount="$item->vendorLineTotal()/100" :decimals="2"/></td>
+                                <td><span class="bod-mobile-label">{{ __('procurement-actions.your_cost') }}</span>@if($item->vendor_cost === null)<span class="muted">{{ __('procurement-actions.not_set') }}</span>@else<x-riyal-amount :amount="$item->vendor_cost/100" :decimals="2"/>@endif</td>
+                                <td><span class="bod-mobile-label">{{ __('buyer-order-details.line_total') }}</span>@if($item->vendorCostTotal() === null)<span class="muted">{{ __('procurement-actions.not_set') }}</span>@else<x-riyal-amount :amount="$item->vendorCostTotal()/100" :decimals="2"/>@endif</td>
                             </tr>
                         @endforeach
                         </tbody>
@@ -124,9 +124,7 @@
             <section class="panel bod-panel">
                 <header><h2><x-icon name="wallet"/>{{ __('buyer-order-details.summary') }}</h2></header>
                 <dl class="bod-totals">
-                    <div><dt>{{ __('buyer-order-details.subtotal') }}</dt><dd><x-riyal-amount :amount="$subtotal/100" :decimals="2"/></dd></div>
-                    <div><dt>{{ __('vendors.discounts') }}</dt><dd><x-riyal-amount :amount="$discount/100" :decimals="2"/></dd></div>
-                    <div class="bod-grand-total"><dt>{{ __('vendors.before_tax') }}</dt><dd><x-riyal-amount :amount="($subtotal-$discount)/100" :decimals="2"/></dd></div>
+                    <div class="bod-grand-total"><dt>{{ __('vendors.before_tax') }}</dt><dd>@if($total === null)<span class="muted">{{ __('procurement-actions.not_set') }}</span>@else<x-riyal-amount :amount="$total/100" :decimals="2"/>@endif</dd></div>
                 </dl>
             </section>
             @if($task)

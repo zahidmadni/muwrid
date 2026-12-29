@@ -55,9 +55,10 @@ class VendorOrdersController extends Controller
                         ->orWhereHas('product', fn ($product) => $product->where('sku', 'like', $like)))));
         }
 
-        $summary = (clone $orders)->selectRaw('status, COUNT(*) as quantity, SUM(vendor_amount) as amount')
+        $summary = (clone $orders)->selectRaw('status, COUNT(*) as quantity, SUM(vendor_amount) as amount, COUNT(*) - COUNT(vendor_amount) as uncosted')
             ->groupBy('status')->get()->toBase()->keyBy('status');
         $value = $summary->except(['rejected', 'cancelled'])->sum('amount');
+        $uncosted = (int) $summary->except(['rejected', 'cancelled'])->sum('uncosted');
         $orders = $orders->select('orders.id', 'number', 'status', 'created_at', 'vendor_amount')
             ->with(['procurements' => fn ($tasks) => $tasks->where('vendor_id', $vendor->id)])
             ->with(['items' => fn ($items) => $items->forVendor($vendor)->with('product:id,sku')])
@@ -72,7 +73,7 @@ class VendorOrdersController extends Controller
                 fputcsv($stream, array_map(fn ($key) => __('order-workspace.'.$key), ['order', 'items', 'total', 'status', 'date']), ',', '"', '');
                 foreach ($orders->withCount(['items' => fn ($items) => $items->forVendor($vendor)])->cursor() as $order) {
                     $number = preg_match('/^\s*[=+@-]/', $order->number) ? "'".$order->number : $order->number;
-                    fputcsv($stream, [$number, $order->items_count, number_format($order->vendor_amount / 100, 2, '.', ''),
+                    fputcsv($stream, [$number, $order->items_count, $order->vendor_amount === null ? '' : number_format($order->vendor_amount / 100, 2, '.', ''),
                         $statuses[$order->status] ?? '', $order->created_at->format('Y-m-d H:i')], ',', '"', '');
                 }
                 fclose($stream);
@@ -81,7 +82,7 @@ class VendorOrdersController extends Controller
 
         $orders = $orders->paginate($request->integer('per_page', 10))->withQueryString();
 
-        return view('vendor-orders', compact('queue', 'orders', 'summary', 'value', 'statuses'));
+        return view('vendor-orders', compact('queue', 'orders', 'summary', 'value', 'uncosted', 'statuses'));
     }
 
     public function show(Request $request, Order $order)
@@ -144,8 +145,7 @@ class VendorOrdersController extends Controller
             'task' => $task,
             'statuses' => $statuses,
             'history' => $history,
-            'subtotal' => $items->sum(fn ($item) => $item->price * $item->requestedQuantity()),
-            'discount' => $items->sum(fn ($item) => intdiv((int) $item->discount_total * $item->vendorShare(), max(1, $item->quantity))),
+            'total' => $items->contains('vendor_cost', null) ? null : $items->sum(fn ($item) => $item->vendorCostTotal()),
         ])->header('Cache-Control', 'private, no-store');
     }
 

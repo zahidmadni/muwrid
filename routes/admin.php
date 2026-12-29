@@ -287,5 +287,6 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
     Route::patch('/subscriptions/{company}/package', [SubscriptionController::class, 'changePlan'])
         ->middleware(['can:view-platform-subscriptions', 'throttle:subscription-package-verification'])->name('subscriptions.change-plan');
     Route::patch('/subscriptions/{company}', [SubscriptionController::class, 'update'])->middleware('can:admin.subscriptions')->name('subscriptions.update');
+    Route::post('/subscriptions/{company}/wallet', [SubscriptionController::class, 'wallet'])->middleware('can:admin.subscriptions')->name('subscriptions.wallet');
     Route::post('/subscriptions/{company}/portal', [SubscriptionController::class, 'portal'])->middleware('can:admin.subscriptions')->name('subscriptions.portal');
 });

@@ -56,7 +56,7 @@
     'companies' => $companies,
     'currency' => asset('images/saudi-riyal.svg'),
     'urls' => [
-        'index' => route('orders'),
+        'index' => route('admin.orders.index'),
         'bulk' => route('admin.orders.bulk'),
         'export' => route('admin.orders.export'),
     ],

@@ -14,6 +14,7 @@ use App\Services\WorkspaceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -221,7 +222,7 @@ class PaymentGatewayTest extends TestCase
             $user->assignRole($role);
             setPermissionsTeamId(null);
             $page = $this->actingAs($user)->get('/en/subscription')->assertOk();
-            $canPay ? $page->assertSee('Choose Growth')->assertSee('data-busy-label="Opening payment page…"', false) : $page->assertDontSee('Choose Growth')->assertSee('Ask your workspace owner');
+            $canPay ? $page->assertSee('Choose Growth') : $page->assertDontSee('Choose Growth')->assertSee('Ask your workspace owner');
             $response = $this->post('/en/subscription/checkout', ['plan' => 'growth']);
             $canPay ? $response->assertRedirect('https://checkout.payments.tap.company/?token=1') : $response->assertForbidden();
         }
@@ -269,5 +270,155 @@ class PaymentGatewayTest extends TestCase
         $this->assertSame('noon', PaymentMethod::defaultCode());
         $this->assertDatabaseHas('admin_actions', ['action' => 'payment_method.default_changed', 'actor_id' => $admin->id]);
         $this->actingAs($this->owner())->put($url, ['default' => 'tap'])->assertForbidden();
+    }
+
+    public function test_checkout_page_shows_the_total_and_only_ways_to_pay_that_work(): void
+    {
+        $owner = $this->owner();
+        $this->actingAs($owner)->get('/en/subscription/checkout/growth')->assertOk()
+            ->assertSeeInOrder(['Payment summary', 'VAT (15%)', 'Total to pay'])->assertSee('401.35')
+            ->assertSee('data-busy-label="Opening payment page…"', false)->assertSee('Coming soon')->assertDontSee('name="phone"', false);
+        $this->get('/ar/subscription/checkout/growth')->assertOk()->assertSee('ملخص الدفع')->assertDontSee('payments.');
+        $this->get('/ar/subscription')->assertOk()->assertDontSee('payments.');
+        $this->get('/en/subscription/checkout/unknown')->assertNotFound();
+
+        Http::fake();
+        $this->post('/en/subscription/checkout', ['plan' => 'growth', 'method' => 'tabby', 'phone' => '0500000001'])->assertSessionHas('error');
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('payment_transactions', 0);
+    }
+
+    public function test_installments_go_to_tap_with_the_mobile_number_once_turned_on(): void
+    {
+        $owner = $this->owner();
+        PaymentMethod::where('code', 'tap')->sole()->update(['tabby' => true, 'tamara' => true]);
+        $this->fakeGateway($state = (object) ['result' => 'CAPTURED']);
+        $this->actingAs($owner)->get('/en/subscription/checkout/growth')->assertSee('name="phone"', false);
+        $this->post('/en/subscription/checkout', ['plan' => 'growth', 'method' => 'tamara', 'phone' => '12345'])->assertSessionHasErrors('phone');
+        foreach (['tabby' => 'src_tabby.installement', 'tamara' => 'src_tamara', 'card' => 'src_all'] as $method => $source) {
+            $this->post('/en/subscription/checkout', ['plan' => 'growth', 'method' => $method, 'phone' => '+966 50 000 0001'])->assertRedirect('https://checkout.payments.tap.company/?token=1');
+            $this->assertSame($source, $state->sent['source']['id']);
+            $this->assertSame($method === 'card' ? null : ['country_code' => '966', 'number' => '500000001'], $state->sent['customer']['phone'] ?? null);
+        }
+        // Another gateway cannot open installments, even when its row says so.
+        PaymentMethod::where('code', 'noon')->sole()->update(['tabby' => true]);
+        $this->useMethod('noon');
+        $this->assertSame(['card' => true, 'tabby' => false, 'tamara' => false], app(PaymentManager::class)->options());
+    }
+
+    public function test_wallet_pays_once_and_never_goes_below_zero(): void
+    {
+        $this->freezeSecond();
+        Http::fake();
+        $owner = $this->owner();
+        $owner->company->update(['trial_ends_at' => now()->subDay()]);
+        $wallet = app(\App\Services\Wallet::class);
+        $wallet->change($owner->company_id, 17134, (string) Str::uuid(), null, 'Opening credit');
+        $pay = ['plan' => 'starter', 'method' => 'wallet', 'reference' => (string) Str::uuid()];
+        $this->actingAs($owner)->post('/en/subscription/checkout', $pay)->assertSessionHas('error');
+        $this->assertDatabaseCount('payment_transactions', 0);
+
+        $wallet->change($owner->company_id, 17136, (string) Str::uuid(), null, 'More credit');
+        $this->post('/en/subscription/checkout', $pay)->assertRedirect('/en/subscription?payment='.$pay['reference']);
+        $this->post('/en/subscription/checkout', $pay)->assertRedirect('/en/subscription?payment='.$pay['reference']);
+        $company = $owner->company->fresh();
+        $this->assertSame([17135, 'starter', 'active'], [$company->wallet_balance, $company->plan, $company->subscription_status]);
+        $this->assertTrue($company->subscription_ends_at->equalTo(now()->addMonthNoOverflow()));
+        $this->assertSame(['wallet', 'paid'], [PaymentTransaction::sole()->payment_method, PaymentTransaction::sole()->status]);
+        $this->assertSame($company->wallet_balance, (int) $company->walletEntries()->sum('amount'));
+        $this->get('/en/subscription?payment='.$pay['reference'])->assertOk()->assertSee('Payment received.')->assertSee('Starter plan');
+
+        $this->assertNull($wallet->change($owner->company_id, -17136, (string) Str::uuid(), null));
+        $this->post('/en/subscription/checkout', ['plan' => 'starter', 'method' => 'wallet'])->assertSessionHasErrors('reference');
+        Http::assertNothingSent();
+    }
+
+    public function test_admin_changes_a_wallet_once_per_form_and_others_cannot(): void
+    {
+        $company = $this->owner()->company;
+        $url = route('admin.subscriptions.wallet', ['siteLocale' => 'en', 'company' => $company]);
+        $form = ['wallet_reference' => (string) Str::uuid(), 'wallet_direction' => 'add', 'wallet_amount' => '500.25', 'wallet_note' => 'Bank transfer'];
+        $this->actingAs($company->users()->first())->post($url, $form)->assertForbidden();
+        $admin = User::create(['name' => 'Platform Admin', 'email' => 'admin@example.test', 'password' => 'SecurePass123']);
+        app(PlatformAccess::class)->grant($admin);
+        $this->actingAs($admin);
+        $this->post($url, $form)->assertSessionHasNoErrors();
+        $this->post($url, $form);
+        $this->assertSame(50025, $company->fresh()->wallet_balance);
+        $this->assertDatabaseCount('wallet_entries', 1);
+        $remove = ['wallet_reference' => (string) Str::uuid(), 'wallet_direction' => 'remove', 'wallet_amount' => '600'] + $form;
+        $this->post($url, $remove)->assertSessionHasErrorsIn('wallet', 'wallet_amount');
+        $this->get(route('admin.subscriptions.edit', ['siteLocale' => 'en', 'company' => $company]))->assertOk()->assertSee('500.25')->assertSee('Bank transfer');
+    }
+
+    #[DataProvider('gateways')]
+    public function test_recharge_reaches_the_wallet_once_and_only_after_the_gateway_confirms(string $code, string $page, string $paid, string $failed, string $pending): void
+    {
+        $this->useMethod($code);
+        $owner = $this->owner();
+        $this->fakeGateway($state = (object) ['result' => $pending]);
+        $this->actingAs($owner)->get('/en/subscription/checkout/growth')->assertSee('401.35 SAR more is needed')->assertSee('Recharge wallet')->assertSee('value="401.35"', false);
+        $this->post('/en/subscription/wallet', ['amount' => '401.35', 'plan' => 'growth'])->assertRedirect($page);
+        $payment = PaymentTransaction::sole();
+        $this->assertSame(['wallet', 'growth', 40135, 0], [$payment->purpose, $payment->plan, $payment->amount, $payment->vat]);
+
+        $this->post($payment->callbackUrl(true), ['status' => $paid])->assertStatus(503);
+        $state->result = $failed;
+        $this->get($payment->callbackUrl())->assertRedirect('/en/subscription/checkout/growth?payment='.$payment->reference);
+        $this->assertSame(0, $owner->company->fresh()->wallet_balance);
+        $state->result = $paid;
+        $state->amount = 1.00;
+        $this->post($payment->callbackUrl(true));
+        $this->assertSame(0, $owner->company->fresh()->wallet_balance);
+
+        $state->amount = null;
+        $this->post($payment->callbackUrl(true))->assertOk();
+        $this->get($payment->callbackUrl());
+        $this->travel(6)->minutes();
+        $this->artisan('payments:reconcile');
+        $company = $owner->company->fresh();
+        $this->assertSame([40135, 1], [$company->wallet_balance, $company->walletEntries()->count()]);
+        $this->assertNotSame('active', $company->subscription_status);
+
+        $this->actingAs($owner->fresh())->get('/en/subscription/checkout/growth?payment='.$payment->reference)->assertOk()
+            ->assertSee('The money is in your wallet.')->assertDontSee('more is needed')->assertSeeInOrder(['value="wallet"', 'checked', 'value="card"'], false);
+        $this->post('/en/subscription/checkout', ['plan' => 'growth', 'method' => 'wallet', 'reference' => (string) Str::uuid()])->assertRedirect();
+        $this->assertSame([0, 'growth', 'active'], [$company->fresh()->wallet_balance, $company->fresh()->plan, $company->fresh()->subscription_status]);
+        $this->get('/ar/subscription')->assertOk()->assertSee('شحن المحفظة')->assertDontSee('payments.');
+    }
+
+    public function test_recharge_from_the_subscription_page_returns_there(): void
+    {
+        $this->useMethod('tap');
+        $owner = $this->owner();
+        $this->fakeGateway((object) ['result' => 'CAPTURED']);
+        $this->actingAs($owner)->post('/en/subscription/wallet', ['amount' => '100'])->assertRedirect();
+        $payment = PaymentTransaction::sole();
+        $this->assertNull($payment->plan);
+        $this->get($payment->callbackUrl())->assertRedirect('/en/subscription?payment='.$payment->reference);
+        $this->get('/en/subscription?payment='.$payment->reference)->assertOk()->assertSee('The money is in your wallet.')->assertSee('Wallet recharge');
+        $this->assertSame(10000, $owner->company->fresh()->wallet_balance);
+    }
+
+    public function test_recharge_checks_the_amount_the_role_and_the_gateway(): void
+    {
+        Http::fake();
+        $owner = $this->owner();
+        $this->actingAs($owner);
+        foreach (['9.99', '10000.01', '-50', '20.001', 'abc', ''] as $amount) {
+            $this->app['cache']->flush();
+            $this->post('/en/subscription/wallet', ['amount' => $amount])->assertSessionHasErrorsIn('recharge', 'amount');
+        }
+        $this->app['cache']->flush();
+        config(['services.payment.tap.secret_key' => null]);
+        $this->get('/en/subscription')->assertOk()->assertDontSee('Recharge wallet');
+        $this->post('/en/subscription/wallet', ['amount' => '50'])->assertSessionHas('error');
+        setPermissionsTeamId($owner->company_id);
+        $viewer = $owner->company->users()->create(['name' => 'Viewer', 'email' => 'viewer@example.test', 'password' => 'SecurePass123']);
+        $viewer->assignRole('Viewer');
+        setPermissionsTeamId(null);
+        $this->actingAs($viewer)->post('/en/subscription/wallet', ['amount' => '50'])->assertForbidden();
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('payment_transactions', 0);
     }
 }

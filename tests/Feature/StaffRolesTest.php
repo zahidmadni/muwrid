@@ -31,9 +31,9 @@ class StaffRolesTest extends TestCase
             $this->assertEqualsCanonicalizing(['admin.access', ...$permissions], $role->permissions->pluck('name')->all(), $name);
         }
         $homes = [
-            'Product Admin' => '/en/products', 'Procurement Admin' => '/en/orders', 'Pickup Admin' => '/en/pickups',
+            'Product Admin' => '/en/products', 'Procurement Admin' => '/en/order-fulfillment', 'Pickup Admin' => '/en/pickups',
             'Warehouse Manager' => '/en/inbound/receiving-notes', 'Warehouse Staff' => '/en/inbound/receiving-notes',
-            'Delivery Admin' => '/en/orders', 'Finance' => '/en/orders', 'Customer Service' => '/en/orders',
+            'Delivery Admin' => '/en/order-fulfillment', 'Finance' => '/en/order-fulfillment', 'Customer Service' => '/en/order-fulfillment',
         ];
         foreach ($homes as $role => $home) {
             $user = $this->staff($role);

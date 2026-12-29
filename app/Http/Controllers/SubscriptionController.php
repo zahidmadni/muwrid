@@ -7,7 +7,9 @@ use App\Models\PaymentTransaction;
 use App\Services\PaymentManager;
 use App\Services\SubscriptionCheckoutService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
 
@@ -17,15 +19,71 @@ class SubscriptionController extends Controller
 
     public function index(Request $request)
     {
-        $reference = $request->query('payment');
-
         return view('dashboard.subscription', [
             'plans' => config('subscriptions.plans'),
-            'gateway' => $this->onStripe($request->user()->company) ? null : $this->payments->defaultMethod(),
-            'payment' => is_string($reference)
-                ? PaymentTransaction::where('company_id', $request->user()->company_id)->where('reference', $reference)->first()
-                : null,
+            'direct' => $this->usesStripe($request->user()->company),
+            'checkout' => $this->checkout,
+            'entries' => $request->user()->can('manage subscription')
+                ? $request->user()->company->walletEntries()->with('payment:id,plan')->latest('id')->limit(5)->get() : collect(),
+            'payment' => $this->paymentResult($request),
+            'canRecharge' => $this->canRecharge($request->user()->company),
         ]);
+    }
+
+    /** The payment the buyer just came back from, only when it is their company's. */
+    private function paymentResult(Request $request): ?PaymentTransaction
+    {
+        $reference = $request->query('payment');
+
+        return is_string($reference)
+            ? PaymentTransaction::where('company_id', $request->user()->company_id)->where('reference', $reference)->first()
+            : null;
+    }
+
+    private function canRecharge(Company $company): bool
+    {
+        return ! $company->is_suspended && ! $this->usesStripe($company) && $this->payments->options()['card'];
+    }
+
+    public function recharge(Request $request)
+    {
+        $limits = config('subscriptions.recharge');
+        $data = $request->validateWithBag('recharge', [
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:'.$limits['min'], 'max:'.$limits['max']],
+            'plan' => ['nullable', Rule::in(array_keys(config('subscriptions.plans')))],
+        ], [], ['amount' => __('payments.amount')]);
+        if (! $this->canRecharge($request->user()->company)) {
+            return back()->with('error', __('payments.option_unavailable'));
+        }
+        $payment = $this->checkout->recharge($request->user(), (int) round($data['amount'] * 100), $this->payments->defaultMethod(), $data['plan'] ?? null);
+
+        return isset($payment['redirect_url']) ? redirect()->away($payment['redirect_url']) : back()->with('error', $payment['message']);
+    }
+
+    /** Stripe has its own checkout, so its customers skip ours. */
+    private function usesStripe(Company $company): bool
+    {
+        return $this->onStripe($company)
+            || (! $this->payments->defaultMethod() && config('subscriptions.secret') && config('subscriptions.plans.starter.stripe_price'));
+    }
+
+    public function show(Request $request)
+    {
+        $plan = (string) $request->route('plan');
+        abort_unless(array_key_exists($plan, config('subscriptions.plans')), 404);
+        $company = $request->user()->company;
+        if ($company->is_suspended || $this->usesStripe($company) || ! $this->checkout->canBuy($company, $plan)) {
+            return to_route('subscription', array_filter(['payment' => $request->query('payment')], 'is_string'));
+        }
+        $price = SubscriptionCheckoutService::price($plan);
+        $start = $this->checkout->periodStart($company, $plan);
+
+        return response()->view('dashboard.checkout', [
+            'key' => $plan, 'plan' => config('subscriptions.plans.'.$plan), 'price' => $price, 'company' => $company,
+            'start' => $start, 'end' => $start->copy()->addMonthNoOverflow(),
+            'walletEnough' => $company->wallet_balance >= $price['amount'],
+            'options' => $this->payments->options(), 'canRecharge' => $this->canRecharge($company), 'payment' => $this->paymentResult($request), 'reference' => (string) Str::uuid(),
+        ])->header('Cache-Control', 'no-store');
     }
 
     private function onStripe(Company $company): bool
@@ -36,18 +94,43 @@ class SubscriptionController extends Controller
 
     public function checkout(Request $request)
     {
-        $data = $request->validate(['plan' => ['required', Rule::in(array_keys(config('subscriptions.plans')))]]);
+        $data = $request->validate([
+            'plan' => ['required', Rule::in(array_keys(config('subscriptions.plans')))],
+            'method' => ['sometimes', Rule::in(['wallet', 'card', 'tabby', 'tamara'])],
+            'reference' => ['required_if:method,wallet', 'uuid'],
+            'phone' => ['nullable', 'required_if:method,tabby,tamara', 'string', 'max:20'],
+        ], ['phone.required_if' => __('payments.phone_required')]);
+        $option = $data['method'] ?? 'card';
         $plan = config('subscriptions.plans.'.$data['plan']);
         $company = $request->user()->company;
         if ($company->is_suspended) {
             return back()->with('error', __('Your workspace is suspended. Contact the platform administrator before subscribing.'));
         }
         $onStripe = $this->onStripe($company);
+        if (! $onStripe && $option === 'wallet') {
+            if (! $this->checkout->canBuy($company, $data['plan'])) {
+                return to_route('subscription')->with('error', __('payments.cheaper_plan'));
+            }
+            $payment = $this->checkout->payFromWallet($request->user(), $data['plan'], $data['reference']);
+
+            return $payment ? to_route('subscription', ['payment' => $payment->reference]) : back()->with('error', __('payments.wallet_low'));
+        }
         if (! $onStripe && $method = $this->payments->defaultMethod()) {
+            if (! $this->payments->options()[$option]) {
+                return back()->with('error', __('payments.option_unavailable'));
+            }
+            $phone = null;
+            if ($option !== 'card') {
+                // 05…, 5…, 9665… and +9665… are the same Saudi mobile.
+                $phone = preg_replace('/^(00966|966|0)/', '', preg_replace('/\D/', '', $data['phone']));
+                if (! preg_match('/^5\d{8}$/', $phone)) {
+                    throw ValidationException::withMessages(['phone' => __('payments.phone_required')]);
+                }
+            }
             if (! $this->checkout->canBuy($company, $data['plan'])) {
                 return back()->with('error', __('payments.cheaper_plan'));
             }
-            $payment = $this->checkout->start($request->user(), $data['plan'], $method);
+            $payment = $this->checkout->start($request->user(), $data['plan'], $method, $option, $phone);
 
             return isset($payment['redirect_url']) ? redirect()->away($payment['redirect_url']) : back()->with('error', $payment['message']);
         }

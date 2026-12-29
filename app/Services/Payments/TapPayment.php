@@ -12,22 +12,31 @@ class TapPayment extends BasePayment
 
     protected const REQUIRED = ['secret_key'];
 
+    /** src_all shows every card and phone wallet the account has. */
+    private const SOURCES = ['card' => 'src_all', 'tabby' => 'src_tabby.installement', 'tamara' => 'src_tamara'];
+
+    public function supports(string $option): bool
+    {
+        return isset(self::SOURCES[$option]);
+    }
+
     protected function client(): PendingRequest
     {
         return parent::client()->withToken($this->config('secret_key'));
     }
 
-    public function pay(PaymentTransaction $transaction): array
+    public function pay(PaymentTransaction $transaction, ?string $phone = null): array
     {
         $response = $this->client()->post('/charges', [
             'amount' => $transaction->decimalAmount(),
             'currency' => $transaction->currency,
             'threeDSecure' => true,
             'save_card' => false,
-            'description' => __('payments.description', ['app' => config('app.name'), 'plan' => $transaction->plan]),
+            'description' => $transaction->description(),
             'reference' => ['transaction' => $transaction->reference, 'order' => $transaction->reference],
-            'customer' => ['first_name' => $transaction->user->name, 'email' => $transaction->user->email],
-            'source' => ['id' => 'src_all'],
+            'customer' => ['first_name' => $transaction->user->name, 'email' => $transaction->user->email]
+                + ($phone ? ['phone' => ['country_code' => '966', 'number' => $phone]] : []),
+            'source' => ['id' => self::SOURCES[$transaction->option]],
             'redirect' => ['url' => $transaction->callbackUrl()],
             'post' => ['url' => $transaction->callbackUrl(true)],
         ]);

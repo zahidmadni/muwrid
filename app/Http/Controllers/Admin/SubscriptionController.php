@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\PricingPlan;
 use App\Models\SubscriptionPackageChallenge;
 use App\Models\User;
+use App\Services\Wallet;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,33 @@ class SubscriptionController extends Controller
                 ? SubscriptionPackageChallenge::forWorkspace($request->user(), $company)->first()
                 : null,
             'subscriptionHistory' => AdminAction::subscriptionHistory($company)->limit(10)->get(),
+            'walletEntries' => $company->walletEntries()->with('payment:id,plan', 'user:id,name')->latest('id')->limit(10)->get(),
         ]);
+    }
+
+    public function wallet(Request $request, Company $company, Wallet $wallet)
+    {
+        $data = $request->validateWithBag('wallet', [
+            'wallet_reference' => ['required', 'uuid'],
+            'wallet_direction' => ['required', Rule::in(['add', 'remove'])],
+            'wallet_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:1000000'],
+            'wallet_note' => ['required', 'string', 'min:3', 'max:255'],
+        ], [], ['wallet_amount' => __('payments.amount'), 'wallet_note' => __('payments.wallet_note')]);
+        $amount = (int) round($data['wallet_amount'] * 100) * ($data['wallet_direction'] === 'add' ? 1 : -1);
+        $entry = DB::transaction(function () use ($wallet, $company, $amount, $data, $request) {
+            $entry = $wallet->change($company->id, $amount, $data['wallet_reference'], $request->user()->id, $data['wallet_note']);
+            if ($entry?->wasRecentlyCreated) {
+                AdminAction::record($amount > 0 ? 'wallet.added' : 'wallet.removed', $company, 'Changed the wallet balance of '.$company->name.'.',
+                    ['amount' => $amount / 100, 'balance' => $entry->balance_after / 100, 'reason' => $data['wallet_note']]);
+            }
+
+            return $entry;
+        });
+        if (! $entry) {
+            throw ValidationException::withMessages(['wallet_amount' => __('payments.wallet_remove_too_much')])->errorBag('wallet');
+        }
+
+        return back()->with('success', __('payments.wallet_saved'));
     }
 
     public function history(Request $request, Company $company)

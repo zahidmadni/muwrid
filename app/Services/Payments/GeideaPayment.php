@@ -17,7 +17,7 @@ class GeideaPayment extends BasePayment
         return parent::client()->withBasicAuth($this->config('public_key'), $this->config('api_password'));
     }
 
-    public function pay(PaymentTransaction $transaction): array
+    public function pay(PaymentTransaction $transaction, ?string $phone = null): array
     {
         $amount = number_format($transaction->decimalAmount(), 2, '.', '');
         $timestamp = now()->format('n/j/Y g:i:s A');

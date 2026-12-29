@@ -38,7 +38,8 @@ class WorkspaceContext
         $vendorRole = $request->attributes->get('catalogueVendorRole')
             ?? ($account && $vendor ? ($account->vendorMembership?->role ?? 'admin') : null);
         $platformArea = ! $vendor && ($request->routeIs('admin.*')
-            || ($request->routeIs('dashboard', 'notifications', 'orders', 'orders.show', 'pickups.*') && $account?->canAccessPlatform()));
+            || ($request->routeIs('dashboard', 'notifications', 'pickups.*') && $account?->canAccessPlatform())
+            || ($request->routeIs('orders', 'orders.show') && $account?->canAccessPlatform() && ! $account->usesBuyerOrders()));
         $vendorArea = (bool) $vendor && ! $platformArea;
         $buyerArea = ! $platformArea && ! $vendorArea;
         $courierArea = $platformArea && (bool) $account?->isCourier();

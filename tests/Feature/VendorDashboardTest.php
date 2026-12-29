@@ -36,6 +36,40 @@ class VendorDashboardTest extends TestCase
         $this->actingAs($buyer)->get('/en/subscription')->assertOk()->assertViewIs('dashboard.subscription');
     }
 
+    public function test_vendor_sees_saved_cost_and_never_the_selling_price(): void
+    {
+        $owner = User::factory()->create();
+        $vendor = $owner->vendor()->create(['name_en' => 'Supplier', 'name_ar' => 'مورد', 'mobile' => '0500000012']);
+        $company = Company::create(['name' => 'Buyer', 'trial_ends_at' => now()->addDay()]);
+        $buyer = User::factory()->create(['company_id' => $company->id]);
+        $order = Order::create(['number' => 'COST-1', 'company_id' => $company->id, 'user_id' => $buyer->id, 'department' => 'Sales',
+            'delivery_address' => 'Riyadh', 'subtotal' => 91200, 'total' => 91200, 'tax' => 0]);
+        $product = Product::create(['vendor_id' => $vendor->id, 'name' => 'Paper', 'sku' => 'COST-SKU', 'category' => 'Paper',
+            'unit' => 'box', 'price' => 22800, 'vendor_cost' => 6100, 'description' => 'Paper', 'illustration' => 'box', 'color' => 'blue']);
+        $line = ['product_id' => $product->id, 'name' => 'Paper', 'quantity' => 4, 'price' => 22800];
+        $costed = $order->items()->create($line + ['vendor_cost' => 5300, 'warehouse_quantity' => 1]);
+
+        // The cost saved with the order counts, not the product's cost today, and only for units the vendor supplies.
+        $this->actingAs($owner)->get('/en/orders/'.$order->id)->assertOk()->assertViewHas('total', 15900)
+            ->assertSee('53.00')->assertSee('159.00')->assertDontSee('61.00')->assertDontSee('228.00');
+        $costed->update(['procurement_quantity' => 2]);
+        $this->get('/en/orders')->assertViewHas('value', 10600)->assertSee('106.00')->assertDontSee('without a cost price');
+        $this->get('/en/orders/'.$order->id)->assertViewHas('total', 10600);
+
+        // One line without a cost leaves the order total unset instead of falling back to the selling price.
+        $order->items()->create($line);
+        $this->get('/en/orders/'.$order->id)->assertViewHas('total', null)->assertSee('Not set')->assertDontSee('228.00')->assertDontSee('912.00');
+        $this->get('/en/orders')->assertViewHas('value', 0)->assertSee('Not set')->assertSee('1 order without a cost price')
+            ->assertDontSee('228.00')->assertDontSee('912.00');
+        $this->assertStringContainsString('COST-1,2,,', $this->get('/en/orders?export=csv')->streamedContent());
+        $this->get('/en/dashboard')->assertOk()->assertSee('Not set')->assertDontSee('912.00');
+
+        $admin = User::factory()->create();
+        app(PlatformAccess::class)->grant($admin);
+        $this->actingAs($admin)->getJson('/en/orders/'.$order->id)->assertOk()
+            ->assertJsonPath('items.0.price', 22800)->assertJsonPath('items.0.total', 91200);
+    }
+
     public function test_dashboard_only_counts_the_signed_in_vendors_lines(): void
     {
         $owner = User::factory()->create();
@@ -48,7 +82,7 @@ class VendorDashboardTest extends TestCase
             $vendor = $user->vendor()->create(['name_en' => "Vendor $index", 'name_ar' => "متجر $index", 'mobile' => "050000000$index"]);
             $product = Product::create(['vendor_id' => $vendor->id, 'name' => "Item $index", 'sku' => "SKU-$index",
                 'category' => 'Paper', 'unit' => 'box', 'price' => 1000, 'description' => 'Paper', 'illustration' => 'box', 'color' => 'blue']);
-            $line = ['product_id' => $product->id, 'name' => $product->name, 'quantity' => 2, 'price' => 1000, 'discount_total' => 100];
+            $line = ['product_id' => $product->id, 'name' => $product->name, 'quantity' => 2, 'price' => 1000, 'discount_total' => 100, 'vendor_cost' => 700];
             $shared->items()->create($line);
             if ($index) {
                 Order::create(['number' => 'PRIVATE-2'] + $attributes)->items()->create($line);
@@ -69,21 +103,21 @@ class VendorDashboardTest extends TestCase
                     && $data['bestSellingProducts'][0]['orderCount'] === 1
                     && $operations['metrics']['totalOrders'] === 1
                     && $operations['metrics']['monthOrders'] === 1
-                    && array_sum(array_column($operations['days'], 'received')) === 1900;
+                    && array_sum(array_column($operations['days'], 'received')) === 1400;
             })
-            ->assertViewHas('recent', fn ($recent) => $recent->first()->amount == 1900);
+            ->assertViewHas('recent', fn ($recent) => $recent->first()->amount == 1400);
         $this->get('/ar/dashboard?days=7')->assertOk()->assertSee('متجر 0')->assertSee('بانتظار القبول')->assertViewHas('days', 7);
 
         $this->get('/en/vendor/orders')->assertRedirect('/en/orders');
         $this->get('/ar/vendor/orders/pending?q=SKU-0')->assertRedirect('/ar/orders?queue=pending&q=SKU-0');
         $this->get('/en/orders')->assertOk()->assertSee('SHARED-1')->assertSee('Item 0')
             ->assertSee('SKU-0')->assertDontSee('Item 1')->assertDontSee('PRIVATE-2')
-            ->assertViewHas('value', 1900)
+            ->assertViewHas('value', 1400)
             ->assertViewHas('orders', fn ($orders) => $orders->total() === 1 && $orders->first()->items->count() === 1);
         $this->get('/en/orders')->assertSee('href="'.route('orders.show', $shared).'"', false);
         $this->get('/en/orders/'.$shared->id)->assertOk()->assertViewIs('vendor-order-details')
             ->assertSee('SHARED-1')->assertSee('SKU-0')->assertDontSee('SKU-1')->assertDontSee('Item 1')
-            ->assertViewHas('subtotal', 2000)->assertViewHas('discount', 100)
+            ->assertViewHas('total', 1400)->assertSee('7.00')->assertSee('14.00')->assertDontSee('10.00')->assertDontSee('19.00')
             ->assertDontSee($buyer->email)->assertDontSee('50.00');
         $privateId = Order::where('number', 'PRIVATE-2')->value('id');
         $this->get('/en/orders/'.$privateId)->assertNotFound();
@@ -92,7 +126,7 @@ class VendorDashboardTest extends TestCase
         $this->get('/en/orders?sort=total&direction=asc&per_page=25')->assertOk()
             ->assertSee('vendor-order-dialog')->assertDontSee('/vendor/orders')->assertViewHas('orders', fn ($orders) => $orders->perPage() === 25);
         $export = $this->get('/en/orders?export=csv')->assertOk()->streamedContent();
-        $this->assertStringContainsString('SHARED-1,1,19.00', $export);
+        $this->assertStringContainsString('SHARED-1,1,14.00', $export);
         $this->assertStringNotContainsString('PRIVATE-2', $export);
         $this->get('/en/orders?q=SKU-1')->assertOk()->assertDontSee('SHARED-1');
         $this->get('/ar/orders?status=pending&q=SKU-0')->assertOk()->assertSee('SHARED-1');

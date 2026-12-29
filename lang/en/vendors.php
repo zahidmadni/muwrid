@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'discounts' => 'Discounts',
     'before_tax' => 'Total before tax',
     'empty_changes' => 'No order change requests have been recorded.',
     'empty_ready' => 'No orders have been marked ready for pickup.',
-    'orders_intro' => 'Your items after discounts and before tax. Total value excludes cancelled and rejected orders.',
+    'orders_intro' => 'Your items at your cost price, before tax. Total value excludes cancelled and rejected orders.',
+    'uncosted_orders' => '{1} :count order without a cost price is not in the total value|[2,*] :count orders without a cost price are not in the total value',
     'orders_search' => 'Search order number, product or SKU',
     'order_menu' => [
         'all' => 'All Orders',

@@ -1,0 +1,1 @@
+<span class="pay-cards">@foreach(['mada' => 'mada', 'visa' => 'Visa', 'mastercard' => 'Mastercard'] as $file => $brand)<img class="{{ $file }}" src="{{ asset('images/payments/'.$file.'.svg') }}" alt="{{ $brand }}" width="46" height="28">@endforeach</span>

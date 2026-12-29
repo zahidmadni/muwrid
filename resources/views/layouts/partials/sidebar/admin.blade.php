@@ -34,7 +34,7 @@
      <div class="admin-subnav" aria-label="{{ __('dashboard.orders') }}">
       @foreach(['' => ['all_orders', 'file'], 'backorder' => ['back_orders', 'clock'], 'on_hold' => ['hold_orders', 'lock']] as $status => [$label, $icon])
        @php($orderLinkActive = $ordersOpen && !request()->routeIs('pickups.*') && (in_array(request()->query('status'), ['backorder', 'on_hold'], true) ? request()->query('status') : '') === $status)
-       <a href="{{ route('orders', $status ? ['status' => $status] : []) }}" @class(['admin-subnav-link', 'active' => $orderLinkActive]) @if($orderLinkActive) aria-current="page" @endif><x-icon :name="$icon" size="15"/><span>{{ __('dashboard.'.$label) }}</span></a>
+       <a href="{{ route('admin.orders.index', $status ? ['status' => $status] : []) }}" @class(['admin-subnav-link', 'active' => $orderLinkActive]) @if($orderLinkActive) aria-current="page" @endif><x-icon :name="$icon" size="15"/><span>{{ __('dashboard.'.$label) }}</span></a>
       @endforeach
       @can('manage-pickups')
       <a href="{{ route('pickups.index') }}" @class(['admin-subnav-link','active'=>request()->routeIs('pickups.*')]) @if(request()->routeIs('pickups.*')) aria-current="page" @endif><x-icon name="truck" size="15"/><span>{{ __('pickups.title') }}</span></a>
