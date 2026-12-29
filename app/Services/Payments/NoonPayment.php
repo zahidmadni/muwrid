@@ -11,13 +11,11 @@ class NoonPayment extends BasePayment
 {
     protected const CODE = 'noon';
 
-    protected const REQUIRED = ['business_id', 'app_id', 'app_key', 'category'];
+    protected const REQUIRED = ['auth_key', 'category'];
 
     protected function client(): PendingRequest
     {
-        $key = base64_encode(trim($this->config('business_id')).'.'.trim($this->config('app_id')).':'.trim($this->config('app_key')));
-
-        return parent::client()->withHeaders(['Authorization' => 'Key '.$key]);
+        return parent::client()->withHeaders(['Authorization' => 'Key '.trim($this->config('auth_key'))]);
     }
 
     public function pay(PaymentTransaction $transaction, ?string $phone = null): array

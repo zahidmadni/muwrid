@@ -29,8 +29,7 @@ class PaymentGatewayTest extends TestCase
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         setPermissionsTeamId(null);
         Http::preventStrayRequests();
-        config(['services.payment.tap.secret_key' => 'tap-test', 'services.payment.noon.business_id' => 'biz',
-            'services.payment.noon.app_id' => 'app', 'services.payment.noon.app_key' => 'key',
+        config(['services.payment.tap.secret_key' => 'tap-test', 'services.payment.noon.auth_key' => base64_encode('biz.app:key'),
             'services.payment.geidea.public_key' => 'pub', 'services.payment.geidea.api_password' => 'pass']);
     }
 
@@ -244,7 +243,7 @@ class PaymentGatewayTest extends TestCase
     {
         $admin = User::create(['name' => 'Platform Admin', 'email' => 'admin@example.test', 'password' => 'SecurePass123']);
         app(PlatformAccess::class)->grant($admin);
-        config(['services.payment.tap.secret_key' => null, 'services.payment.noon.app_key' => null, 'services.payment.geidea.public_key' => null]);
+        config(['services.payment.tap.secret_key' => null, 'services.payment.noon.auth_key' => null, 'services.payment.geidea.public_key' => null]);
         $url = '/en/settings/payment-methods';
         $page = $this->actingAs($admin)->get($url)->assertOk()->assertSeeInOrder(['Tap', 'Noon Payments', 'Geidea']);
         $this->assertDoesNotMatchRegularExpression('/<input type="radio"[^>]*disabled/', $page->getContent());
