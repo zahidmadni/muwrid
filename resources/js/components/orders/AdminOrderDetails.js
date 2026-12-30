@@ -3,6 +3,8 @@ import { requestCatalog } from '../catalog/api.js';
 import OrderAmount from '../buyer-order-details/OrderAmount.js';
 import OrderItems from '../buyer-order-details/OrderItems.js';
 import OrderIcon from './OrderIcon.js';
+import OrderCreateDialog from './OrderCreateDialog.js';
+import './order-workspace.css';
 
 const detailIconPaths = {
     card: 'M3 5h18v14H3zM3 10h18m-14 5h3',
@@ -30,7 +32,7 @@ const stageIcons = {
 };
 
 export default {
-    components: { OrderAmount, OrderIcon: DetailIcon, OrderItems },
+    components: { OrderAmount, OrderCreateDialog, OrderIcon: DetailIcon, OrderItems },
     props: ['config'],
     setup({ config }) {
         const { labels, workspace, details, locale, urls, csrf, canUpdate, buyer } = config;
@@ -62,7 +64,7 @@ export default {
         // The real log: when the order was created, then every recorded status change with who made it.
         const activity = computed(() => order.value ? [
             { key: 'created', status: 'pending', at: order.value.created_at },
-            ...(order.value.history ?? []).map(event => ({ key: 'event-' + event.id, ...event, status: event.to })),
+            ...(order.value.history ?? []).map(event => ({ key: 'event-' + event.id, ...event, status: event.to ?? 'edited' })),
         ] : []);
         const changedBy = step => step.by ? step.by + ' · ' + details.admin_role : details.admin_role;
         const origin = computed(() => order.value?.origin ?? { source: 'buyer' });
@@ -81,12 +83,30 @@ export default {
         const shipment = computed(() => order.value?.timeline.find(step => step.status === 'shipped')?.at);
         const delivery = computed(() => order.value?.timeline.find(step => step.status === 'delivered')?.at);
 
-        const summaries = [
-            { icon: 'card', title: labels.payment_method, value: details.unavailable },
-            { icon: 'coins', title: details.payment_status, value: details.unavailable },
-            { icon: 'truck', title: details.delivery_method, value: details.unavailable },
-            { icon: 'calendar', title: details.expected_delivery, value: '—' },
-        ];
+        const days = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+        const payments = config.payments;
+        const summaries = computed(() => {
+            const { payment_type: type, payment_method: method, payment_within_days: within, expected_delivery: expected } = order.value ?? {};
+            return [
+                { icon: 'card', title: labels.payment_method, value: payments[method] ?? details.unavailable },
+                { icon: 'coins', title: details.payment_status, value: !type ? details.unavailable
+                    : type === 'credit' && within ? payments.credit + ' · ' + payments.payment_within + ': ' + formatNumber(within) : payments[type] },
+                { icon: 'truck', title: details.delivery_method, value: details.unavailable },
+                { icon: 'calendar', title: details.expected_delivery, value: expected ? days.format(new Date(expected + 'T00:00:00Z')) : '—' },
+            ];
+        });
+
+        // The popup starts from what the order holds now, so it is rebuilt whenever the order is fetched again.
+        const editor = ref(null);
+        const editConfig = computed(() => {
+            const edit = order.value?.edit;
+            return edit && config.edit ? {
+                ...config.edit, edit, warehouses: edit.warehouses,
+                labels: { ...config.edit.labels, title: config.edit.labels.title.replace(':number', order.value.number) },
+            } : null;
+        });
+        // Stock, vendor and delivery sections below are drawn by the server, so show them fresh.
+        const edited = () => window.location.reload();
 
         async function fetchOrder() {
             const result = await requestCatalog(urls.show);
@@ -170,7 +190,7 @@ export default {
         onMounted(refresh);
 
         return {
-            labels, workspace, details, urls, buyer, summaries, canUpdate, order, status, busy, stale, loadError, actionError, notice,
+            editor, editConfig, edited, payments, labels, workspace, details, urls, buyer, summaries, canUpdate, order, status, busy, stale, loadError, actionError, notice,
             formatNumber, formatDate, formatShortDate, amountProps, stageName, statusName, stageIcons, progress, activity,
             createdText, createdBy, changedBy, shipment, delivery, refresh, updateStatus, copyNumber,
         };
@@ -206,6 +226,7 @@ export default {
                         </ul>
                     </div>
                     <div class="bod-actions">
+                        <button v-if="editConfig" type="button" class="btn" :disabled="busy" @click="editor.open()"><OrderIcon name="edit"/>{{ editConfig.labels.button }}</button>
                         <a class="btn" :href="urls.print" target="_blank" rel="noopener"><OrderIcon name="print"/>{{ workspace.print }}</a>
                         <a class="btn" :href="urls.print" target="_blank" rel="noopener"><OrderIcon name="download"/>{{ details.save_pdf }}</a>
                         <details class="bod-more">
@@ -283,6 +304,10 @@ export default {
                                     <a v-if="buyer.mobile" :href="'tel:' + buyer.mobile"><OrderIcon name="phone"/><bdi>{{ buyer.mobile }}</bdi></a>
                                     <a v-if="buyer.email" :href="'mailto:' + buyer.email"><OrderIcon name="mail"/><bdi>{{ buyer.email }}</bdi></a>
                                 </dd></div>
+                                <div v-if="order.receiver_name || order.receiver_mobile"><dt><OrderIcon name="user"/>{{ payments.receiver_name }}</dt><dd class="aod-contact">
+                                    <bdi v-if="order.receiver_name">{{ order.receiver_name }}</bdi>
+                                    <a v-if="order.receiver_mobile" :href="'tel:' + order.receiver_mobile"><OrderIcon name="phone"/><bdi>{{ order.receiver_mobile }}</bdi></a>
+                                </dd></div>
                                 <div v-if="shipment"><dt><OrderIcon name="truck"/>{{ labels.shipped_on }}</dt><dd><time :datetime="shipment">{{ formatDate(shipment) }}</time></dd></div>
                                 <div v-if="delivery"><dt><OrderIcon name="check"/>{{ labels.delivered_on }}</dt><dd><time :datetime="delivery">{{ formatDate(delivery) }}</time></dd></div>
                             </dl>
@@ -293,8 +318,9 @@ export default {
                                 <li v-for="step in activity" :key="step.key">
                                     <span class="aod-activity-dot" aria-hidden="true"></span>
                                     <div>
-                                        <strong>{{ step.key === 'created' ? details.created : statusName(step.status) }}</strong>
+                                        <strong>{{ step.key === 'created' ? details.created : step.edits ? details.edited : statusName(step.status) }}</strong>
                                         <p v-if="step.key === 'created'">{{ createdText }}</p>
+                                        <template v-else-if="step.edits"><p v-for="(line, index) in step.edits" :key="index" dir="auto">{{ line }}</p></template>
                                         <p v-else-if="step.from">{{ details.status_changed_description.replace(':from', statusName(step.from)).replace(':to', statusName(step.to)) }}</p>
                                         <p v-else>{{ details.status_description.replace(':status', statusName(step.status)) }}</p>
                                     </div>
@@ -310,5 +336,6 @@ export default {
                 </div>
             </template>
         </article>
+        <div v-if="editConfig" class="ow"><OrderCreateDialog ref="editor" :key="order.edit.version" :config="editConfig" @created="edited"/></div>
     `,
 };

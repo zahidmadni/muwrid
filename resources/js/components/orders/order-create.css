@@ -79,3 +79,6 @@
 .oc .oc-reference { display: flex; align-items: stretch; gap: 6px; margin-top: 6px; }
 .oc .oc-reference .oc-text { flex: 1; min-width: 0; margin-top: 0; }
 .oc .oc-reference .oc-generate { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding-inline: 12px; white-space: nowrap; }
+.oc .oc-fixed { display: flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--boi-line); border-radius: 8px; background: #f4f7f5; font-size: 13px; font-weight: 450; }
+.oc .oc-locked { margin: 0 0 12px; padding: 10px 12px; border-radius: 9px; background: #fff6e5; color: #8a5a00; font-size: 13px; }
+.oc input:disabled { background: #f4f7f5 !important; color: var(--ow-muted) !important; cursor: not-allowed; }

@@ -7,7 +7,7 @@
 
 @section('content')
 @php
-    $tag = fn ($action) => match ($action) { 'order.imported' => 'imported', 'order.created' => 'created', default => 'status' };
+    $tag = fn ($action) => match ($action) { 'order.imported' => 'imported', 'order.created' => 'created', 'order.edited' => 'edited', default => 'status' };
     $status = fn ($value) => __('order-workspace.statuses.'.$value) !== 'order-workspace.statuses.'.$value ? __('order-workspace.statuses.'.$value) : $value;
 @endphp
 <div class="oa">
@@ -24,7 +24,7 @@
             <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="{{ __('order-activity.search') }}" aria-label="{{ __('order-activity.search') }}">
             <select name="type" aria-label="{{ __('order-activity.what') }}">
                 <option value="">{{ __('order-activity.all') }}</option>
-                @foreach (['imported', 'created', 'status'] as $type)
+                @foreach (['imported', 'created', 'edited', 'status'] as $type)
                     <option value="{{ $type }}" @selected(($filters['type'] ?? '') === $type)>{{ __('order-activity.'.$type) }}</option>
                 @endforeach
             </select>
@@ -67,6 +67,8 @@
                             <td>
                                 @if ($entry->action === 'order.status_updated')
                                     {{ __('order-activity.status_change', ['from' => $status($changes['before'] ?? '—'), 'to' => $status($changes['after'] ?? '—')]) }}
+                                @elseif ($entry->action === 'order.edited')
+                                    @foreach (\App\Services\AdminOrderEditor::describe($changes) as $line)<div>{{ $line }}</div>@endforeach
                                 @else
                                     @if (!empty($changes['buyer'])){{ $changes['buyer'] }}@if (!empty($changes['company'])) · {{ $changes['company'] }}@endif @endif
                                     @if (!empty($changes['lines']))<small>{{ trans_choice('order-activity.lines', $changes['lines']) }}</small>@endif

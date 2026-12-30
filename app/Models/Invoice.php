@@ -45,10 +45,21 @@ class Invoice extends Model
         return array_intersect_key(app(HomepageContent::class)->get()['settings'] ?? [], array_flip(self::SELLER));
     }
 
-    /** Details that were still empty on the day of the payment are filled from the current settings. */
+    /** Details that were empty, or a VAT number that was not a real one, on the day of the payment come from the current settings. */
     public function seller(): array
     {
-        return array_filter($this->details['seller'] ?? []) + array_filter(self::sellerSettings());
+        $saved = array_filter($this->details['seller'] ?? []);
+        if (! self::isVatNumber($saved['vat_number'] ?? null)) {
+            unset($saved['vat_number']);
+        }
+
+        return $saved + array_filter(self::sellerSettings());
+    }
+
+    /** Saudi VAT numbers have 15 digits and start and end with 3. */
+    private static function isVatNumber(?string $number): bool
+    {
+        return (bool) preg_match('/^3\d{13}3$/', $number ?? '');
     }
 
     public function payment()
@@ -78,7 +89,7 @@ class Invoice extends Model
     public function qr(array $seller): ?string
     {
         $name = $seller['legal_name_ar'] ?? $seller['legal_name_en'] ?? null;
-        if (! $this->vat || ! $name || ! preg_match('/^3\d{13}3$/', $seller['vat_number'] ?? '')) {
+        if (! $this->vat || ! $name || ! self::isVatNumber($seller['vat_number'] ?? null)) {
             return null;
         }
         $values = [mb_strcut($name, 0, 255), $seller['vat_number'], $this->issued_at->copy()->utc()->format('Y-m-d\TH:i:s\Z'),

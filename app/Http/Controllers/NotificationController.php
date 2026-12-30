@@ -68,7 +68,7 @@ class NotificationController extends Controller
         $route = fn (string $name, mixed $params = []) => \Illuminate\Support\Facades\Route::has($name) ? route($name, $params) : null;
 
         if (isset($data['procurement_id'])) {
-            $known = in_array($event, ['cancelled', 'proposal', 'auto_approved', 'comment', 'approved', 'rejected', 'assigned'], true) ? $event : 'comment';
+            $known = in_array($event, ['cancelled', 'proposal', 'auto_approved', 'comment', 'approved', 'rejected', 'assigned', 'order_changed'], true) ? $event : 'comment';
             $vendor = app()->isLocale('ar') ? ($data['vendor_ar'] ?? $data['vendor'] ?? '') : ($data['vendor'] ?? '');
 
             return [

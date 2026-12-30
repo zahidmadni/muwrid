@@ -19,6 +19,7 @@ const paths = {
     user: 'M4 21v-2c0-5 16-5 16 0v2m-4-12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
     building: 'M4 21V4h11v17m0-12h5v12M2 21h20M8 8h3m-3 4h3m-3 4h3',
     close: 'm5 5 14 14M19 5 5 19',
+    edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
     copy: 'M8 7h12v14H8zM16 4H4v13',
 };
 

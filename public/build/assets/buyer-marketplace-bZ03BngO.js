@@ -1,4 +1,4 @@
-import{O as b}from"./OrderAmount-B5ljwQJN.js";import{O as n}from"./OrderIcon-CPVEZr7w.js";import{w as r,r as u,c as o}from"./runtime-dom.esm-bundler-VbUu4wz_.js";const v={props:["image"],components:{OrderIcon:n},setup(a){const i=u(!1);return r(()=>a.image,()=>{i.value=!1}),{failed:i}},template:`
+import{O as b}from"./OrderAmount-B5ljwQJN.js";import{O as n}from"./OrderIcon-B_zOds8o.js";import{w as r,r as u,c as o}from"./runtime-dom.esm-bundler-VbUu4wz_.js";const v={props:["image"],components:{OrderIcon:n},setup(a){const i=u(!1);return r(()=>a.image,()=>{i.value=!1}),{failed:i}},template:`
         <span class="boc-thumb">
             <img v-if="image && !failed" :src="image" width="44" height="44" loading="lazy" alt="" @error="failed = true">
             <slot v-else><order-icon name="box" /></slot>

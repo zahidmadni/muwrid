@@ -7,7 +7,7 @@ use Illuminate\Notifications\Notification;
 
 class ProcurementUpdate extends Notification
 {
-    /** @param string $event cancelled|proposal|comment|approved|rejected|assigned */
+    /** @param string $event cancelled|proposal|comment|approved|rejected|assigned|order_changed */
     public function __construct(private Procurement $task, private string $event) {}
 
     public function via(object $recipient): array

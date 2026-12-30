@@ -2,12 +2,13 @@
 
 return [
     'title' => 'Order activity log',
-    'intro' => 'Orders created or imported by admins, and every status change, newest first.',
+    'intro' => 'Orders created, imported or edited by admins, and every status change, newest first.',
     'button' => 'Activity log',
     'back' => 'All orders',
     'all' => 'All activity',
     'imported' => 'Imported',
     'created' => 'Created manually',
+    'edited' => 'Edited',
     'status' => 'Status changes',
     'search' => 'Order number or reference',
     'filter' => 'Filter',
@@ -26,6 +27,7 @@ return [
     'actions' => [
         'imported' => 'Imported',
         'created' => 'Created manually',
+        'edited' => 'Edited',
         'status_updated' => 'Status changed',
     ],
     // Order details

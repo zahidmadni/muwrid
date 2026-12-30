@@ -14,6 +14,7 @@
     .oa-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
     .oa-tag-imported { background: #eaf1fd; color: #1f4fa3; }
     .oa-tag-created { background: #eef7f1; color: #11683f; }
+    .oa-tag-edited { background: #f1ecfb; color: #5b3aa0; }
     .oa-tag-status { background: #fff6e5; color: #8a5a00; }
     .oa-empty { text-align: center; color: #5d6b65; padding: 28px; }
 </style>

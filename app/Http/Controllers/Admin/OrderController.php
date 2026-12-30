@@ -8,6 +8,7 @@ use App\Models\Company;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\AdminOrderEditor;
 use App\Services\AdminOrderImport;
 use App\Services\BuyerOrderPricing;
 use App\Services\BuyerPrices;
@@ -70,11 +71,16 @@ class OrderController extends Controller
         return response()->json($this->row($order) + ['origin' => $this->origin($order)] + [
             'subtotal' => $order->subtotal, 'tax' => $order->tax, 'notes' => $order->notes,
             'delivery_address' => $order->delivery_address, 'department' => $order->department,
+            'receiver_name' => $order->receiver_name, 'receiver_mobile' => $order->receiver_mobile,
+            'expected_delivery' => $order->required_delivery_date ? substr((string) $order->required_delivery_date, 0, 10) : null,
+            'payment_type' => $order->payment_type, 'payment_method' => $order->payment_method, 'payment_within_days' => $order->payment_within_days,
+            'delivery_charges' => (int) $order->delivery_charges,
+            'edit' => $request->user()->can('admin.orders') ? app(AdminOrderEditor::class)->form($order) : null,
             'timeline' => $order->fulfillmentTimeline(),
-            'history' => AdminAction::whereMorphedTo('subject', $order)->where('action', 'order.status_updated')
+            'history' => AdminAction::whereMorphedTo('subject', $order)->whereIn('action', ['order.status_updated', 'order.edited'])
                 ->with('actor:id,name')->oldest('id')->get()
                 ->map(fn (AdminAction $event) => [
-                    'id' => $event->id, 'from' => $event->changes['before'] ?? null, 'to' => $event->changes['after'] ?? null,
+                    'id' => $event->id, 'edits' => $event->action === 'order.edited' ? AdminOrderEditor::describe($event->changes ?? []) : null, 'from' => $event->changes['before'] ?? null, 'to' => $event->changes['after'] ?? null,
                     'at' => $event->created_at?->toIso8601String(), 'by' => $event->actor?->name,
                 ])->values(),
             'items' => $order->items->map(function ($item) use ($products) {
@@ -93,6 +99,30 @@ class OrderController extends Controller
         $this->transition([$order->id], $data['status']);
 
         return $request->expectsJson() ? response()->noContent() : back()->with('success', __('Order status updated.'));
+    }
+
+    /** Corrects an order's details and products before it ships. */
+    public function edit(Request $request, Order $order, AdminOrderEditor $editor)
+    {
+        $data = $request->validate([
+            'version' => 'required|string|size:64', 'check' => 'sometimes|boolean',
+            'fields' => 'required|array', 'fields.*' => 'nullable|string|max:5000',
+            'lines' => 'required|array|list|min:1|max:'.BuyerOrderPricing::MAX_LINES, 'lines.*' => 'required|array:id,sku,quantity,unit_price',
+            'lines.*.id' => 'nullable|integer|min:1', 'lines.*.sku' => 'nullable|string|max:100',
+            'lines.*.quantity' => 'nullable|string|max:20', 'lines.*.unit_price' => 'nullable|string|max:20',
+        ]);
+        $check = (bool) ($data['check'] ?? false);
+        $result = $editor->save($order, $data, $request->user(), $check);
+        if ($check) {
+            return response()->json(['errors' => (object) $result['errors']]);
+        }
+        if ($result['errors'] !== []) {
+            return response()->json(['message' => __('order-edit.fix_errors'), 'errors' => (object) $result['errors']], 422);
+        }
+        // The page reloads after saving, so its stock, vendor and delivery sections match; the toast shows there.
+        $request->session()->flash('success', __($result['changed'] ? 'order-edit.saved' : 'order-edit.unchanged', ['number' => $order->number]));
+
+        return response()->json(['changed' => $result['changed']]);
     }
 
     public function bulk(Request $request)
@@ -303,15 +333,15 @@ class OrderController extends Controller
         ];
     }
 
-    /** Admin activity log for orders: imports, manual creation and every status change, newest first. */
+    /** Admin activity log for orders: imports, manual creation, edits and every status change, newest first. */
     public function activity(Request $request)
     {
         $filters = $request->validate([
-            'type' => 'nullable|in:imported,created,status',
+            'type' => 'nullable|in:imported,created,edited,status',
             'batch' => 'nullable|uuid',
             'q' => 'nullable|string|max:100',
         ]);
-        $actions = ['imported' => ['order.imported'], 'created' => ['order.created'], 'status' => ['order.status_updated']];
+        $actions = ['imported' => ['order.imported'], 'created' => ['order.created'], 'edited' => ['order.edited'], 'status' => ['order.status_updated']];
         $entries = AdminAction::query()->where('subject_type', (new Order)->getMorphClass())
             ->when(isset($filters['type']), fn ($query) => $query->whereIn('action', $actions[$filters['type']]))
             ->when(isset($filters['batch']), fn ($query) => $query->whereIn('subject_id', Order::where('import_batch', $filters['batch'])->select('id')))

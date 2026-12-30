@@ -1,4 +1,4 @@
-import{O as e}from"./OrderIcon-CPVEZr7w.js";import{O as a}from"./OrderAmount-B5ljwQJN.js";import{b as t}from"./runtime-dom.esm-bundler-VbUu4wz_.js";const s={props:["order","labels","amountProps","formatNumber","productCount"],components:{OrderIcon:e,OrderAmount:a},setup(){return{unavailableImages:t(new Set)}},template:`
+import{O as e}from"./OrderIcon-B_zOds8o.js";import{O as a}from"./OrderAmount-B5ljwQJN.js";import{b as t}from"./runtime-dom.esm-bundler-VbUu4wz_.js";const s={props:["order","labels","amountProps","formatNumber","productCount"],components:{OrderIcon:e,OrderAmount:a},setup(){return{unavailableImages:t(new Set)}},template:`
         <section class="panel bod-panel bod-items" aria-labelledby="bod-items-title">
             <header>
                 <slot name="heading">
@@ -44,6 +44,7 @@ import{O as e}from"./OrderIcon-CPVEZr7w.js";import{O as a}from"./OrderAmount-B5l
             <dl class="bod-totals">
                 <div><dt>{{ labels.subtotal }}</dt><dd><order-amount :amount="order.subtotal" v-bind="amountProps" /></dd></div>
                 <div><dt>{{ labels.vat }}</dt><dd><order-amount :amount="order.tax" v-bind="amountProps" /></dd></div>
+                <div v-if="order.delivery_charges"><dt>{{ labels.delivery_charges }}</dt><dd><order-amount :amount="order.delivery_charges" v-bind="amountProps" /></dd></div>
                 <div class="bod-grand-total"><dt>{{ labels.grand_total }}</dt><dd><order-amount :amount="order.total" v-bind="amountProps" /></dd></div>
             </dl>
         </section>

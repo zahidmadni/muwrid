@@ -101,6 +101,8 @@ return [
         'rejected' => 'تبقى القيمة الأصلية. افتح الطلب لرؤية الملاحظة.',
         'assigned_title' => 'طلب توريد جديد: الطلب :number',
         'assigned' => 'أسندت موارد هذا الطلب إليك. افتحه للرد.',
+        'order_changed_title' => 'تغيّرت منتجات الطلب :number',
+        'order_changed' => 'عدّلت موارد المنتجات أو الكميات. افتح الطلب لمعرفة المطلوب الآن.',
     ],
     'status' => [
         'requested' => 'مطلوب', 'accepted' => 'مقبول', 'change_requested' => 'طلب تعديل', 'cancelled' => 'ملغى',

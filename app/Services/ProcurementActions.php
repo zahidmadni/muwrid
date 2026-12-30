@@ -227,7 +227,7 @@ class ProcurementActions
         }))->get();
     }
 
-    private function vendorUsers(Vendor $vendor)
+    public function vendorUsers(Vendor $vendor)
     {
         return User::where('is_active', true)->where(fn ($users) => $users->whereKey($vendor->user_id)
             ->orWhereIn('id', $vendor->members()->select('user_id')))->get();

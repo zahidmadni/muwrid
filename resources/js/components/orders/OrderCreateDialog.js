@@ -24,13 +24,14 @@ const halalas = value => {
 /**
  * Manual order entry for admins. The form is sent as import rows (one per product, order details on the first),
  * so it shares the bulk import's validation, pricing and order creation on the server.
+ * With config.edit it corrects an existing order instead: same form, filled in, saved to urls.save.
  */
 export default {
     components: { OrderIcon, BuyerPicker, ComboInput, EditableText, ReferenceField },
     props: ['config'],
     emits: ['created'],
     setup(props, { emit, expose }) {
-        const { labels, urls, csrf, companies, warehouses, locale, currency } = props.config;
+        const { labels, urls, csrf, companies, warehouses, locale, currency, edit } = props.config;
         const amounts = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const integers = new Intl.NumberFormat(locale);
         const money = value => amounts.format(value / 100);
@@ -57,10 +58,22 @@ export default {
         let pricing;
         let repricing;
 
-        const subtotal = computed(() => lines.value.reduce((sum, line) => sum + Math.round(halalas(line.price) * (Number(line.quantity) || 0)), 0));
+        // A buyer's discount follows the quantity, rounded the way the server does.
+        const lineDiscount = line => {
+            const quantity = Number(line.quantity) || 0;
+            return line.discount ? Math.min(halalas(line.price) * quantity, Math.floor((2 * line.discount * quantity + line.ordered) / (2 * line.ordered))) : 0;
+        };
+        const lineTotal = line => Math.round(halalas(line.price) * (Number(line.quantity) || 0)) - lineDiscount(line);
+        // The saved subtotal and VAT stand until a product line changes.
+        const untouched = computed(() => !!edit && lines.value.length === edit.lines.length
+            && lines.value.every((line, index) => line.id === edit.lines[index].id && Number(line.quantity) === Number(edit.lines[index].quantity)
+                && halalas(line.price) === halalas(edit.lines[index].price)));
+        const locked = !!edit?.items_locked;
+        const subtotal = computed(() => untouched.value ? edit.subtotal : lines.value.reduce((sum, line) => sum + lineTotal(line), 0));
         const vat = computed(() => {
+            if (untouched.value) return edit.tax;
             const byRate = {};
-            lines.value.forEach(line => { byRate[line.vat] = (byRate[line.vat] ?? 0) + Math.round(halalas(line.price) * (Number(line.quantity) || 0)); });
+            lines.value.forEach(line => { byRate[line.vat] = (byRate[line.vat] ?? 0) + lineTotal(line); });
             return Object.entries(byRate).reduce((sum, [rate, net]) => sum + Math.floor((net * Number(rate) + 5000) / 10000), 0);
         });
         const delivery = computed(() => halalas(form.delivery_charges));
@@ -71,6 +84,7 @@ export default {
         const lineError = (index, field) => lineErrors.value[index]?.[field] ?? '';
 
         function open() {
+            if (edit) load();
             dialog.value.showModal();
         }
         function close() {
@@ -89,6 +103,12 @@ export default {
             attempted.value = false;
             search.value = '';
         }
+        function load() {
+            reset();
+            Object.assign(form, edit.fields, { order_date: edit.order_date });
+            lines.value = edit.lines.map(line => ({ ...line, key: nextKey++, ordered: Number(line.quantity) || 1, filledPrice: null }));
+            buyer.value = edit.buyer;
+        }
         function failure(exception) {
             if ([401, 419].includes(exception?.status)) return labels.session_expired;
             return Object.values(exception?.errors || {}).flat().find(message => typeof message === 'string') ?? labels.error;
@@ -103,7 +123,7 @@ export default {
         // Another customer may have other prices. Prices the admin typed are left alone.
         async function repriceLines() {
             pricing?.abort();
-            if (!lines.value.length) return;
+            if (edit || !lines.value.length) return;
             const request = new AbortController();
             pricing = request;
             const url = new URL(urls.products, window.location.origin);
@@ -122,12 +142,13 @@ export default {
             }
         }
         function addProduct(product) {
-            const existing = lines.value.find(line => line.sku.toLowerCase() === product.sku.toLowerCase());
+            const existing = lines.value.find(line => (line.sku ?? '').toLowerCase() === product.sku.toLowerCase());
             if (existing) existing.quantity = String((Number(existing.quantity) || 0) + 1);
             else lines.value.push({ key: nextKey++, sku: product.sku, name: product.name, image: product.image, stock: product.stock,
                 minimum: product.minimum ?? 1, vat: product.vat ?? 0, quantity: String(product.minimum ?? 1), price: product.price, filledPrice: product.price });
         }
         function removeLine(index) {
+            if (locked) return;
             lines.value.splice(index, 1);
             lineErrors.value = {};
         }
@@ -167,12 +188,34 @@ export default {
             fieldErrors.value = fields;
             lineErrors.value = perLine;
         }
+        function editBody(check) {
+            const { reference, warehouse_code, expected_delivery_date, receiver_name, receiver_mobile, delivery_address, notes,
+                payment_type, delivery_charges, cod_amount } = form;
+            return {
+                version: edit.version, check,
+                fields: { reference, warehouse_code, expected_delivery_date, receiver_name, receiver_mobile, delivery_address, notes, payment_type,
+                    payment_method: payment_type === 'paid' ? form.payment_method : '',
+                    payment_within_days: payment_type === 'credit' ? String(form.payment_within_days) : '', delivery_charges, cod_amount },
+                lines: lines.value.map(line => ({ id: line.id ?? null, sku: line.sku, quantity: String(line.quantity), unit_price: String(line.price) })),
+            };
+        }
+        const send = check => edit
+            ? requestCatalog(urls.save, { method: 'PUT', csrfToken: csrf, body: editBody(check), signal: check ? validateRequest.signal : undefined })
+            : check ? requestCatalog(urls.validate, { method: 'POST', csrfToken: csrf, body: { source: 'manual', rows: rows() }, signal: validateRequest.signal })
+                : requestCatalog(urls.submit, {
+                    method: 'POST', csrfToken: csrf,
+                    body: { source: 'manual', company_id: buyer.value.company_id, buyer_id: buyer.value.id, rows: rows() },
+                });
         async function validate() {
             validateRequest?.abort();
             const request = new AbortController();
             validateRequest = request;
+            if (edit && !lines.value.length) {
+                applyErrors({});
+                return;
+            }
             try {
-                const result = await requestCatalog(urls.validate, { method: 'POST', csrfToken: csrf, body: { source: 'manual', rows: rows() }, signal: request.signal });
+                const result = await send(true);
                 applyErrors(result.errors ?? {});
             } catch (exception) {
                 if (!request.signal.aborted) notice.value = failure(exception);
@@ -187,12 +230,11 @@ export default {
                 return;
             }
             submitting.value = true;
+            clearTimeout(validateTimer);
+            validateRequest?.abort();
             await repricing;
             try {
-                const result = await requestCatalog(urls.submit, {
-                    method: 'POST', csrfToken: csrf,
-                    body: { source: 'manual', company_id: buyer.value.company_id, buyer_id: buyer.value.id, rows: rows() },
-                });
+                const result = await send(false);
                 submitting.value = false;
                 dialog.value.close();
                 reset();
@@ -206,6 +248,10 @@ export default {
             }
         }
         watch(() => buyer.value?.id, () => { repricing = repriceLines(); });
+        // An order collected in full on delivery stays collected in full when its total moves.
+        watch(total, (now, before) => {
+            if (edit && before > 0 && form.cod_amount !== '' && halalas(form.cod_amount) === before) form.cod_amount = (now / 100).toFixed(2);
+        });
         // After the first attempt, keep errors in step with what the admin fixes.
         watch([form, lines, buyer], () => {
             if (!attempted.value || submitting.value) return;
@@ -220,7 +266,7 @@ export default {
         expose({ open });
 
         return {
-            labels, urls, companies, warehouses, currency, money, choice, fill, integers, dialog, form, lines, buyer,
+            edit, locked, lineDiscount, lineTotal, labels, urls, companies, warehouses, currency, money, choice, fill, integers, dialog, form, lines, buyer,
             fieldErrors, lineErrors, notice, submitting, search, searchProducts, subtotal, vat, delivery, total,
             itemCount, hasErrors, error, lineError, halalas, close, guard, addProduct, removeLine, useTotal, submit,
         };
@@ -229,7 +275,7 @@ export default {
       <dialog ref="dialog" class="ow-dialog boi-dialog oc-dialog" :aria-label="labels.title" @cancel="guard">
         <div class="boi oc">
           <header class="boi-head">
-            <span class="boi-head-icon"><OrderIcon name="document"/></span>
+            <span class="boi-head-icon"><OrderIcon :name="edit ? 'edit' : 'document'"/></span>
             <div class="boi-head-copy"><h2>{{ labels.title }}</h2><p>{{ labels.intro }}</p></div>
             <button type="button" class="boi-x" :aria-label="labels.close" :title="labels.close" :disabled="submitting" @click="close"><OrderIcon name="close"/></button>
           </header>
@@ -239,17 +285,18 @@ export default {
               <section class="boi-card">
                 <h3>{{ labels.order_details }}</h3>
                 <div class="oc-grid">
-                  <label :class="{ 'oc-invalid': error('order_reference') }">{{ labels.reference }} <span class="boi-required">*</span>
+                  <label :class="{ 'oc-invalid': error('order_reference') }">{{ labels.reference }} <span v-if="!edit || edit.fields.reference" class="boi-required">*</span>
                     <ReferenceField v-model="form.reference" :url="urls.reference" :labels="labels" :placeholder="labels.reference_hint" :invalid="!!error('order_reference')"/>
                     <small v-if="error('order_reference')">{{ error('order_reference') }}</small>
                   </label>
                   <label :class="{ 'oc-invalid': error('order_date') }">{{ labels.order_date }} <span class="boi-required">*</span>
-                    <input v-model="form.order_date" type="date" :aria-invalid="!!error('order_date')">
+                    <input v-model="form.order_date" type="date" :disabled="!!edit" :aria-invalid="!!error('order_date')">
                     <small v-if="error('order_date')">{{ error('order_date') }}</small>
                   </label>
                   <div :class="['oc-field', 'oc-span', { 'oc-invalid': error('buyer_id') }]">
-                    <span class="oc-label">{{ labels.buyer }} <span class="boi-required">*</span></span>
-                    <BuyerPicker v-model="buyer" :url="urls.buyers" :labels="labels" :invalid="!!error('buyer_id')"/>
+                    <span class="oc-label">{{ labels.buyer }} <span v-if="!edit" class="boi-required">*</span></span>
+                    <p v-if="edit" class="oc-fixed"><OrderIcon name="user"/><bdi>{{ edit.buyer.name || '—' }}</bdi><template v-if="edit.buyer.company"> · <bdi>{{ edit.buyer.company }}</bdi></template></p>
+                    <BuyerPicker v-else v-model="buyer" :url="urls.buyers" :labels="labels" :invalid="!!error('buyer_id')"/>
                     <small v-if="error('buyer_id')">{{ error('buyer_id') }}</small>
                   </div>
                   <label :class="{ 'oc-invalid': error('warehouse_code') }">{{ labels.warehouse }}
@@ -289,7 +336,8 @@ export default {
 
               <section class="boi-card">
                 <h3>{{ labels.products }} <span class="boi-required">*</span></h3>
-                <div class="oc-search ow-search"><OrderIcon name="search"/>
+                <p v-if="locked" class="oc-locked">{{ labels.items_locked_hint }}</p>
+                <div v-else class="oc-search ow-search"><OrderIcon name="search"/>
                   <ComboInput v-model="search" :search="searchProducts" :item-key="product => product.sku" clear-on-pick :label="labels.search_products"
                     :placeholder="labels.search_products" :empty-text="labels.no_products" :loading-text="labels.searching" @pick="addProduct" v-slot="{ item: product }">
                     <img v-if="product.image" :src="product.image" alt=""><span v-else class="boi-picker-blank"><OrderIcon name="box"/></span>
@@ -307,12 +355,12 @@ export default {
                           <span><strong>{{ line.name }}</strong><small><bdi>{{ line.sku }}</bdi><template v-if="line.stock !== null"> · {{ fill(labels.stock, { count: integers.format(line.stock) }) }}</template><template v-if="line.minimum > 1"> · {{ fill(labels.min, { count: integers.format(line.minimum) }) }}</template></small>
                           <small v-if="lineError(index, 'sku')" class="oc-line-error">{{ lineError(index, 'sku') }}</small></span>
                         </div></td>
-                        <td :class="{ 'oc-invalid': lineError(index, 'quantity') }"><input v-model="line.quantity" class="oc-qty" type="number" min="1" step="1" inputmode="numeric" :aria-label="labels.quantity+' '+line.name">
+                        <td :class="{ 'oc-invalid': lineError(index, 'quantity') }"><input v-model="line.quantity" class="oc-qty" :disabled="locked" type="number" min="1" step="1" inputmode="numeric" :aria-label="labels.quantity+' '+line.name">
                           <small v-if="lineError(index, 'quantity')">{{ lineError(index, 'quantity') }}</small></td>
                         <td :class="{ 'oc-invalid': lineError(index, 'unit_price') }"><EditableText v-model="line.price" class="oc-text oc-price" inputmode="decimal" dir="ltr" :label="labels.unit_price+' '+line.name"/>
                           <small v-if="lineError(index, 'unit_price')">{{ lineError(index, 'unit_price') }}</small></td>
-                        <td class="oc-num"><bdi>{{ money(Math.round(halalas(line.price) * (Number(line.quantity) || 0))) }}</bdi></td>
-                        <td><button type="button" class="boi-row-remove" :aria-label="labels.remove" :title="labels.remove" @click="removeLine(index)"><OrderIcon name="close"/></button></td>
+                        <td class="oc-num"><bdi>{{ money(lineTotal(line)) }}</bdi><small v-if="lineDiscount(line)">{{ fill(labels.discount, { amount: money(lineDiscount(line)) }) }}</small></td>
+                        <td><button v-if="!locked" type="button" class="boi-row-remove" :aria-label="labels.remove" :title="labels.remove" @click="removeLine(index)"><OrderIcon name="close"/></button></td>
                       </tr>
                     </tbody>
                   </table>
@@ -336,7 +384,7 @@ export default {
                   </div>
                   <small v-if="error('payment_method')">{{ error('payment_method') }}</small>
                 </div>
-                <label v-else class="oc-field" :class="{ 'oc-invalid': error('payment_within_days') }">{{ labels.payment_within }}
+                <label v-else-if="form.payment_type==='credit'" class="oc-field" :class="{ 'oc-invalid': error('payment_within_days') }">{{ labels.payment_within }}
                   <input v-model="form.payment_within_days" type="number" min="1" max="365" inputmode="numeric">
                   <small v-if="error('payment_within_days')">{{ error('payment_within_days') }}</small>
                 </label>

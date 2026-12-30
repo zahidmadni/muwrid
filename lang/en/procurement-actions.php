@@ -101,6 +101,8 @@ return [
         'rejected' => 'The original value stays. Open the order to see the note.',
         'assigned_title' => 'New procurement request: order :number',
         'assigned' => 'MUWRID moved this order to you. Open it to respond.',
+        'order_changed_title' => 'Products changed on order :number',
+        'order_changed' => 'MUWRID edited the products or quantities. Open the order to see what is needed now.',
     ],
     'status' => [
         'requested' => 'Requested', 'accepted' => 'Accepted', 'change_requested' => 'Change requested', 'cancelled' => 'Cancelled',

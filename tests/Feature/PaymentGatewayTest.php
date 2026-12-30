@@ -587,6 +587,13 @@ class PaymentGatewayTest extends TestCase
         $this->assertSame("\x01\x0ASeller LLC\x02\x0F310000000000003\x03\x14".$invoice->issued_at->copy()->utc()->format('Y-m-d\TH:i:s\Z')."\x04\x06349.00\x05\x0545.52",
             base64_decode($invoice->qr(['legal_name_en' => 'Seller LLC', 'vat_number' => '310000000000003'])));
 
+        // A wrong VAT number saved with the invoice gives way to the corrected one, a real one stays.
+        config(['homepage.settings.vat_number' => '310000000000003']);
+        foreach (['002541' => '310000000000003', '399999999999993' => '399999999999993'] as $saved => $shown) {
+            $invoice->details = ['seller' => ['vat_number' => (string) $saved]] + $invoice->details;
+            $this->assertSame($shown, $invoice->seller()['vat_number']);
+        }
+
         // A recharge and a payment from the wallet each get their own.
         $this->post('/en/subscription/wallet', ['amount' => '2000'])->assertRedirect();
         $this->post(PaymentTransaction::latest('id')->first()->callbackUrl(true))->assertOk();

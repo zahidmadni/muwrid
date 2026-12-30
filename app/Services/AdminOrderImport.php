@@ -248,6 +248,33 @@ final class AdminOrderImport
         return $prepared;
     }
 
+    /**
+     * Checks an existing order's edited details with the same rules as a new one.
+     *
+     * @return array{0: array, 1: list<array{quantity: ?int, price: ?int}>, 2: array<int, array<string, string>>}
+     */
+    public function check(array $fields, array $lines, ?Warehouse $current = null): array
+    {
+        $this->errors = [];
+        $warehouses = Warehouse::where('active', true)->get()->when($current, fn ($all) => $all->push($current))
+            ->keyBy(fn (Warehouse $warehouse) => mb_strtolower($warehouse->code));
+        $data = $this->orderFields(0, $fields, $warehouses);
+        $amounts = [];
+        foreach ($lines as $index => $line) {
+            $amounts[$index] = [
+                'quantity' => $this->integer($index, 'quantity', trim((string) ($line['quantity'] ?? '')), 1, BuyerOrderPricing::MAX_QUANTITY, true),
+                'price' => $this->money($index, 'unit_price', trim((string) ($line['unit_price'] ?? '')), true),
+            ];
+        }
+
+        return [$data, $amounts, $this->errors];
+    }
+
+    public static function message(string $column, string $error, array $replace = []): string
+    {
+        return __('order-import.errors.'.$error, ['column' => __('order-import.columns.'.$column), ...$replace]);
+    }
+
     private function orderFields(int $row, array $fields, Collection $warehouses): array
     {
         $value = fn (string $key) => $fields[$key] ?? '';
@@ -410,6 +437,6 @@ final class AdminOrderImport
 
     private function fail(int $row, string $column, string $error, array $replace = []): void
     {
-        $this->errors[$row][$column] ??= __('order-import.errors.'.$error, ['column' => __('order-import.columns.'.$column), ...$replace]);
+        $this->errors[$row][$column] ??= self::message($column, $error, $replace);
     }
 }

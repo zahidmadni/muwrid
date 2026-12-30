@@ -268,6 +268,7 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
         Route::post('/order-fulfillment/import/preview', [OrderController::class, 'importPreview'])->name('orders.import.preview');
         Route::post('/order-fulfillment/import/validate', [OrderController::class, 'importValidate'])->name('orders.import.validate');
         Route::post('/order-fulfillment/import', [OrderController::class, 'import'])->name('orders.import');
+        Route::put('/order-fulfillment/{order}', [OrderController::class, 'edit'])->whereNumber('order')->name('orders.edit');
     });
     Route::patch('/order-fulfillment/bulk', [OrderController::class, 'bulk'])->middleware('can:deliver-orders')->name('orders.bulk');
     Route::get('/order-fulfillment/{order}', [OrderController::class, 'show'])->middleware('can:view-orders')->name('orders.show');

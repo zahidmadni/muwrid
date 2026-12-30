@@ -26,13 +26,14 @@ class StockRouting
         return max(0, (int) $product->warehouse_quantity - $held);
     }
 
-    public function route(Order $order): void
+    /** @param  list<int>|null  $itemIds  only these lines, or every line of a new order */
+    public function route(Order $order, ?array $itemIds = null): void
     {
         if (! $this->enabled()) {
             return;
         }
-        DB::transaction(function () use ($order) {
-            $items = $order->items()->whereNotNull('product_id')->orderBy('product_id')->get();
+        DB::transaction(function () use ($order, $itemIds) {
+            $items = $order->items()->whereNotNull('product_id')->when($itemIds !== null, fn ($lines) => $lines->whereKey($itemIds))->orderBy('product_id')->get();
             $products = Product::whereKey($items->pluck('product_id')->unique()->all())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $left = $products->map(fn (Product $product) => $this->available($product));
             foreach ($items as $item) {
