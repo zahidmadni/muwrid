@@ -7,12 +7,15 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\URL;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
 
 /** The document for one successful payment. It keeps its own copy of the names, so later changes do not alter it. */
 class Invoice extends Model
 {
+    public const SHARE_DAYS = 30;
+
     private const SELLER = ['legal_name_en', 'legal_name_ar', 'cr_number', 'address_en', 'address_ar', 'phone', 'email', 'vat_number'];
 
     protected $guarded = ['id'];
@@ -109,6 +112,13 @@ class Invoice extends Model
         return $this->details['discount'] ?? 0;
     }
 
+    /** A link that opens only this invoice, without a login. It cannot be guessed or changed to another invoice. */
+    public function shareUrl(): string
+    {
+        // Signed without the domain, so it also holds behind a proxy that changes http and https.
+        return url(URL::temporarySignedRoute('invoice.shared', now()->addDays(self::SHARE_DAYS), ['invoice' => $this->id], false));
+    }
+
     /** Opens in the browser as a PDF, in the current language. */
     public function document()
     {
@@ -126,6 +136,7 @@ class Invoice extends Model
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="'.$this->number().'.pdf"',
             'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex',
         ]);
     }
 }

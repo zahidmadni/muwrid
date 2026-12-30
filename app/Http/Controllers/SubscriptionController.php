@@ -64,6 +64,12 @@ class SubscriptionController extends Controller
         return $invoice->document();
     }
 
+    /** The signature in the link is the permission. */
+    public function sharedInvoice(Invoice $invoice)
+    {
+        return $invoice->document();
+    }
+
     /** The plans managed under Settings > Pricing. Stripe only knows the ones in config. */
     private function plans(bool $stripe): array
     {

@@ -158,6 +158,8 @@ return [
     'tabby_too_high' => 'Tabby does not accept this amount because it is above its limit. Choose another way to pay.',
     'tabby_too_low' => 'Tabby does not accept this amount because it is below its minimum. Choose another way to pay.',
     'tabby_refused' => 'Tabby did not approve this payment. Choose another way to pay.',
+    'invoice_share' => 'Share',
+    'invoice_shared' => 'Link copied. Works for :days days without a login.',
     'invoice_tax' => 'Tax invoice',
     'invoice_number' => 'Invoice number',
     'invoice_date' => 'Issue date',

@@ -27,6 +27,8 @@ Route::post('/language/{locale}', LanguageController::class)->name('language.swi
 Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('localization.supported'))])
     ->group(function () {
         require __DIR__.'/public.php';
+        // Opens one invoice without a login, only through a signed link from the Share button.
+        Route::get('/shared-invoices/{invoice}', [SubscriptionController::class, 'sharedInvoice'])->middleware(['signed:relative', 'throttle:30,1,shared-invoice:'])->whereNumber('invoice')->name('invoice.shared');
 
         Route::middleware(['auth', 'platform.admin', 'can:homepage.manage'])->group(function () {
             Route::get('/website-settings/{section}', [HomepageEditorController::class, 'index'])

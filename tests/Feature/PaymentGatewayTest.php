@@ -606,6 +606,18 @@ class PaymentGatewayTest extends TestCase
         $this->get('/ar/wallet')->assertOk()->assertSee('جميع العمليات');
         $this->invoiceText(Invoice::where('sequence', 2)->sole())->assertSee('Wallet recharge receipt')->assertDontSee('VAT (15%)');
 
+        // A shared link opens this invoice without a login, but no other one and not forever.
+        $shared = $invoice->shareUrl();
+        $this->actingAs($owner->fresh())->get('/en/invoices')->assertOk()->assertSee('data-share-link', false);
+        auth()->logout();
+        $this->get('/en/subscription/invoices/'.$invoice->id)->assertRedirect('/en/login');
+        $this->get($shared)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Robots-Tag', 'noindex');
+        $this->get(str_replace('/shared-invoices/'.$invoice->id, '/shared-invoices/'.Invoice::where('sequence', 2)->value('id'), $shared))->assertForbidden();
+        $this->get('/en/shared-invoices/'.$invoice->id)->assertForbidden();
+        $this->travel(Invoice::SHARE_DAYS + 1)->days();
+        $this->get($shared)->assertForbidden();
+        $this->travelBack();
+
         $this->actingAs($this->owner('other@example.test'))->get('/en/subscription/invoices/'.$invoice->id)->assertNotFound();
         $this->get('/en/invoices')->assertOk()->assertDontSee('INV-000001');
         $this->get('/en/wallet')->assertOk()->assertDontSee('INV-000002')->assertSee('No wallet activity yet.');

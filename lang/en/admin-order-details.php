@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'item_count' => '{1} :count item|[0,Inf] :count items',
+    'item_count' => '{1} :count item|[0,*] :count items',
     'department' => 'Department',
     'buyer_information' => 'Buyer & Delivery Information',
     'buyer' => 'Buyer',
