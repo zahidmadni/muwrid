@@ -292,6 +292,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 'customers' => 'Customers', 'products' => 'Products', 'delivery' => 'Delivery hours',
                 'email' => 'Email address', 'phone' => 'Phone number', 'whatsapp' => 'WhatsApp number with country code',
                 'address_en' => 'Address in English', 'address_ar' => 'Address in Arabic', 'map_url' => 'Google Maps link',
+                'legal_name_en' => 'Registered company name in English', 'legal_name_ar' => 'Registered company name in Arabic', 'cr_number' => 'Commercial registration number',
                 'vat_number' => 'VAT number', 'privacy_url' => 'Privacy policy link', 'returns_url' => 'Return and refund policy link',
                 'linkedin_url' => 'LinkedIn link', 'instagram_url' => 'Instagram link',
             ] as $key => $label)

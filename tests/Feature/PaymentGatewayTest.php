@@ -577,9 +577,15 @@ class PaymentGatewayTest extends TestCase
                 ->assertHeader('Content-Disposition', 'inline; filename="INV-000001.pdf"');
             $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         }
-        $this->invoiceText($invoice)->assertSee('Growth plan')->assertSee('Test Company')->assertDontSee('Renamed')
-            ->assertSeeInOrder(['303.48 SAR', 'VAT (15%)', '45.52 SAR', 'Total paid', '349.00 SAR'])->assertSee(now()->addYearNoOverflow()->format('d M Y'));
-        $this->invoiceText($invoice, 'ar')->assertSee('dir="rtl"', false)->assertSee('فاتورة');
+        $this->invoiceText($invoice)->assertSee('Growth plan')->assertSee('Test Company')->assertDontSee('Renamed')->assertDontSee('Priority support')
+            ->assertSeeInOrder(['303.48', 'VAT (15%)', '45.52', 'Total paid', '349.00']);
+        $this->invoiceText($invoice, 'ar')->assertSee('dir="rtl"', false)->assertSee('فاتورة')->assertDontSee('Invoice number');
+        $this->invoiceText($invoice)->assertDontSee('رقم الفاتورة');
+
+        // The QR code waits for the registered name and a real VAT number.
+        $this->assertNull($invoice->qr(['legal_name_en' => 'Seller LLC', 'vat_number' => '123']));
+        $this->assertSame("\x01\x0ASeller LLC\x02\x0F310000000000003\x03\x14".$invoice->issued_at->copy()->utc()->format('Y-m-d\TH:i:s\Z')."\x04\x06349.00\x05\x0545.52",
+            base64_decode($invoice->qr(['legal_name_en' => 'Seller LLC', 'vat_number' => '310000000000003'])));
 
         // A recharge and a payment from the wallet each get their own.
         $this->post('/en/subscription/wallet', ['amount' => '2000'])->assertRedirect();
@@ -632,7 +638,7 @@ class PaymentGatewayTest extends TestCase
         $this->assertSame('active', $owner->company->fresh()->subscription_status);
         $this->actingAs($owner->fresh())->get('/en/subscription/invoices/'.Invoice::sole()->id)->assertOk();
         $this->invoiceText(Invoice::sole())
-            ->assertSeeInOrder(['Subtotal', '303.48 SAR', 'SAVE20', '60.70 SAR', 'VAT (15%)', '36.42 SAR', '279.20 SAR']);
+            ->assertSeeInOrder(['Subtotal', '303.48', 'SAVE20', '60.70', 'Taxable amount', '242.78', 'VAT (15%)', '36.42', '279.20']);
 
         $this->get($page)->assertOk()->assertSee('349.00')->assertDontSee('279.20');
         $this->from($page)->post('/en/subscription/discount', ['discount_code' => 'SAVE20'])->assertSessionHasErrors(['discount_code' => 'Your company has already used this discount code.']);

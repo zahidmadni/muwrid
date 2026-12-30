@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Services\HomepageContent;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Mpdf\Mpdf;
@@ -14,7 +13,7 @@ use Mpdf\Output\Destination;
 /** The document for one successful payment. It keeps its own copy of the names, so later changes do not alter it. */
 class Invoice extends Model
 {
-    private const SELLER = ['address_en', 'address_ar', 'phone', 'email', 'vat_number'];
+    private const SELLER = ['legal_name_en', 'legal_name_ar', 'cr_number', 'address_en', 'address_ar', 'phone', 'email', 'vat_number'];
 
     protected $guarded = ['id'];
 
@@ -72,6 +71,22 @@ class Invoice extends Model
         return $this->isRecharge() ? __('payments.wallet_recharged') : __('payments.wallet_paid', ['plan' => $this->details[app()->isLocale('ar') ? 'plan_ar' : 'plan_en']]);
     }
 
+    /**
+     * What ZATCA's phase 1 QR code holds: seller, VAT number, time, total and VAT, each as tag, length and value.
+     * Null until the registered name and a real 15-digit VAT number are saved, so no wrong code is printed.
+     */
+    public function qr(array $seller): ?string
+    {
+        $name = $seller['legal_name_ar'] ?? $seller['legal_name_en'] ?? null;
+        if (! $this->vat || ! $name || ! preg_match('/^3\d{13}3$/', $seller['vat_number'] ?? '')) {
+            return null;
+        }
+        $values = [mb_strcut($name, 0, 255), $seller['vat_number'], $this->issued_at->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
+            number_format($this->amount / 100, 2, '.', ''), number_format($this->vat / 100, 2, '.', '')];
+
+        return base64_encode(implode('', array_map(fn (int $index, string $value) => chr($index + 1).chr(strlen($value)).$value, array_keys($values), $values)));
+    }
+
     /** Halalas before VAT and before the discount. */
     public function subtotal(): int
     {
@@ -83,22 +98,16 @@ class Invoice extends Model
         return $this->details['discount'] ?? 0;
     }
 
-    public function period(): ?string
-    {
-        return $this->details['ends'] === null ? null
-            : collect(['starts', 'ends'])->map(fn ($key) => Carbon::parse($this->details[$key])->setTimezone(config('app.timezone'))->translatedFormat('d M Y'))->join(' - ');
-    }
-
     /** Opens in the browser as a PDF, in the current language. */
     public function document()
     {
         $folder = storage_path('framework/cache/mpdf');
         File::ensureDirectoryExists($folder);
         $pdf = new Mpdf([
-            'mode' => 'utf-8', 'format' => 'A4', 'margin_top' => 18, 'margin_bottom' => 18, 'margin_left' => 18, 'margin_right' => 18,
-            'tempDir' => $folder, 'default_font' => app()->isLocale('ar') ? 'xbriyaz' : 'freesans',
-            // A name in the other language gets a font that has its letters.
-            'autoScriptToLang' => true, 'autoLangToFont' => true,
+            'mode' => 'utf-8', 'format' => 'A4', 'margin_top' => 10, 'margin_bottom' => 18, 'margin_left' => 10, 'margin_right' => 10, 'margin_footer' => 8,
+            'tempDir' => $folder, 'fontDir' => [resource_path('fonts/ibm-plex-sans-arabic')], 'default_font' => 'plex',
+            // One typeface with both alphabets. useOTL joins the Arabic letters.
+            'fontdata' => ['plex' => ['R' => 'IBMPlexSansArabic-Regular.ttf', 'B' => 'IBMPlexSansArabic-SemiBold.ttf', 'useOTL' => 0xFF, 'useKashida' => 75]],
         ]);
         $pdf->WriteHTML(view('dashboard.invoice', ['invoice' => $this, 'seller' => $this->seller()])->render());
 
