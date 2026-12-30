@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestView;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -44,6 +45,14 @@ class PaymentGatewayTest extends TestCase
         setPermissionsTeamId(null);
 
         return $user;
+    }
+
+    /** What the invoice PDF is made from, since the text inside a PDF is encoded. */
+    private function invoiceText(Invoice $invoice, string $locale = 'en'): TestView
+    {
+        app()->setLocale($locale);
+
+        return $this->view('dashboard.invoice', ['invoice' => $invoice, 'seller' => $invoice->seller()]);
     }
 
     private function useMethod(string $code): void
@@ -563,9 +572,14 @@ class PaymentGatewayTest extends TestCase
         // Later changes to the plan or company do not change the invoice.
         PricingPlan::where('code', 'growth')->sole()->update(['name_en' => 'Renamed', 'price' => 999]);
         $owner->company->update(['name' => 'New name']);
-        $this->get('/en/subscription/invoices/'.$invoice->id)->assertOk()->assertSee('Growth plan')->assertSee('Test Company')->assertDontSee('Renamed')
+        foreach (['en', 'ar'] as $locale) {
+            $pdf = $this->get("/{$locale}/subscription/invoices/{$invoice->id}")->assertOk()->assertHeader('Content-Type', 'application/pdf')
+                ->assertHeader('Content-Disposition', 'inline; filename="INV-000001.pdf"');
+            $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        }
+        $this->invoiceText($invoice)->assertSee('Growth plan')->assertSee('Test Company')->assertDontSee('Renamed')
             ->assertSeeInOrder(['303.48 SAR', 'VAT (15%)', '45.52 SAR', 'Total paid', '349.00 SAR'])->assertSee(now()->addYearNoOverflow()->format('d M Y'));
-        $this->get('/ar/subscription/invoices/'.$invoice->id)->assertOk()->assertSee('dir="rtl"', false)->assertSee('فاتورة');
+        $this->invoiceText($invoice, 'ar')->assertSee('dir="rtl"', false)->assertSee('فاتورة');
 
         // A recharge and a payment from the wallet each get their own.
         $this->post('/en/subscription/wallet', ['amount' => '2000'])->assertRedirect();
@@ -577,7 +591,7 @@ class PaymentGatewayTest extends TestCase
         $this->get('/en/wallet?type=in')->assertSee('INV-000002')->assertDontSee('INV-000003');
         $this->get('/en/wallet?type=out')->assertSee('INV-000003')->assertDontSee('INV-000002');
         $this->get('/ar/wallet')->assertOk()->assertSee('جميع العمليات');
-        $this->get('/en/subscription/invoices/'.Invoice::where('sequence', 2)->value('id'))->assertOk()->assertSee('Wallet recharge receipt')->assertDontSee('VAT (15%)');
+        $this->invoiceText(Invoice::where('sequence', 2)->sole())->assertSee('Wallet recharge receipt')->assertDontSee('VAT (15%)');
 
         $this->actingAs($this->owner('other@example.test'))->get('/en/subscription/invoices/'.$invoice->id)->assertNotFound();
         $this->get('/en/invoices')->assertOk()->assertDontSee('INV-000001');
@@ -586,7 +600,7 @@ class PaymentGatewayTest extends TestCase
         $admin = User::factory()->create();
         app(\App\Services\PlatformAccess::class)->grant($admin);
         $this->actingAs($admin)->get('/en/subscriptions/'.$owner->company_id.'/edit')->assertOk()->assertSee('INV-000003');
-        $this->get('/en/subscriptions/'.$owner->company_id.'/invoices/'.$invoice->id)->assertOk()->assertSee('INV-000001');
+        $this->get('/en/subscriptions/'.$owner->company_id.'/invoices/'.$invoice->id)->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->get('/en/subscriptions/'.User::where('email', 'other@example.test')->value('company_id').'/invoices/'.$invoice->id)->assertNotFound();
     }
 
@@ -616,7 +630,8 @@ class PaymentGatewayTest extends TestCase
         $payment = PaymentTransaction::sole();
         $this->post($payment->callbackUrl(true))->assertOk();
         $this->assertSame('active', $owner->company->fresh()->subscription_status);
-        $this->actingAs($owner->fresh())->get('/en/subscription/invoices/'.Invoice::sole()->id)->assertOk()
+        $this->actingAs($owner->fresh())->get('/en/subscription/invoices/'.Invoice::sole()->id)->assertOk();
+        $this->invoiceText(Invoice::sole())
             ->assertSeeInOrder(['Subtotal', '303.48 SAR', 'SAVE20', '60.70 SAR', 'VAT (15%)', '36.42 SAR', '279.20 SAR']);
 
         $this->get($page)->assertOk()->assertSee('349.00')->assertDontSee('279.20');

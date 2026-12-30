@@ -7,6 +7,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Mpdf\Mpdf;
+use Mpdf\Output\Destination;
 
 /** The document for one successful payment. It keeps its own copy of the names, so later changes do not alter it. */
 class Invoice extends Model
@@ -86,8 +89,23 @@ class Invoice extends Model
             : collect(['starts', 'ends'])->map(fn ($key) => Carbon::parse($this->details[$key])->setTimezone(config('app.timezone'))->translatedFormat('d M Y'))->join(' - ');
     }
 
+    /** Opens in the browser as a PDF, in the current language. */
     public function document()
     {
-        return response()->view('dashboard.invoice', ['invoice' => $this, 'seller' => $this->seller()])->header('Cache-Control', 'private, no-store');
+        $folder = storage_path('framework/cache/mpdf');
+        File::ensureDirectoryExists($folder);
+        $pdf = new Mpdf([
+            'mode' => 'utf-8', 'format' => 'A4', 'margin_top' => 18, 'margin_bottom' => 18, 'margin_left' => 18, 'margin_right' => 18,
+            'tempDir' => $folder, 'default_font' => app()->isLocale('ar') ? 'xbriyaz' : 'freesans',
+            // A name in the other language gets a font that has its letters.
+            'autoScriptToLang' => true, 'autoLangToFont' => true,
+        ]);
+        $pdf->WriteHTML(view('dashboard.invoice', ['invoice' => $this, 'seller' => $this->seller()])->render());
+
+        return response($pdf->Output('', Destination::STRING_RETURN), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$this->number().'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 }
