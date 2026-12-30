@@ -68,7 +68,7 @@
             <div class="mawrid-section-heading">
                 <div>
                     <h2 id="pricing-heading">{{ __('Pricing') }}</h2>
-                    <p>{{ (app()->isLocale('ar') ? 'قارن باقات الاشتراك السنوية. الأسعار لا تشمل ضريبة القيمة المضافة.' : 'Compare annual subscription packages. Prices exclude VAT.') }}</p>
+                    <p>{{ (app()->isLocale('ar') ? 'قارن باقات الاشتراك السنوية. الأسعار تشمل ضريبة القيمة المضافة.' : 'Compare annual subscription packages. Prices include VAT.') }}</p>
                 </div>
                 <a class="mawrid-button outline" href="{{ route('pricing') }}">{{ __('View full pricing') }}</a>
             </div>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\SubscriptionPackageCode;
 use App\Models\AdminAction;
 use App\Models\Company;
+use App\Models\Invoice;
 use App\Models\PricingPlan;
 use App\Models\SubscriptionPackageChallenge;
 use App\Models\User;
@@ -48,8 +49,16 @@ class SubscriptionController extends Controller
                 ? SubscriptionPackageChallenge::forWorkspace($request->user(), $company)->first()
                 : null,
             'subscriptionHistory' => AdminAction::subscriptionHistory($company)->limit(10)->get(),
+            'invoices' => Invoice::where('company_id', $company->id)->latest('sequence')->paginate(10, pageName: 'invoices'),
             'walletEntries' => $company->walletEntries()->with('payment:id,plan', 'user:id,name')->latest('id')->limit(10)->get(),
         ]);
+    }
+
+    public function invoice(Company $company, Invoice $invoice)
+    {
+        abort_unless($invoice->company_id === $company->id, 404);
+
+        return $invoice->document();
     }
 
     public function wallet(Request $request, Company $company, Wallet $wallet)

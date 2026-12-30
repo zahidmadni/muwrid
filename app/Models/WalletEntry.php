@@ -19,6 +19,15 @@ class WalletEntry extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function title(): string
+    {
+        return match (true) {
+            ! $this->payment => __($this->amount > 0 ? 'payments.wallet_added' : 'payments.wallet_removed'),
+            $this->amount > 0 => __('payments.wallet_recharged'),
+            default => __('payments.wallet_paid_for', ['plan' => PricingPlan::label($this->payment->plan)]),
+        };
+    }
+
     public function payment()
     {
         return $this->belongsTo(PaymentTransaction::class, 'payment_transaction_id');

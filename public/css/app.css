@@ -913,32 +913,40 @@ a.admin-subnav-link.active:hover {
     background: #fff;
 }
 [dir="rtl"] .buyer-credit-popover::before { rotate: -45deg; }
-.buyer-credit-overview, .buyer-credit-balances {
-    display: grid;
-    gap: 12px;
-    margin: 0;
-    padding: 18px 20px;
-}
-.buyer-credit-overview > div, .buyer-credit-balances > div {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-}
-.buyer-credit-balances { border-block-start: 1px solid #e5ebe4; }
-.buyer-credit-balances > div { justify-content: space-between; }
-.buyer-credit-balances dd { margin: 0; flex: none; }
-.buyer-credit-popover strong { color: var(--green); font-weight: 650; }
-.buyer-credit-overview progress {
-    appearance: none;
-    inline-size: 100%;
-    block-size: 8px;
-    overflow: hidden;
-    border: 0;
-    border-radius: 999px;
-    background: #eff2ef;
-    accent-color: var(--green);
-}
-.buyer-credit-overview progress::-webkit-progress-bar { background: #eff2ef; }
+.wallet-card { margin: 12px; padding: 18px; border-radius: 12px; background: linear-gradient(135deg, #1d7d61, #0f4636); color: #fff; }
+.wallet-card-top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #d8ebe2; }
+.wallet-card-amount { margin-block: 6px 2px; font-size: 30px; line-height: 1.3; }
+.wallet-card .mawrid-riyal-amount { color: #fff; }
+.wallet-card .mawrid-riyal-symbol { filter: brightness(0) invert(1); }
+.wallet-card > small { display: block; overflow: hidden; font-size: 12px; color: #d8ebe2; text-overflow: ellipsis; white-space: nowrap; }
+.wallet-card-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-block-start: 16px; }
+.wallet-card-actions a { display: flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 40px; padding: 6px; border-radius: 9px; background: #ffffff24; color: #fff; font-size: 12px; font-weight: 600; text-align: center; }
+.wallet-card-actions a:hover { background: #ffffff3b; }
+.wallet-card-actions a:first-child { background: #fff; color: #12513f; }
+.wallet-card-actions a:first-child:hover { background: #eaf3eb; }
+.wallet-card-actions a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.wallet-recent { display: grid; gap: 12px; padding: 6px 20px 18px; font-size: 13px; }
+.wallet-recent h3 { margin: 0; font-size: 13px; color: var(--ink); }
+.wallet-recent > div { display: flex; align-items: center; gap: 11px; }
+.wallet-recent-icon { display: grid; place-items: center; flex: none; inline-size: 34px; block-size: 34px; border-radius: 9px; background: #f3f5f2; color: #5f6b65; }
+.wallet-recent-icon.in { background: #e7f3ea; color: #176b53; }
+[dir="rtl"] .wallet-recent-icon:not(.in) .icon { transform: scaleX(-1); }
+.wallet-recent-text { flex: 1; min-inline-size: 0; font-weight: 600; }
+.wallet-recent-text small { display: block; font-size: 12px; font-weight: 400; color: #6b7670; }
+.wallet-recent-amount { flex: none; }
+.wallet-recent-amount strong { color: var(--ink); }
+.wallet-recent-amount.in, .wallet-recent-amount.in strong { color: #2f7d50; }
+.credit-block { display: grid; gap: 10px; padding: 18px 20px 20px; }
+.wallet-card ~ .credit-block { border-block-start: 1px solid #e5ebe4; }
+.credit-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.credit-row strong { font-size: 16px; }
+.credit-used { font-size: 12px; color: #6b7670; }
+.credit-block progress { appearance: none; inline-size: 100%; block-size: 8px; overflow: hidden; border: 0; border-radius: 999px; background: #e9eee9; accent-color: var(--green); }
+.credit-block progress::-webkit-progress-bar { background: #e9eee9; }
+.credit-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 0; }
+.credit-tiles > div { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 12px; border-radius: 10px; background: #f7f9f6; }
+.credit-tiles dt { font-size: 12px; color: #6b7670; }
+.credit-tiles dd { margin: 0; font-size: 16px; font-weight: 650; color: var(--ink); }
 @media (max-width: 800px) {
     .buyer-credit-summary { position: static; }
     .buyer-credit-popover {

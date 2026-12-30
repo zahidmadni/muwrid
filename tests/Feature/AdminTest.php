@@ -485,9 +485,9 @@ class AdminTest extends TestCase
         $company = $owner->company->fresh();
         $this->assertTrue($company->hasAccess());
         $this->assertNull($company->stripe_subscription_id);
-        $this->assertSame('Complimentary access', $company->statusLabel());
+        $this->assertSame('Active', $company->statusLabel());
         $this->actingAs($owner)->get('/en/dashboard')->assertOk();
-        $this->get(route('subscription'))->assertSee('Complimentary workspace access');
+        $this->get(route('subscription'))->assertSee('plan is active until')->assertDontSee('Complimentary');
         $this->actingAs($admin)->patch('/en/subscriptions/'.$company->id, [...$data, 'is_suspended' => '1', 'reason' => 'Workspace temporarily suspended.'])->assertSessionHas('success');
         $this->assertFalse($company->fresh()->hasAccess());
         $this->assertSame('Suspended', $company->fresh()->statusLabel());

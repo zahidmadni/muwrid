@@ -2,7 +2,7 @@
 
 return [
     'secret' => env('STRIPE_SECRET'), 'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
-    // Plan prices exclude VAT. Tap, Noon and Geidea checkouts add it.
+    // Plan prices are for one year and include VAT. They come from the pricing_plans table; the plans below serve Stripe only.
     'vat_percent' => 15,
     // Riyals a buyer can add to the company wallet in one payment.
     'recharge' => ['min' => 10, 'max' => 10000],

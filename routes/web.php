@@ -146,9 +146,13 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::prefix('{siteLocale}')->where(['siteLocale' => implode('|', config('localization.supported'))])
     ->middleware(['auth', 'workspace'])->group(function () {
     Route::get('/subscription', [SubscriptionController::class, 'index'])->name('subscription');
+    Route::get('/wallet', [SubscriptionController::class, 'wallet'])->middleware('can:manage subscription')->name('wallet');
+    Route::get('/invoices', [SubscriptionController::class, 'invoices'])->middleware('can:manage subscription')->name('invoices');
     Route::get('/subscription/checkout/{plan}', [SubscriptionController::class, 'show'])->middleware('can:manage subscription')->name('subscription.show');
     Route::post('/subscription/checkout', [SubscriptionController::class, 'checkout'])->middleware(['can:manage subscription', 'throttle:5,1,subscription-checkout:'])->name('subscription.checkout');
+    Route::post('/subscription/discount', [SubscriptionController::class, 'discount'])->middleware(['can:manage subscription', 'throttle:10,1,subscription-discount:'])->name('subscription.discount');
     Route::post('/subscription/wallet', [SubscriptionController::class, 'recharge'])->middleware(['can:manage subscription', 'throttle:5,1,wallet-recharge:'])->name('subscription.recharge');
+    Route::get('/subscription/invoices/{invoice}', [SubscriptionController::class, 'invoice'])->middleware('can:manage subscription')->whereNumber('invoice')->name('subscription.invoice');
     Route::post('/subscription/portal', [SubscriptionController::class, 'portal'])->middleware('can:manage subscription')->name('subscription.portal');
     Route::view('/settings', 'dashboard.settings')->name('settings');
     Route::patch('/settings', [SettingsController::class, 'update'])->name('settings.update');

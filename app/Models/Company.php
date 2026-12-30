@@ -53,8 +53,8 @@ class Company extends Model
         if ($this->is_suspended) {
             return 'Suspended';
         }
-        if ($this->access_granted_until?->isFuture()) {
-            return 'Complimentary access';
+        if ($this->access_granted_until?->isFuture() || ($this->subscription_status === 'active' && $this->subscription_ends_at?->isFuture())) {
+            return 'Active';
         }
 
         return $this->onTrial() ? 'Free trial' : ($this->hasAccess() ? 'Active' : 'Subscription required');

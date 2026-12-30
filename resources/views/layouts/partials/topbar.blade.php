@@ -28,7 +28,7 @@
     @can('place orders')<a class="workspace-cart-link" href="{{ route('cart') }}" aria-label="{{ __('dashboard.shopping_cart') }}" title="{{ __('dashboard.shopping_cart') }}"><x-icon name="bag" size="19"/>@if(count(session('cart',[])))<span class="cart-count">{{ array_sum(session('cart',[])) }}</span>@endif</a>@endcan
 @endunless
    @if($buyerArea)
-    <x-buyer-credit-summary :limit="$account->company?->pricingPlan?->credit_limit ?? 0"/>
+    <x-buyer-credit-summary :limit="$account->company?->pricingPlan?->credit_limit ?? 0" :company="$account->company && $account->can('manage subscription') ? $account->company : null"/>
    @endif
    @php($userIdLabel = __('dashboard.user_id_id', ['id' => $account->id]))
    <div class="admin-account-menu" data-admin-account-menu>

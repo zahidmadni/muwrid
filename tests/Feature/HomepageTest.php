@@ -71,7 +71,7 @@ class HomepageTest extends TestCase
             ->assertDontSee('id="plan-fit"', false)
             ->assertDontSee('id="package-inquiry"', false)
             ->assertSee('/en/contact?package=growth#mawrid-inquiry-slot')
-            ->assertSee('prices exclude VAT')
+            ->assertSee('prices include VAT')
             ->assertSee('Inventory locations')
             ->assertSee('ERP Integration')
             ->assertSee('Unlimited*')

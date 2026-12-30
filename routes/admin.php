@@ -191,6 +191,12 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
             Route::get('/', 'index')->name('index');
             Route::put('/', 'update')->name('update');
         });
+    Route::controller(\App\Http\Controllers\Admin\DiscountCodeController::class)->prefix('settings/discount-codes')
+        ->name('settings.discount-codes.')->middleware('can:admin.subscriptions')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::patch('/{code}', 'update')->whereNumber('code')->name('update');
+        });
     Route::prefix('settings')->name('settings.')->middleware('can:admin.view')->group(function () {
         Route::get('/warehouse/options', [WarehouseController::class, 'options'])->name('warehouse.options');
         Route::patch('/warehouse/{warehouse}/status', [WarehouseController::class, 'updateStatus'])
@@ -281,6 +287,7 @@ Route::name('admin.')->middleware(['auth', 'platform.admin'])->group(function ()
     });
     Route::get('/subscriptions', [SubscriptionController::class, 'index'])->middleware('can:view-platform-subscriptions')->name('subscriptions.index');
     Route::get('/subscriptions/{company}/history', [SubscriptionController::class, 'history'])->middleware('can:view-platform-subscriptions')->name('subscriptions.history');
+    Route::get('/subscriptions/{company}/invoices/{invoice}', [SubscriptionController::class, 'invoice'])->middleware('can:view-platform-subscriptions')->whereNumber('invoice')->name('subscriptions.invoice');
     Route::get('/subscriptions/{company}/edit', [SubscriptionController::class, 'edit'])->middleware('can:view-platform-subscriptions')->name('subscriptions.edit');
     Route::post('/subscriptions/{company}/package/code', [SubscriptionController::class, 'sendPackageCode'])
         ->middleware('can:view-platform-subscriptions')->name('subscriptions.package-code');

@@ -29,6 +29,7 @@
         @csrf
         <input type="hidden" name="plan" value="{{ $key }}">
         <input type="hidden" name="reference" value="{{ $reference }}">
+        <input type="hidden" name="amount" value="{{ $price['amount'] }}">
 
         <section class="panel">
             <div class="panel-heading"><h3 id="pay-with">{{ __('payments.pay_with') }}</h3></div>
@@ -61,28 +62,51 @@
                     @endforeach
                 </div>
                 @if($installments)
-                    <label class="pay-phone" data-phone hidden>{{ __('payments.phone') }}
-                        <input type="tel" name="phone" dir="ltr" maxlength="20" autocomplete="tel" placeholder="05XXXXXXXX" value="{{ old('phone', auth()->user()->mobile) }}">
-                        @error('phone')<span class="field-error">{{ $message }}</span>@enderror
-                    </label>
+                    <div class="pay-details" data-installments hidden>
+                        <label>{{ __('payments.phone') }}
+                            <input type="tel" name="phone" dir="ltr" maxlength="20" autocomplete="tel" placeholder="05XXXXXXXX" value="{{ old('phone', auth()->user()->mobile) }}">
+                            @error('phone')<span class="field-error">{{ $message }}</span>@enderror
+                        </label>
+                        @if($address !== null)
+                            <label>{{ __('payments.street') }}
+                                <input name="street" maxlength="60" autocomplete="address-line1" value="{{ old('street', $address['street'] ?? '') }}">
+                                @error('street')<span class="field-error">{{ $message }}</span>@enderror
+                            </label>
+                            <label>{{ __('payments.city') }}
+                                <input name="city" maxlength="32" autocomplete="address-level2" value="{{ old('city', $address['city'] ?? '') }}">
+                                @error('city')<span class="field-error">{{ $message }}</span>@enderror
+                            </label>
+                            <label>{{ __('payments.postal_code') }}
+                                <input name="postal_code" dir="ltr" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="12345" value="{{ old('postal_code', $address['postal_code'] ?? '') }}">
+                                @error('postal_code')<span class="field-error">{{ $message }}</span>@enderror
+                            </label>
+                        @endif
+                    </div>
                 @endif
         </div></section>
 
         <aside class="panel checkout-summary">
             <div class="panel-heading"><h3>{{ __('payments.summary') }}</h3></div>
             <div class="panel-body">
-                <div class="summary-row"><span>{{ __('payments.plan') }}</span><strong>{{ __('payments.plan_line', ['plan' => __($plan['name'])]) }}</strong></div>
-                <div class="summary-row"><span>{{ __('payments.from') }}</span><strong>{{ $start->translatedFormat('d M Y') }}</strong></div>
-                <div class="summary-row"><span>{{ __('payments.until') }}</span><strong>{{ $end->translatedFormat('d M Y') }}</strong></div>
-                <div class="summary-row"><span>{{ __('payments.subtotal') }}</span><x-riyal-amount :amount="($price['amount'] - $price['vat']) / 100" :decimals="2"/></div>
-                <div class="summary-row"><span>{{ __('payments.vat_line', ['percent' => config('subscriptions.vat_percent')]) }}</span><x-riyal-amount :amount="$price['vat'] / 100" :decimals="2"/></div>
+                <div class="summary-row"><span>{{ __('payments.plan') }}</span><strong>{{ __('payments.plan_line', ['plan' => $plan]) }}</strong></div>
+                <div class="discount-code">
+                    @if($code)
+                        <div class="discount-applied"><span><x-icon name="check" size="16"/><strong><bdi>{{ $code->code }}</bdi></strong> {{ __('payments.code_applied') }}</span><button type="submit" form="discount-form" class="text-link" name="discount_code" value="">{{ __('payments.code_remove') }}</button></div>
+                    @else
+                        <label for="discount-code">{{ __('payments.code') }}</label>
+                        <div class="discount-field"><input id="discount-code" form="discount-form" name="discount_code" dir="ltr" maxlength="30" autocomplete="off" autocapitalize="characters" required value="{{ old('discount_code') }}" @error('discount_code') aria-invalid="true" aria-describedby="discount-error" @enderror><button type="submit" form="discount-form" class="btn btn-light">{{ __('payments.code_apply') }}</button></div>
+                    @endif
+                    @error('discount_code')<p class="field-error" id="discount-error" role="alert">{{ $message }}</p>@enderror
+                </div>
+                <div class="summary-row"><span>{{ __('payments.subtotal') }}</span><x-riyal-amount :amount="($price['amount'] - $price['vat'] + $price['discount']) / 100" :decimals="2"/></div>
+                <div class="summary-row"><span>{{ __('payments.discount') }}@if($code) ({{ $code->percent }}%)@endif</span><span>@if($price['discount'])− @endif<x-riyal-amount :amount="$price['discount'] / 100" :decimals="2"/></span></div>
+                <div class="summary-row"><span>{{ __('payments.invoice_vat', ['percent' => config('subscriptions.vat_percent')]) }}</span><x-riyal-amount :amount="$price['vat'] / 100" :decimals="2"/></div>
                 <div class="summary-row total"><span>{{ __('payments.total') }}</span><x-riyal-amount :amount="$price['amount'] / 100" :decimals="2"/></div>
                 @if($replaces)<p class="form-hint">{{ __('payments.change_now') }}</p>@endif
                 <button class="btn btn-primary btn-block" type="submit" @disabled(! $selected)>{{ __('payments.pay') }} <x-riyal-amount :amount="$price['amount'] / 100" :decimals="2"/></button>
-                <p class="form-hint pay-small"><x-icon name="lock" size="15"/>{{ __('payments.secure') }}</p>
-                <p class="form-hint pay-small"><x-icon name="calendar" size="15"/>{{ __('payments.no_renew') }}</p>
             </div>
         </aside>
     </form>
+    <form id="discount-form" method="POST" action="{{ route('subscription.discount') }}">@csrf</form>
 @if($canRecharge)@include('dashboard.recharge-dialog', ['amount' => max(0, $price['amount'] - $company->wallet_balance), 'plan' => $key])@endif
 @endsection

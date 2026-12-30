@@ -3,37 +3,47 @@
 namespace App\Services;
 
 use App\Models\Company;
+use App\Models\DiscountCode;
+use App\Models\Invoice;
 use App\Models\PaymentTransaction;
+use App\Models\PricingPlan;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
-/** One payment buys one month of a plan. Only a result read from the gateway itself completes it. */
+/** One payment buys one year of a plan. Only a result read from the gateway itself completes it. */
 class SubscriptionCheckoutService
 {
     public function __construct(private readonly PaymentManager $payments, private readonly Wallet $wallet) {}
 
-    /** @return array{amount: int, vat: int} halalas, VAT included in the amount */
-    public static function price(string $plan): array
+    /**
+     * Halalas. The plan price already includes the VAT; "discount" is before VAT.
+     *
+     * @return array{amount: int, vat: int, discount: int, discount_code_id: int|null}
+     */
+    public static function price(string $plan, ?DiscountCode $code = null): array
     {
-        $net = (int) round(config('subscriptions.plans.'.$plan.'.price') * 100);
-        $vat = (int) round($net * config('subscriptions.vat_percent') / 100);
+        $full = PricingPlan::yearlyPrice($plan) * 100;
+        $amount = $code ? (int) round($full * (100 - $code->percent) / 100) : $full;
+        $percent = config('subscriptions.vat_percent');
+        $vat = fn (int $total) => (int) round($total * $percent / (100 + $percent));
 
-        return ['amount' => $net + $vat, 'vat' => $vat];
+        return ['amount' => $amount, 'vat' => $vat($amount), 'discount' => ($full - $vat($full)) - ($amount - $vat($amount)), 'discount_code_id' => $code?->id];
     }
 
     /** A cheaper plan cannot replace a more expensive one that is still paid for. */
     public function canBuy(Company $company, string $plan): bool
     {
-        return ! $this->isPaid($company) || config('subscriptions.plans.'.$plan.'.price') >= config('subscriptions.plans.'.$company->plan.'.price', 0);
+        return ! $this->isPaid($company) || PricingPlan::yearlyPrice($plan) >= PricingPlan::yearlyPrice($company->plan);
     }
 
     /** @return array{redirect_url?: string, message?: string} */
-    public function start(User $user, string $plan, string $method, string $option = 'card', ?string $phone = null): array
+    public function start(User $user, string $plan, string $method, string $option = 'card', array $buyer = [], ?DiscountCode $code = null): array
     {
-        return $this->open($user, self::price($plan) + ['purpose' => 'subscription', 'plan' => $plan, 'payment_method' => $method, 'option' => $option], $phone);
+        return $this->open($user, self::price($plan, $code) + ['purpose' => 'subscription', 'plan' => $plan, 'payment_method' => $method, 'option' => $option], $buyer);
     }
 
     /**
@@ -48,7 +58,7 @@ class SubscriptionCheckoutService
         return $this->open($user, ['amount' => $amount, 'vat' => 0, 'purpose' => 'wallet', 'plan' => $plan, 'payment_method' => $method, 'option' => 'card']);
     }
 
-    private function open(User $user, array $details, ?string $phone = null): array
+    private function open(User $user, array $details, array $buyer = []): array
     {
         $details += ['company_id' => $user->company_id, 'user_id' => $user->id];
         $open = PaymentTransaction::where($details)->where('status', 'pending')->whereNotNull('redirect_url')
@@ -62,7 +72,7 @@ class SubscriptionCheckoutService
             'currency' => 'SAR', 'status' => 'pending', 'locale' => app()->getLocale(),
         ]);
         try {
-            $payment = $this->payments->driver($details['payment_method'])->pay($transaction, $phone);
+            $payment = $this->payments->driver($details['payment_method'])->pay($transaction, $buyer);
         } catch (Throwable $exception) {
             // The gateway may still have opened the checkout, so the payment stays pending.
             report($exception);
@@ -82,14 +92,19 @@ class SubscriptionCheckoutService
      *
      * @return PaymentTransaction|null null when the balance is too low
      */
-    public function payFromWallet(User $user, string $plan, string $reference): ?PaymentTransaction
+    public function payFromWallet(User $user, string $plan, string $reference, ?DiscountCode $code = null): ?PaymentTransaction
     {
-        return DB::transaction(function () use ($user, $plan, $reference) {
+        return DB::transaction(function () use ($user, $plan, $reference, $code) {
             $company = Company::whereKey($user->company_id)->lockForUpdate()->firstOrFail();
             if ($repeated = PaymentTransaction::where('company_id', $company->id)->where('reference', $reference)->first()) {
                 return $repeated;
             }
-            $price = self::price($plan);
+            // Checked again under a lock, so two payments cannot share the last use.
+            $code = $code ? DiscountCode::whereKey($code->id)->lockForUpdate()->firstOrFail() : null;
+            if ($problem = $code?->problem($company)) {
+                throw ValidationException::withMessages(['discount_code' => $problem]);
+            }
+            $price = self::price($plan, $code);
             if ($company->wallet_balance < $price['amount']) {
                 return null;
             }
@@ -114,6 +129,11 @@ class SubscriptionCheckoutService
             $company->access_granted_until,
             $this->isPaid($company) && $company->plan === $plan ? $company->subscription_ends_at : null,
         ])->filter()->max();
+    }
+
+    public static function periodEnd(CarbonInterface $start): CarbonInterface
+    {
+        return $start->copy()->addYearNoOverflow();
     }
 
     /** Reads the result from the gateway the payment was started with, even if the default changed since. */
@@ -167,16 +187,19 @@ class SubscriptionCheckoutService
             $transaction->update(['status' => 'paid', 'paid_at' => now(), 'failure_reason' => null]);
             if ($transaction->purpose === 'wallet') {
                 $this->wallet->change($company->id, $transaction->amount, $transaction->reference, $transaction->user_id, null, $transaction->id);
+                Invoice::issue($transaction);
 
                 return;
             }
 
             $start = $this->periodStart($company, $transaction->plan);
+            $end = self::periodEnd($start);
             $company->update([
                 'plan' => $transaction->plan, 'subscription_status' => 'active', 'cancel_at_period_end' => false,
-                'subscription_ends_at' => $start->copy()->addMonthNoOverflow(),
+                'subscription_ends_at' => $end,
                 'trial_ends_at' => $company->onTrial() ? now() : $company->trial_ends_at,
             ]);
+            Invoice::issue($transaction, $start, $end);
         }, 3);
     }
 

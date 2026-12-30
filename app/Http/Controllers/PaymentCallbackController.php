@@ -17,7 +17,11 @@ class PaymentCallbackController extends Controller
         $transaction = $this->synchronize($reference, $token);
 
         // A recharge started at checkout goes back there, to pay for the plan with the new balance.
-        $page = $transaction->purpose === 'wallet' && $transaction->plan ? ['subscription.show', ['plan' => $transaction->plan]] : ['subscription', []];
+        $page = match (true) {
+            $transaction->purpose !== 'wallet' => ['subscription', []],
+            (bool) $transaction->plan => ['subscription.show', ['plan' => $transaction->plan]],
+            default => ['wallet', []],
+        };
 
         return redirect()->route($page[0], $page[1] + ['siteLocale' => $transaction->locale, 'payment' => $transaction->reference], 303)
             ->withHeaders(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);

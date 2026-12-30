@@ -9,7 +9,6 @@
 <section class="panel panel-body"><h3 class="admin-form-title">{{ __('dashboard.workspace_access') }}</h3><form method="POST" action="{{ route('admin.subscriptions.update',$company) }}" class="form-stack">@csrf @method('PATCH')<label>{{ __('dashboard.company_name') }}<input name="name" value="{{ old('name',$company->name) }}" required maxlength="150"></label><input type="hidden" name="plan" value="{{ $company->plan }}"><div class="form-grid"><label>{{ __('dashboard.trial_ends_at_utc') }}<input type="datetime-local" name="trial_ends_at" value="{{ old('trial_ends_at',$company->trial_ends_at->format('Y-m-d\TH:i')) }}" required></label><label>{{ __('dashboard.complimentary_access_until_utc') }}<input type="datetime-local" name="access_granted_until" value="{{ old('access_granted_until',$company->access_granted_until?->format('Y-m-d\TH:i')) }}"><small>{{ __('dashboard.leave_empty_to_remove_a_complimentary_grant') }}</small></label></div><input type="hidden" name="is_suspended" value="0"><label class="checkbox-label"><input type="checkbox" name="is_suspended" value="1" @checked(old('is_suspended',$company->is_suspended))> {{ __('dashboard.suspend_procurement_access_for_this_company') }}</label><label>{{ __('dashboard.reason_for_this_change') }}<textarea name="reason" required minlength="5" maxlength="500" placeholder="{{ __('dashboard.record_why_access_or_subscription_settings_are_changing') }}">{{ old('reason') }}</textarea><small>{{ __('dashboard.recorded_in_administrative_activity') }}</small></label><button class="btn btn-primary">{{ __('dashboard.save_workspace_settings') }} <x-icon name="check" size="17"/></button></form></section>
 @endcan
 @can('admin.subscriptions')
-@push('styles')<link rel="stylesheet" href="{{ asset('css/subscription.css') }}?v={{ filemtime(public_path('css/subscription.css')) }}">@endpush
 <section class="panel panel-body" id="wallet">
     <h3 class="admin-form-title">{{ __('payments.wallet') }}</h3>
     <div class="detail-list"><div><span>{{ __('payments.wallet_balance') }}</span><strong><x-riyal-amount :amount="$company->wallet_balance / 100" :decimals="2"/></strong></div></div>
@@ -28,6 +27,13 @@
     @include('dashboard.wallet-entries', ['entries' => $walletEntries])
 </section>
 @endcan
+@push('styles')<link rel="stylesheet" href="{{ asset('css/subscription.css') }}?v={{ filemtime(public_path('css/subscription.css')) }}">@endpush
+<section class="panel panel-body" id="invoices">
+    <h3 class="admin-form-title">{{ __('payments.invoices') }}</h3>
+    @if($invoices->isEmpty())<p class="muted">{{ __('payments.invoice_none') }}</p>
+    @else @include('dashboard.invoice-list', ['url' => fn ($invoice) => route('admin.subscriptions.invoice', [$company, $invoice])])
+    {{ $invoices->fragment('invoices')->links() }}@endif
+</section>
 </div>
 <div class="admin-form-aside">
 <div class="panel panel-body">@include('admin.subscriptions.history')</div><section class="panel panel-body"><h3 class="admin-form-title">{{ __('dashboard.billing_overview') }}</h3><div class="detail-list"><div><span>{{ __('dashboard.payment_provider') }}</span><strong>{{ __($company->stripe_subscription_id?'Stripe recurring subscription':'No connected subscription') }}</strong></div><div><span>{{ __('dashboard.provider_status') }}</span><strong>{{ __($company->stripe_subscription_id?\App\Support\UiText::status($company->subscription_status):'Not connected') }}</strong></div>@if($company->subscription_ends_at)<div><span>{{ __('dashboard.current_period_ends') }}</span><strong>{{ __('dashboard.value1_utc', ['value1' => $company->subscription_ends_at->translatedFormat('d M Y, H:i')]) }}</strong></div>@endif<div><span>{{ __('dashboard.renewal') }}</span><strong>{{ __($company->cancel_at_period_end?'Cancels at period end':($company->stripe_subscription_id?'Recurring':'Not subscribed')) }}</strong></div></div>

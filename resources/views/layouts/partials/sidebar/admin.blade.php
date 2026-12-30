@@ -174,6 +174,8 @@
        <a href="{{ route('admin.pricing.index') }}" @class(['admin-subnav-link', 'active' => request()->routeIs('admin.pricing.*')]) @if(request()->routeIs('admin.pricing.*')) aria-current="page" @endif><x-icon name="wallet" size="15"/><span>{{ __('dashboard.public_pricing') }}</span></a>
        @php($paymentMethodsActive = request()->routeIs('admin.settings.payment-methods.*'))
        <a href="{{ route('admin.settings.payment-methods.index') }}" @class(['admin-subnav-link', 'active' => $paymentMethodsActive]) @if($paymentMethodsActive) aria-current="page" @endif><x-icon name="card" size="15"/><span>{{ __('payments.title') }}</span></a>
+       @php($discountCodesActive = request()->routeIs('admin.settings.discount-codes.*'))
+       <a href="{{ route('admin.settings.discount-codes.index') }}" @class(['admin-subnav-link', 'active' => $discountCodesActive]) @if($discountCodesActive) aria-current="page" @endif><x-icon name="spark" size="15"/><span>{{ __('payments.codes') }}</span></a>
       @endcan
       @can('homepage.manage')
       @php($marketplaceBannersActive = request()->routeIs('admin.settings.marketplace-banners.*'))

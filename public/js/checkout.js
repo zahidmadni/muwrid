@@ -1,14 +1,16 @@
-// Shows the mobile number only for installments, and words the waiting text for the chosen way to pay.
+// Shows the buyer details only for installments, and words the waiting text for the chosen way to pay.
 document.querySelectorAll('[data-checkout]').forEach(form => {
-  const phone = form.querySelector('[data-phone]');
+  const details = form.querySelector('[data-installments]');
   const update = () => {
     const method = form.querySelector('input[name="method"]:checked')?.value;
     form.dataset.busyLabel = method === 'wallet' ? form.dataset.processing : form.dataset.opening;
-    if (!phone) return;
+    if (!details) return;
     const needed = method === 'tabby' || method === 'tamara';
-    phone.hidden = !needed;
-    phone.querySelector('input').disabled = !needed;
-    phone.querySelector('input').required = needed;
+    details.hidden = !needed;
+    details.querySelectorAll('input').forEach(input => {
+      input.disabled = !needed;
+      input.required = needed;
+    });
   };
   form.addEventListener('change', update);
   update();

@@ -1,9 +1,9 @@
 {{-- $amount: suggested halalas. $plan: the plan whose checkout to return to, or null. --}}
 @php
     $limits = config('subscriptions.recharge');
-    $suggested = max($amount, $limits['min'] * 100) / 100;
+    $suggested = min(max($amount, $limits['min'] * 100), $limits['max'] * 100) / 100;
 @endphp
-<dialog id="recharge-dialog" class="recharge-dialog" aria-labelledby="recharge-title" @if($errors->recharge->any()) data-dialog-auto-open @endif>
+<dialog id="recharge-dialog" class="recharge-dialog" aria-labelledby="recharge-title" @if($errors->recharge->any() || request()->boolean('recharge')) data-dialog-auto-open @endif>
     <div class="dialog-heading">
         <h2 id="recharge-title">{{ __('payments.recharge') }}</h2>
         <button type="button" class="icon-button" data-dialog-close aria-label="{{ __('payments.close') }}"><x-icon name="close"/></button>

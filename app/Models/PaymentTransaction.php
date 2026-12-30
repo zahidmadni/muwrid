@@ -12,7 +12,7 @@ class PaymentTransaction extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'vat' => 'integer', 'paid_at' => 'datetime', 'last_checked_at' => 'datetime'];
+        return ['amount' => 'integer', 'vat' => 'integer', 'discount' => 'integer', 'paid_at' => 'datetime', 'last_checked_at' => 'datetime'];
     }
 
     public function company()
@@ -23,6 +23,16 @@ class PaymentTransaction extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function invoice()
+    {
+        return $this->hasOne(Invoice::class);
+    }
+
+    public function discountCode()
+    {
+        return $this->belongsTo(DiscountCode::class);
     }
 
     /** The amount in riyals, as the gateways expect it. */
@@ -36,7 +46,7 @@ class PaymentTransaction extends Model
     {
         return $this->purpose === 'wallet'
             ? __('payments.recharge_description', ['app' => config('app.name')], $locale)
-            : __('payments.description', ['app' => config('app.name'), 'plan' => $this->plan], $locale);
+            : __('payments.description', ['app' => config('app.name'), 'plan' => PricingPlan::label($this->plan, $locale)], $locale);
     }
 
     public function matches(mixed $amount, mixed $currency, mixed $reference): bool

@@ -25,7 +25,7 @@ class TapPayment extends BasePayment
         return parent::client()->withToken($this->config('secret_key'));
     }
 
-    public function pay(PaymentTransaction $transaction, ?string $phone = null): array
+    public function pay(PaymentTransaction $transaction, array $buyer = []): array
     {
         $response = $this->client()->post('/charges', [
             'amount' => $transaction->decimalAmount(),
@@ -35,7 +35,7 @@ class TapPayment extends BasePayment
             'description' => $transaction->description(),
             'reference' => ['transaction' => $transaction->reference, 'order' => $transaction->reference],
             'customer' => ['first_name' => $transaction->user->name, 'email' => $transaction->user->email]
-                + ($phone ? ['phone' => ['country_code' => '966', 'number' => $phone]] : []),
+                + (isset($buyer['phone']) ? ['phone' => ['country_code' => '966', 'number' => $buyer['phone']]] : []),
             'source' => ['id' => self::SOURCES[$transaction->option]],
             'redirect' => ['url' => $transaction->callbackUrl()],
             'post' => ['url' => $transaction->callbackUrl(true)],

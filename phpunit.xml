@@ -36,6 +36,8 @@
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="TAP_SECRET_KEY" value="" force="true"/>
         <env name="NOON_PAYMENTS_AUTH_KEY_KSA" value="" force="true"/>
+        <env name="NOON_PAYMENTS_BUSINESS" value="" force="true"/>
+        <env name="NOON_PAYMENTS_APPLICATION" value="" force="true"/>
         <env name="NOON_PAYMENTS_MODE" value="Live" force="true"/>
         <env name="NOON_PAYMENTS_CATEGORY" value="pay" force="true"/>
         <env name="GEIDEA_PUBLIC_KEY" value="" force="true"/>

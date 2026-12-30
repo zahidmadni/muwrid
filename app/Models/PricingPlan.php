@@ -38,6 +38,25 @@ class PricingPlan extends Model
         return $public->all() + config('subscriptions.plans');
     }
 
+    /** Plans a company can pay for itself. "Starting from" prices go through sales. */
+    public function scopeForSale(Builder $query): Builder
+    {
+        return $query->withActiveStatus()->where('price', '>', 0)->where('price_from', false);
+    }
+
+    /** Yearly price in riyals, also for a plan that is no longer offered. */
+    public static function yearlyPrice(string $code): int
+    {
+        return (int) (static::where('code', $code)->value('price') ?? config('subscriptions.plans.'.$code.'.price', 0));
+    }
+
+    public static function label(string $code, ?string $locale = null): string
+    {
+        $locale ??= app()->getLocale();
+
+        return static::where('code', $code)->value($locale === 'ar' ? 'name_ar' : 'name_en') ?? __(ucfirst($code), [], $locale);
+    }
+
     public function scopeWithActiveStatus(Builder $query, bool $active = true): Builder
     {
         return $active
